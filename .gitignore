@@ -7,6 +7,11 @@
 /.github/ISSUE_TEMPLATE/*
 !/.github/ISSUE_TEMPLATE/bug_report.md
 !/README.md
+!/CHANGELOG.md
+!/独立重建.ps1
+!/docs/
+/docs/*
+!/docs/SHA256SUMS.txt
 !/LICENSE-pinyin-pro.txt
 !/build.ps1
 !/package.ps1
@@ -24,6 +29,10 @@
 !/assets/Colony/BrandIcon.png
 !/assets/Colony/DataIcon.png
 !/assets/Colony/QualityIcon.png
+!/assets/Colony/BrandIcon.svg
+!/assets/Colony/DataIcon.svg
+!/assets/Colony/QualityIcon.svg
+!/assets/Colony/DrawIcons.ps1
 !/package/
 /package/*
 !/package/OxygenOptional/
@@ -45,3 +54,6 @@
 !/work/
 /work/*
 !/work/CatalogSource.ps1
+!/work/integration/
+/work/integration/*
+!/work/integration/lexicon.cjs

@@ -9,7 +9,7 @@ foreach ($name in $names) {
 if ((Get-ChildItem -LiteralPath $package -Force).Count -ne 3) {throw 'Unexpected release files'}
 $version = [regex]::Match((Get-Content -LiteralPath "$package\mod_info.yaml" -Raw),'(?m)^version:\s*"([\d.]+)"').Groups[1].Value
 if (!$version) {throw 'Missing version'}
-$zipPath = "$dist\更顺手的缺氧-$version.zip"
+$zipPath = "$dist\OxygenOptional-v$version.zip"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $staging = "$zipPath.$([guid]::NewGuid().ToString('N')).tmp"
 $zip = [IO.Compression.ZipFile]::Open($staging,[IO.Compression.ZipArchiveMode]::Create)

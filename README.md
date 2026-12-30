@@ -1,5 +1,7 @@
 # BetterONI · 更顺手的缺氧
 
+[下载安装包 v1.5.1](https://github.com/Sul-0v0/BetterONI/releases/download/v1.5.1/OxygenOptional-v1.5.1.zip) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
+
 《缺氧》（Oxygen Not Included）模组，把常用操作和数值调整集中在模组选项里。可以只开启自己需要的功能。
 
 当前源码为 **1.5.1**，模组 ID 为 `Hj341.OxygenOptional`。本版使用游戏构建号 **766861** 的程序集编译，已在本体和全 DLC 配置下检查设置菜单。
@@ -22,7 +24,7 @@
 
 ## 安装和设置
 
-1. 从下方的构建步骤生成安装包。退出游戏，把压缩包里的 `OxygenOptional` 文件夹放到游戏的 `Klei/OxygenNotIncluded/mods/Local` 目录。相同模组 ID 只启用一份。
+1. 下载 **OxygenOptional-v1.5.1.zip**。退出游戏，把压缩包里的 `OxygenOptional` 文件夹放到文档下的 `Klei/OxygenNotIncluded/mods/Local` 目录。相同模组 ID 只启用一份。
 2. 在游戏的模组列表里启用“更顺手的缺氧”，重启游戏后点击该行的“选项”。
 3. 输入关键词搜索设置，或点击“查看示意”了解效果。还原和重置只修改草稿。点击“保存设置”写入，点击“取消”放弃未保存的修改。大部分选项在重启后生效。
 
@@ -30,17 +32,24 @@
 
 自然植株、坠落物补挖和神经振荡选择都可以独立使用。与 Wild Planting 一起启用时会出现两个种植入口。已启用 Falling Sand 时补挖由它处理。与 ChooseNeuralVacillator 一起使用时沿用它的选择窗口。
 
-## 从源码构建
+## 换台电脑继续开发
 
-需要 Windows、PowerShell 7.4 或更新版本、.NET Framework 4.x 的 C# 编译器以及本机安装的《缺氧》。在仓库根目录执行以下命令，把游戏目录改成本机实际路径。
+准备 Windows x64、Git、PowerShell 7.4 或更新版本、.NET Framework 4.x 的 C# 编译器以及本机安装的《缺氧》。在 PowerShell 中克隆仓库，把游戏目录改成本机实际路径。
 
 ```powershell
+git clone https://github.com/Sul-0v0/BetterONI.git
+Set-Location BetterONI
 $game = 'E:\Steam\steamapps\common\OxygenNotIncluded'
-./build.ps1 -Game $game
-./package.ps1
+./独立重建.ps1 -Game $game
 ```
 
-构建脚本从游戏的 `OxygenNotIncluded_Data/Managed` 读取程序集。输出目录为 `package/OxygenOptional`。打包脚本会在 `发布` 目录生成包含两个 YAML 和模组 DLL 的 ZIP。仓库不附带游戏程序集、存档或其他模组。
+脚本从游戏的 `OxygenNotIncluded_Data/Managed` 读取程序集，编译模组、运行五组测试，再打包到 `发布` 目录。它不会自动安装或启动游戏。重新编译产生的时间戳和模块标识可能使文件校验值与下载包不同。
+
+- **修改代码** 进入 [src](src) 编辑。只编译时执行 `./build.ps1 -Game $game`。将输出的 `package/OxygenOptional` 文件夹放到本地模组目录即可试用。
+- **维护资源** 三枚图标的 SVG、PNG 和重绘脚本均在 [assets/Colony](assets/Colony)。拼音字表已内嵌，日常编译无需 Node.js。如需更新字表，在根目录安装 `pinyin-pro@3.26.0` 后运行 `node ./work/integration/lexicon.cjs "$game"`。
+- **发布更新** 在 [mod_info.yaml](package/OxygenOptional/mod_info.yaml) 修改版本号，保留 [mod.yaml](package/OxygenOptional/mod.yaml) 中的 `staticID`。重建并实机验证后，更新日志和安装包校验值，提交并推送源码，再以同名版本标签创建 GitHub Release，附上验证过的 ZIP。
+
+换机前请把需要保留的改动提交并推送到 GitHub。下载玩家安装包只能安装模组。游戏、个人存档、偏好设置和其他模组需单独管理。
 
 ## 离线检查
 

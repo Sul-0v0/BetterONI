@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <title>更顺手的缺氧 · 数值修改</title>
+  <path d="M2 13A10 10 0 0 1 22 13"/>
+  <path d="M6.25 11.25L7.2 11.55M10.5 7.25L10.75 8.2M12 13L16 9"/>
+  <circle cx="12" cy="13" r="1.6" fill="currentColor" stroke="none"/>
+  <path d="M2 19H5.5M10.5 19H22"/>
+  <circle cx="8" cy="19" r="2.5"/>
+</svg>

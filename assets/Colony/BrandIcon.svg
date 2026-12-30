@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <title>更顺手的缺氧 · 设置列表</title>
+  <path d="M12 2H11Q10.5 2 10.3 2.5L9.8 4.3L8.1 5L6.4 4.2
+           Q5.9 4 5.5 4.4L4.4 5.5Q4 5.9 4.2 6.4L5 8.1L4.3 9.8
+           L2.5 10.3Q2 10.5 2 11V13Q2 13.5 2.5 13.7L4.3 14.2L5 15.9
+           L4.2 17.6Q4 18.1 4.4 18.5L5.5 19.6Q5.9 20 6.4 19.8L8.1 19L9.8 19.7
+           L10.3 21.5Q10.5 22 11 22H13Q13.5 22 13.7 21.5L14.2 19.7L15.9 19
+           L17.6 19.8Q18.1 20 18.5 19.6L19.6 18.5Q20 18.1 19.8 17.6
+           L19 15.9L19.7 14.2L21.5 13.7Q22 13.5 22 13V12"/>
+  <path d="M8 10H12M8 14H16"/>
+  <circle cx="17.7" cy="6.3" r="2.6"/>
+  <circle cx="21.85" cy="2.15" r="1.15" fill="currentColor" stroke="none"/>
+</svg>
