@@ -1,0 +1,369 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+namespace NewEffects {
+    // Match the simulation's interpolation interval. These two surfaces belong
+    // to the mod, and are needed before the main camera draws the map.
+    internal sealed class FrameBlend : IDisposable {
+        const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
+        static readonly FieldInfo MaterialField=typeof(TextureLerper).GetField("Material",Private);
+        TextureLerper blend;
+        Camera camera;
+        Material pass;
+        bool reset=true;
+        internal void Suspend() {reset=true;}
+        internal Texture Next(Texture2D input) {
+            if(blend==null) {
+                blend=new TextureLerper(input,"ClassicLiquid_"+input.GetInstanceID(),input.filterMode,input.format);
+                camera=(Camera)typeof(TextureLerper).GetField("textureCam",Private).GetValue(blend);
+                pass=(Material)MaterialField.GetValue(blend);
+            }
+            var native=(Material)MaterialField.GetValue(PropertyTextures.instance.lerpers[(int)PropertyTextures.Property.Liquid]);
+            var result=blend.Update();
+            pass.SetFloat("_Lerp",reset?1f:native.GetFloat("_Lerp"));
+            camera.enabled=false;
+            camera.Render();
+            reset=false;
+            return result;
+        }
+        public void Dispose() {
+            if(blend==null)return;
+            foreach(string key in new[]{"cameraGO","meshGO","mesh","Material"}) {
+                var field=typeof(TextureLerper).GetField(key,Private);
+                if(field!=null)UnityEngine.Object.Destroy(field.GetValue(blend) as UnityEngine.Object);
+            }
+            var buffers=(RenderTexture[])typeof(TextureLerper).GetField("BlendTextures",Private).GetValue(blend);
+            foreach(var buffer in buffers)if(buffer!=null)UnityEngine.Object.Destroy(buffer);
+            blend=null;
+        }
+    }
+    // Paired captures on 722606 and 766861: Liquid.rgb on U58 is
+    // Substance.colour. Liquid.a (fill) and LiquidData (colour, heat)
+    // are supplied by the simulation. Keep the simulation and globals intact.
+    internal sealed class Pigments : IDisposable {
+        static readonly BindingFlags Private=BindingFlags.NonPublic|BindingFlags.Instance;
+        static readonly FieldInfo External=typeof(PropertyTextures).GetField("externallyUpdatedTextures",Private);
+        const int Liquid=(int)PropertyTextures.Property.Liquid;
+        readonly Color32[] colors=new Color32[65536];
+        internal readonly bool[] Liquids=new bool[65536];
+        Texture2D current,raw,materialData;
+        internal Texture2D Styles {get;private set;}
+        public Texture2D Input {get{return raw;}}
+        public Pigments() {
+            foreach(var e in ElementLoader.elements) {
+                if(e==null || !e.IsLiquid || e.substance==null)continue;
+                Liquids[e.idx]=true;
+                colors[e.idx]=e.substance.colour;
+            }
+        }
+        // Both optical passes must see the user's chosen color on each side.
+        // Otherwise a U58 metal picks up its own modern highlights at a seam.
+        void UpdateStyles(int l,int b,int r,int t,bool[] legacy) {
+            if(materialData==null) {
+                materialData=((Texture2D[])External.GetValue(PropertyTextures.instance))[(int)PropertyTextures.Property.MaterialData];
+                if(materialData==null || !materialData.isReadable || materialData.format!=TextureFormat.RGBA32 ||
+                   materialData.width!=current.width || materialData.height!=current.height)
+                    throw new NotSupportedException("Unexpected liquid material input");
+            }
+            bool changed=Styles==null;
+            if(changed) {
+                Styles=new Texture2D(current.width,current.height,TextureFormat.RGBA32,false,true);
+                Styles.name="Selected liquid materials";
+                Styles.hideFlags=HideFlags.HideAndDontSave;
+                Styles.filterMode=FilterMode.Point;
+                Styles.wrapMode=current.wrapMode;
+            }
+            var src=materialData.GetRawTextureData<Color32>();
+            var dst=Styles.GetRawTextureData<Color32>();
+            int width=current.width;
+            for(int y=b;y<t;y++)for(int c=y*width+l,end=y*width+r;c<end;c++) {
+                Color32 value=legacy[Grid.ElementIdx[c]]?new Color32(2,0,0,0):src[c];
+                Color32 prev=dst[c];
+                if(prev.r==value.r && prev.g==value.g && prev.b==value.b && prev.a==value.a)continue;
+                dst[c]=value;
+                changed=true;
+            }
+            if(changed)Styles.Apply(false,false);
+        }
+        public void Update(int l,int b,int r,int t,bool[] legacy,bool mixed) {
+            var props=PropertyTextures.instance;
+            if(props==null || props.lerpers==null || props.lerpers[Liquid]==null)
+                throw new InvalidOperationException("Missing Liquid lerper");
+            if(current==null) {
+                current=((Texture2D[])External.GetValue(props))[Liquid];
+                if(current==null || !current.isReadable || current.format!=TextureFormat.RGBA32 ||
+                   current.width!=Grid.WidthInCells || current.height!=Grid.HeightInCells || current.mipmapCount!=1)
+                    throw new NotSupportedException("Unexpected Liquid input");
+                raw=new Texture2D(current.width,current.height,TextureFormat.RGBA32,false);
+                raw.name="Substance colors";
+                raw.hideFlags=HideFlags.HideAndDontSave;
+                raw.filterMode=current.filterMode;
+                raw.wrapMode=current.wrapMode;
+                // The first frame must cover the entire world, including paused camera jumps.
+                l=b=0;r=current.width;t=current.height;
+            }
+            if(mixed)UpdateStyles(l,b,r,t,legacy);
+            var src=current.GetRawTextureData<Color32>();
+            var dst=raw.GetRawTextureData<Color32>();
+            int width=current.width;
+            bool changed=false;
+            for(int y=b;y<t;y++) for(int c=y*width+l,end=y*width+r;c<end;c++) {
+                ushort index=Grid.ElementIdx[c];
+                Color32 value=default(Color32);
+                if(Liquids[index]) {
+                    value=legacy[index]?colors[index]:src[c];
+                    value.a=src[c].a;
+                }
+                var old=dst[c];
+                if(old.r==value.r && old.g==value.g && old.b==value.b && old.a==value.a)continue;
+                dst[c]=value;
+                changed=true;
+            }
+            if(changed)raw.Apply(false,false);
+        }
+        public void Dispose() {
+            if(raw!=null) UnityEngine.Object.Destroy(raw);
+            if(Styles!=null) UnityEngine.Object.Destroy(Styles);
+        }
+    }
+    // Partition the native world quad. Both shaders see world-space UVs and the
+    // original layer, depth and render queue. Never overdraw the two liquids.
+    internal sealed class WaterRegions : IDisposable {
+        readonly Signals signals=new Signals();
+        readonly MeshRenderer renderer;
+        readonly MeshFilter filter, oldFilter;
+        readonly Mesh source, split, overlay;
+        internal readonly MeshRenderer OldRenderer;
+        internal readonly Pigments PigmentMap=new Pigments();
+        readonly int[] indices;
+        readonly float z;
+        readonly bool[] legacy;
+        readonly List<Vector3> v=new List<Vector3>(),normal=new List<Vector3>();
+        readonly List<Vector4> tangent=new List<Vector4>();
+        readonly List<Vector2> uv=new List<Vector2>();
+        readonly List<int> one=new List<int>(),two=new List<int>();
+        int left,bottom,right,top;
+        byte[] previous=new byte[0];
+        readonly byte[] columns;
+        bool active, full, bands;
+        Texture2D contact;
+        int w,h;
+        internal int SelectedCells {get;private set;}
+        internal int Quads {get{return v.Count/4;}}
+        internal WaterRegions(WaterCubes water,Material old,ICollection<SimHashes> ids) {
+            renderer=water.waterRenderer;
+            filter=renderer.GetComponent<MeshFilter>();
+            source=filter.sharedMesh;
+            w=Grid.WidthInCells;h=Grid.HeightInCells;
+            columns=new byte[w];
+            var verts=source.vertices;
+            indices=source.triangles;
+            if(verts.Length!=4 || indices.Length!=6 || source.subMeshCount!=1 ||
+                verts[0].x!=0 || verts[0].y!=0 || verts[3].x!=w || verts[3].y!=h)
+                throw new NotSupportedException("Unexpected world liquid mesh");
+            z=verts[0].z;
+            legacy=new bool[65536];
+            foreach(var e in ElementLoader.elements)
+                if(e!=null && e.IsLiquid && ids.Contains(e.id))legacy[e.idx]=true;
+            var go=new GameObject("Independent water surface");
+            // Moono renders only the native WaterCubes surface on its liquid
+            // layer. A second renderer there disappears in the main camera,
+            // even though standalone captures work. Use the normal world layer.
+            go.layer=0;
+            go.transform.SetParent(renderer.transform,false);
+            overlay=new Mesh {name="Classic liquid surface",hideFlags=HideFlags.HideAndDontSave};
+            overlay.MarkDynamic();
+            oldFilter=go.AddComponent<MeshFilter>();
+            oldFilter.sharedMesh=overlay;
+            OldRenderer=go.AddComponent<MeshRenderer>();
+            OldRenderer.enabled=false;
+            OldRenderer.sharedMaterial=old;
+            OldRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            OldRenderer.receiveShadows=false;
+            OldRenderer.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.Off;
+            OldRenderer.reflectionProbeUsage=UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            split=new Mesh {name="Remaining water surface",hideFlags=HideFlags.HideAndDontSave};
+            split.MarkDynamic();
+        }
+
+        void Quad(int x0,int y0,int x1,int y1,bool old) {
+            if(x1<=x0 || y1<=y0)return;
+            int start=v.Count;
+            var t=old?two:one;
+            for(int i=0;i<4;i++){
+                int x=(i&1)==0?x0:x1, y=(i&2)==0?y0:y1;
+                v.Add(new Vector3(x,y,z));uv.Add(new Vector2((float)x/w,(float)y/h));
+                normal.Add(Vector3.back);tangent.Add(new Vector4(0,1,0,-1));
+            }
+            for(int i=0;i<6;i++)t.Add(start+indices[i]);
+        }
+        bool IsOld(int cell) {return legacy[Grid.ElementIdx[cell]];}
+        const byte Native=0, Classic=1, Crest=2, Border=3, OpaqueBorder=4;
+        static byte ModernCell(int c) {
+            var substance=Grid.Element[c].substance;
+            return substance!=null && substance.IsOpaqueLiquid?OpaqueBorder:Border;
+        }
+        byte Region(int c,int x,int y) {
+            if(IsOld(c))return Classic;
+            bool side=(y>0 && IsOld(c-w)) || (y+1<h && IsOld(c+w)) ||
+                      (x>0 && IsOld(c-1)) || (x+1<w && IsOld(c+1));
+            if(!PigmentMap.Liquids[Grid.ElementIdx[c]])return side?Crest:Native;
+            // Cover the adjacent modern cell too. Corners contribute to the
+            // filter only if the liquids connect, never through two solid tiles.
+            if(side)return ModernCell(c);
+            bool left=x>0 && PigmentMap.Liquids[Grid.ElementIdx[c-1]];
+            bool right=x+1<w && PigmentMap.Liquids[Grid.ElementIdx[c+1]];
+            for(int dy=-1;dy<=1;dy+=2) {
+                if(y+dy<0 || y+dy>=h)continue;
+                int row=c+dy*w;
+                bool along=PigmentMap.Liquids[Grid.ElementIdx[row]];
+                if((x>0 && (left || along) && IsOld(row-1)) ||
+                   (x+1<w && (right || along) && IsOld(row+1)))return ModernCell(c);
+            }
+            return Native;
+        }
+        Texture2D ContactMap(bool mixed,bool changed) {
+            if(!mixed) {
+                if(contact!=null)UnityEngine.Object.Destroy(contact);
+                contact=null;
+                return null;
+            }
+            if(contact==null) {
+                contact=new Texture2D(w,h,TextureFormat.RGBA32,false,true);
+                contact.filterMode=FilterMode.Bilinear;
+                contact.wrapMode=TextureWrapMode.Clamp;
+                contact.hideFlags=HideFlags.HideAndDontSave;
+            } else if(!changed)return contact;
+            var dst=contact.GetRawTextureData<Color32>();
+            int i=0;
+            for(int y=bottom;y<top;y++)for(int x=left;x<right;x++) {
+                byte kind=previous[i++], blocked=0;
+                int c=y*w+x;
+                if(kind==Classic || kind>=Border) {
+                    // A diagonal contact may be real in a neighboring pool
+                    // but hidden from this cell by two walls or empty cells.
+                    var liquid=PigmentMap.Liquids;
+                    bool west=x>0 && !liquid[Grid.ElementIdx[c-1]];
+                    bool east=x+1<w && !liquid[Grid.ElementIdx[c+1]];
+                    if(west || east) {
+                        if(y>0 && !liquid[Grid.ElementIdx[c-w]])
+                            blocked|=(byte)((west?1:0)|(east?2:0));
+                        if(y+1<h && !liquid[Grid.ElementIdx[c+w]])
+                            blocked|=(byte)((west?4:0)|(east?8:0));
+                    }
+                }
+                dst[c]=kind==Classic?new Color32(255,0,0,blocked):
+                    kind>=Border?new Color32(0,255,(byte)(kind==OpaqueBorder?255:0),blocked):default(Color32);
+            }
+            contact.Apply(false,false);
+            return contact;
+        }
+        internal void Refresh() {
+            if(renderer==null || CameraController.Instance==null || Grid.WidthInCells!=w || Grid.HeightInCells!=h)return;
+            var area=GridVisibleArea.GetVisibleArea();
+            int l=Math.Max(0,area.Min.x-3),r=Math.Min(w,area.Max.x+4);
+            int b=Math.Max(0,area.Min.y-3),t=Math.Min(h,area.Max.y+4);
+            if(l>=r || b>=t) {SelectedCells=0; Restore(); return;}
+            // Common case for a rare liquid: one cheap lookup per visible cell,
+            // no edge calculation, mesh rebuild, camera pass or screen textures.
+            bool found=false;
+            for(int y=b;y<t && !found;y++) for(int c=y*w+l,end=y*w+r;c<end;c++)
+                if(IsOld(c)) {found=true;break;}
+            if(!found) {SelectedCells=0; Restore(); return;}
+            int count=(r-l)*(t-b);
+            if(previous.Length<count)previous=new byte[count+256];
+            bool changed=l!=left || b!=bottom || r!=right || t!=top;
+            left=l;bottom=b;right=r;top=t;
+            int k=0,n=0;
+            bool entire=true,vertical=true,mixed=false;
+            Array.Clear(columns,l,r-l);
+            for(int y=b;y<t;y++)for(int x=l;x<r;x++) {
+                int c=y*w+x;
+                if(IsOld(c))n++;
+                else if(PigmentMap.Liquids[Grid.ElementIdx[c]]) {entire=false;columns[x]|=2;}
+                byte val=Region(c,x,y);
+                if(val>=Border)mixed=true;
+                if(val!=Native)columns[x]|=1;
+                if(columns[x]==3)vertical=false;
+                if(previous[k]!=val)changed=true;
+                previous[k++]=val;
+            }
+            SelectedCells=n;
+            PigmentMap.Update(l,b,r,t,legacy,mixed);
+            var mask=ContactMap(mixed,changed || !active);
+            if(!signals.Prepare(Camera.main,source,renderer,PigmentMap.Input,OldRenderer.sharedMaterial,mask,PigmentMap.Styles,l,b,r,t))
+                throw new InvalidOperationException("Private water pass failed");
+            if(active && !changed && full==entire && bands==vertical)return;
+            full=entire;bands=vertical;
+            v.Clear();uv.Clear();tangent.Clear();normal.Clear();one.Clear();two.Clear();
+            // Side-by-side pools can use the original vertical UV span. This
+            // avoids edge interpolation rounding from a separate quad per row.
+            if(!entire && vertical) {
+                int start=0;
+                bool old=false;
+                for(int x=l;x<r;x++) {
+                    bool next=columns[x]==1;
+                    if(next==old)continue;
+                    Quad(start,0,x,h,old);
+                    start=x;old=next;
+                }
+                Quad(start,0,old?r:w,h,old);
+                if(old)Quad(r,0,w,h,false);
+            } else {
+                Quad(0,0,w,b,false);Quad(0,t,w,h,false);
+                Quad(0,b,l,t,false);Quad(r,b,w,t,false);
+                // Use the game's original single world quad in an entirely U58
+                // viewport. Split only when both versions must be drawn together.
+                k=0;
+                for(int y=b;!entire && y<t;y++) {
+                    int x0=l;
+                    bool last=previous[k++]!=Native;
+                    for(int x=l+1;x<r;x++) {
+                        bool which=previous[k++]!=Native;
+                        if(which==last)continue;
+                        Quad(x0,y,x,y+1,last);last=which;x0=x;
+                    }
+                    Quad(x0,y,r,y+1,last);
+                }
+                if(entire && one.Count==0) {
+                    // The U60 draw command needs a valid empty submesh.
+                    Quad(l,b,r,t,true);
+                }
+            }
+            Assign(split,one);
+            if(!entire)Assign(overlay,two);
+            oldFilter.sharedMesh=entire?source:overlay;
+            if(!active) {
+                active=true;
+                filter.sharedMesh=split;
+                OldRenderer.enabled=true;
+            }
+        }
+        void Assign(Mesh m,List<int> tris) {
+            m.Clear();
+            if(v.Count>=65535)m.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+            m.SetVertices(v);m.SetUVs(0,uv);m.SetUVs(1,uv);
+            m.SetNormals(normal);m.SetTangents(tangent);
+            m.SetTriangles(tris,0,false);
+            m.bounds=source.bounds;
+        }
+        void Restore() {
+            ContactMap(false,false);
+            if(!active)return;
+            if(filter!=null && filter.sharedMesh==split)filter.sharedMesh=source;
+            if(OldRenderer!=null)OldRenderer.enabled=false;
+            active=false;
+            signals.Suspend();
+        }
+        public void Dispose() {
+            Restore();
+            signals.Dispose();
+            PigmentMap.Dispose();
+            if(OldRenderer!=null) UnityEngine.Object.Destroy(OldRenderer.gameObject);
+            if(split!=null) UnityEngine.Object.Destroy(split);
+            if(overlay!=null) UnityEngine.Object.Destroy(overlay);
+        }
+    }
+}
+

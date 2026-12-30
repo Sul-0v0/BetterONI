@@ -1,0 +1,50 @@
+namespace OxygenOptional {
+    // Only change an exact, known Simplified Chinese value. The original text is the guard,
+    // so a translation supplied by another mod or a future game update takes precedence.
+    internal static class ChineseRules {
+        const string BrushHint="A 控制覆盖疏密，数值越大越稀疏。B 控制斑块大小，数值越大斑块越大。";
+        internal static readonly string[][] All = {
+            new[]{"STRINGS.CREATURES.SPECIES.GEYSER.LIQUID_CO2.DESC",
+                "一处高压间歇泉，定期喷出滚烫的<link=\"LIQUIDCARBONDIOXIDE\">液态二氧化碳</link>。",
+                "这处高压间歇泉会定期喷出低温的<link=\"LIQUIDCARBONDIOXIDE\">液态二氧化碳</link>。"},
+            new[]{"STRINGS.CREATURES.SPECIES.GEYSER.FILTHY_WATER.DESC",
+                "一处高压间歇泉，定期喷出滚烫的<link=\"DIRTYWATER\">污染水</link>。",
+                "这处高压间歇泉会定期喷出<link=\"DIRTYWATER\">污染水</link>。"},
+            new[]{"STRINGS.BUILDINGS.PREFABS.WIREREFINEDBRIDGEHIGHWATTAGE.DESC",
+                "接合板可让高负荷电线穿墙而过，而不会泄漏气体和液体。",
+                "接合板可让高负荷导线穿过墙壁，同时阻隔气体和液体。"},
+            new[]{"STRINGS.UI.BUILDINGEFFECTS.BATTERYLEAK",
+                "<link=\"POWER\">电力</link>泄漏：{0}","<link=\"POWER\">电池自放电</link>：{0}"},
+            new[]{"STRINGS.UI.BUILDINGEFFECTS.TOOLTIPS.BATTERYLEAK",
+                "这个蓄电池<style=\"consumed\">{0}</style>的电量会作为<style=\"KKeyword\">热量</style>散失",
+                "蓄电池因自放电损失的<style=\"consumed\">{0}</style>电量会转化为<style=\"KKeyword\">热量</style>"},
+            new[]{"STRINGS.COLONY_ACHIEVEMENTS.MISC_REQUIREMENTS.CLEAN_ENERGY_DESCRIPTION",
+                "不使用煤炭、天然气、石油和木材发电机，生产240,000千焦的电力。",
+                "累计发电 240,000 千焦，期间不使用煤炭发电机、天然气发电机、石油发电机、木材燃烧器或泥炭燃烧器。"},
+            new[]{"STRINGS.BLUEPRINTS.PERMIT_ELEGANTBED_PIPSQUEAK.NAME",
+                "<link=\"LUXURYBED\">小树鼠床</link>","<link=\"LUXURYBED\">树鼠幼崽床</link>"},
+            new[]{"STRINGS.UI.SANDBOXTOOLS.SETTINGS.BRUSH_NOISE_SCALE.NAME","噪声A","噪声 A · 疏密"},
+            new[]{"STRINGS.UI.SANDBOXTOOLS.SETTINGS.BRUSH_NOISE_DENSITY.NAME","噪声B","噪声 B · 大小"},
+            new[]{"STRINGS.UI.SANDBOXTOOLS.SETTINGS.BRUSH_NOISE_SCALE.TOOLTIP","调整笔刷噪声A",BrushHint},
+            new[]{"STRINGS.UI.SANDBOXTOOLS.SETTINGS.BRUSH_NOISE_DENSITY.TOOLTIP","调整笔刷噪声B",BrushHint},
+            new[]{"STRINGS.UI.SANDBOXTOOLS.SETTINGS.SAMPLE.TOOLTIP",
+                "复制一个方格的数据，再用于笔刷工具 {Hotkey}",
+                "取样此格的元素、质量、温度和病菌数量，供笔刷使用 {Hotkey}"},
+            new[]{"STRINGS.UI.CONSUMABLESSCREEN.NEW_MINIONS_FOOD_PERMISSION_ON",
+                "默认下，<b>新复制人</b>都<b>允许</b>食用\n<style=\"KKeyword\">{0}</style>",
+                "<b>新复制人</b>默认<b>允许</b>食用\n<style=\"KKeyword\">{0}</style>"},
+            new[]{"STRINGS.UI.CONSUMABLESSCREEN.NEW_MINIONS_FOOD_PERMISSION_OFF",
+                "默认下，<b>新复制人</b>都<b>不允许</b>食用\n<style=\"KKeyword\">{0}</style>",
+                "<b>新复制人</b>默认<b>不允许</b>食用\n<style=\"KKeyword\">{0}</style>"},
+            new[]{"STRINGS.BUILDINGS.PREFABS.TELEPHONE.EFFECT_BABBLE_TOOLTIP",
+                "复制人如果只能和自己聊天，则会获得{amount}{attrib}。",
+                "无人接听时，复制人自言自语可获得 {amount} {attrib}。"},
+            new[]{"STRINGS.BUILDINGS.PREFABS.TELEPHONE.EFFECT_CHAT_TOOLTIP",
+                "复制人如果至少和一名其他复制人聊天，则会获得{amount}{attrib}。",
+                "和至少一名其他复制人通话可获得 {amount} {attrib}。"},
+            new[]{"STRINGS.BUILDINGS.PREFABS.TELEPHONE.EFFECT_LONG_DISTANCE_TOOLTIP",
+                "复制人如果至少和其他一名复制人隔着太空聊天，则会获得{amount}{attrib}。",
+                "与其他星球上的复制人通话可获得 {amount} {attrib}。"}
+        };
+    }
+}

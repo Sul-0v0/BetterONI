@@ -1,0 +1,451 @@
+using System;
+using System.IO;
+using System.Globalization;
+using System.Threading;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace OxygenOptional
+{
+    public static class SettingsTests
+    {
+        static void Check(bool ok, string label)
+        {
+            if (!ok) throw new InvalidOperationException("FAIL " + label);
+        }
+
+        static void ExpectBad(string text)
+        {
+            string path = Path.Combine(Path.GetDirectoryName(Store.FilePath), "bad.json");
+            File.WriteAllText(path, text);
+            try { Store.Read(path); }
+            catch (InvalidDataException) { return; }
+            catch (JsonException) { return; }
+            throw new InvalidOperationException("Accepted invalid settings");
+        }
+
+        static void Defaults()
+        {
+            Settings empty = new Settings();
+            Check(empty.Count == 0 && empty.Loss == -1 && empty.Same(Store.Saved), "new profile");
+            Check(!File.Exists(Store.FilePath), "no startup write");
+            for (int i = 0; i < Option.All.Length; i++)
+            {
+                Option o = Option.All[i];
+                Check(empty.Get(i) == o.Off && empty.Get(o.Key) == o.Off, o.Key + " initial off");
+                empty.Set(i, o.Example);
+                Check(empty.Count == 1 && empty.Get(o.Key) == o.Example, o.Key + " enable");
+                empty.Set(o.Key, o.Stock);
+                Check(empty.Count == 0, o.Key + " stock disables override");
+                empty.Set(i, o.Max + 1);
+                Check(empty.Count == 0, o.Key + " out-of-range value");
+            }
+            Store.Save(empty);
+            JObject stock = JObject.Parse(File.ReadAllText(Store.FilePath));
+            Check(stock.Count == 1 && (int)stock["Version"] == 1, "no gameplay override keys by default");
+            Console.WriteLine("PASS defaults and all {0} override switches", Option.All.Length);
+        }
+
+        static void Metadata()
+        {
+            string[] dataKeys = { "WheelW", "CoolingKDTU", "WireKW", "ReservoirKg", "BatteryKJ",
+                "BatteryLossJPerCycle", "MiningPercent", "JoyPercent", "KeepJournals" };
+            for (int i = 0; i < dataKeys.Length; i++)
+            {
+                Option original = Option.All[i];
+                Check(original.Key == dataKeys[i] && !original.IsQuality && original.SectionTitle == "数值更改",
+                    dataKeys[i] + " retains its index and section");
+            }
+            Option translation = Option.ByKey("TranslationFix");
+            Check(Option.All[9] == translation && translation.IsQuality && translation.SectionTitle == "生活质量"
+                && translation.Category == "画面" && translation.Name == "翻译修正", "translation metadata");
+            Check(translation.IsToggle && translation.Stock == 0 && translation.Example == 1
+                && !translation.ExpansionOnly, "translation opt-in");
+            Settings examples = new Settings();
+            foreach (Option o in Option.All)
+            {
+                Check(!String.IsNullOrWhiteSpace(o.Category) && (o.IsQuality || !String.IsNullOrWhiteSpace(o.Icon)),
+                    o.Key + " metadata");
+                Check(Option.ByKey(o.Key) == o, o.Key + " unique key");
+                examples.Set(o.Key, o.Example);
+            }
+            Check(Option.ByKey("BatteryKJ").ExpansionOnly && Option.ByKey("BatteryLossJPerCycle").ExpansionOnly,
+                "rocket expansion guard");
+            Check(Option.ByKey("KeepJournals").IsToggle && !Option.ByKey("JoyPercent").IsToggle, "option kinds");
+            Check(Option.ByKey("MiningPercent").Icon == "icon_action_dig"
+                && Option.ByKey("JoyPercent").Icon == "crew_state_happy", "sprite names");
+            Check(examples.Count == Option.All.Length, "all examples are distinct from stock");
+            Check(examples.AdjustedCount == Option.All.Length - 3, "two dream rows represent five saved fields");
+            Store.Save(examples);
+            JObject data = JObject.Parse(File.ReadAllText(Store.FilePath));
+            foreach (Option o in Option.All)
+            {
+                JToken t = data[o.Key];
+                Check(t != null && (o.IsToggle ? ((bool)t == (o.Example != 0)) :
+                    (decimal)t * o.JsonScale == o.Example), o.Key + " serialized units");
+            }
+            // A new category order must not reinterpret any existing value.
+            Array.Reverse(Option.All);
+            try
+            {
+                Settings reversed = Store.Read(Store.FilePath);
+                Check(reversed.Same(examples), "settings survive reorder");
+                for (int i = 0; i < Option.All.Length; ++i)
+                {
+                    Option o = Option.All[i];
+                    Check(reversed.Get(i) == o.Example, o.Key + " positional access after reorder");
+                    Settings copy = reversed.Copy();
+                    copy.Set(i, o.Stock);
+                    Check(copy.Get(o.Key) == o.Off && !copy.Same(reversed)
+                        && reversed.Get(o.Key) == o.Example, o.Key + " isolated copy after reorder");
+                }
+                reversed.Wheel = 2200;
+                reversed.Battery = 0;
+                reversed.Loss = -1;
+                Check(reversed.Get("WheelW") == 2200 && reversed.Get("BatteryKJ") == 0 &&
+                    reversed.Get("BatteryLossJPerCycle") == -1, "gameplay aliases after reorder");
+                Store.Save(reversed);
+            }
+            finally { Array.Reverse(Option.All); }
+            Check(Store.Read(Store.FilePath).Same(Store.Saved), "reordered JSON read in original order");
+            Store.Save(new Settings());
+            Console.WriteLine("PASS option metadata, key-based serialization and reversed list order");
+        }
+
+        static void Drafts(string root)
+        {
+            Settings draft = Store.Saved.Copy();
+            draft.Set("WheelW", 850);
+            draft.Set("TranslationFix", 1);
+            Check(Store.Saved.Count == 0 && Store.Read(Store.FilePath).Count == 0, "draft changes isolated");
+            Store.Save(draft);
+            Check(Store.Read(Store.FilePath + ".bak").Count == 0, "previous file kept");
+            draft.Set("WheelW", 400);
+            Check(draft.Count == 1 && draft.Get("TranslationFix") == 1, "stock wheel preserves translation");
+            Check(Store.Saved.Wheel == 850, "saved snapshot independent of later changes");
+            Store.Init(root);
+            Check(Store.Saved.Count == 2 && Store.Saved.Wheel == 850 && Store.Saved.Get("TranslationFix") == 1,
+                "discarding an unsaved edit preserves both sections");
+            Store.Save(new Settings());
+            Store.Init(root);
+            Check(Store.Saved.Count == 0 && Store.Read(Store.FilePath + ".bak").Count == 2, "reset and recovery copy");
+            Console.WriteLine("PASS isolated drafts, independent sections and reset");
+        }
+
+        static void Persistence(string root)
+        {
+            Settings s = new Settings();
+            s.Set("TranslationFix", 1);
+            Store.Save(s);
+            Store.Init(root);
+            Check(Store.Saved.Count == 1 && Store.Saved.Get(9) == 1
+                && JObject.Parse(File.ReadAllText(Store.FilePath))["TranslationFix"].Type == JTokenType.Boolean,
+                "translation-only profile persists as a boolean");
+            s.Set("TranslationFix", 0);
+            s.Set("BatteryLossJPerCycle", 0);
+            Store.Save(s);
+            Check(Store.Read(Store.FilePath).Loss == 0 && Store.Saved.Count == 1
+                && JObject.Parse(File.ReadAllText(Store.FilePath))["TranslationFix"] == null,
+                "zero drain persists while translation override is removed");
+            s.Set("BatteryLossJPerCycle", 400);
+            s.Set("JoyPercent", 1325);
+            Store.Save(s);
+            JObject raw = JObject.Parse(File.ReadAllText(Store.FilePath));
+            Check(raw["BatteryLossJPerCycle"] == null && (decimal)raw["JoyPercent"] == 13.25m, "JSON units");
+            Check(Store.Read(Store.FilePath + ".bak").Loss == 0, "backup rotates");
+            Store.Saved = new Settings();
+            Store.Init(root);
+            Check(Store.Saved.Same(s) && Store.Saved.Loss == -1 && !Store.Invalid, "restart from disk");
+            // A failed verification of a new file must leave the current file intact.
+            string previous = File.ReadAllText(Store.FilePath);
+            s.Wheel = 99999;
+            bool rejected = false;
+            try { Store.Save(s); } catch (InvalidDataException) { rejected = true; }
+            Check(rejected && File.ReadAllText(Store.FilePath) == previous && Store.Saved.Wheel == 0, "failed save isolation");
+            Check(Directory.GetFiles(Path.GetDirectoryName(Store.FilePath), "*.tmp").Length == 0, "temp cleanup");
+            Console.WriteLine("PASS zero leakage, decimal probability, restart, failed-save isolation");
+        }
+
+        static void InvalidData(string root)
+        {
+            foreach (string text in new[] { "{", "[]", "{}", "{\"Version\":2}",
+                "{\"Version\":1,\"WheelW\":\"400\"}", "{\"Version\":1,\"KeepJournals\":1}",
+                "{\"Version\":1,\"NoDreamGas\":1}", "{\"Version\":1,\"DreamGasType\":0}",
+                "{\"Version\":1,\"DreamGasType\":30}", "{\"Version\":1,\"DreamGasType\":2.5}",
+                "{\"Version\":1,\"TranslationFix\":1}",
+                "{\"Version\":1,\"MutantSeedHarvest\":1}", "{\"Version\":1,\"MutantSeedAgriculture\":0}",
+                "{\"Version\":1,\"MutantSeedChancePercent\":-1}", "{\"Version\":1,\"MutantSeedChancePercent\":100.01}",
+                "{\"Version\":1,\"MutantSeedChancePercent\":1.001}",
+                "{\"Version\":1,\"SuitReturnSeconds\":-1}", "{\"Version\":1,\"SuitReturnSeconds\":61}",
+                "{\"Version\":1,\"SuitReturnSeconds\":5.5}",
+                "{\"Version\":1,\"MiningPercent\":1001}", "{\"Version\":1,\"JoyPercent\":12.345}",
+                "{\"Version\":1,\"BatteryLossJPerCycle\":-1}", new string(' ', 65537) })
+                ExpectBad(text);
+            File.WriteAllText(Store.FilePath, "{");
+            Store.Saved = new Settings { Wheel = 2200 };
+            bool rejected = false;
+            try { Store.Init(root); } catch (JsonException) { rejected = true; }
+            Check(rejected && Store.Invalid && Store.Saved.Count == 0 && File.ReadAllText(Store.FilePath) == "{",
+                "corrupt startup file preserved");
+            Store.Save(new Settings());
+            Check(!Store.Invalid && File.ReadAllText(Store.FilePath + ".bak") == "{", "explicit recovery");
+            Console.WriteLine("PASS malformed, invalid, oversized files and explicit recovery");
+        }
+
+        static void DreamInputs()
+        {
+            var gas = Option.ByKey("DreamGasType");
+            var journals = Option.ByKey("DreamJournalsPerCycle");
+            var rate = Option.ByKey("DreamGasRateG");
+            var free = Option.ByKey("NoDreamGas");
+            var keep = Option.ByKey("KeepJournals");
+            Check(free.IsToggle && !free.IsQuality && free.Stock == 0 && free.Off == 0, "gas opt-out defaults");
+            Check(free.Parent == rate && gas.Parent == rate && keep.Parent == journals, "dream row ownership");
+            // Preserve the numeric IDs in old profiles even if a DLC is currently inactive.
+            string[] ids = { "Oxygen", "ContaminatedOxygen", "CarbonDioxide", "Hydrogen", "Methane",
+                "ChlorineGas", "Steam", "SourGas", "EthanolGas", "MercuryGas", "SulfurGas",
+                "PhosphorusGas", "SaltGas", "RockGas", "CarbonGas", "SuperCoolantGas", "AluminumGas",
+                "CobaltGas", "CopperGas", "GoldGas", "IridiumGas", "IronGas", "LeadGas", "NickelGas",
+                "NiobiumGas", "SteelGas", "TungstenGas", "ZincGas", "Fallout" };
+            Check(gas.Min == 1 && gas.Max == ids.Length && gas.Stock == 1, "gas range and oxygen default");
+            string path = Path.Combine(Path.GetDirectoryName(Store.FilePath), "dream.json");
+            for (int n = 1; n <= ids.Length; n++)
+            {
+                File.WriteAllText(path, "{\"Version\":1,\"DreamGasType\":" + n + "}");
+                var s = Store.Read(path);
+                Check(Option.GasId(n) == ids[n - 1] && s.Get(gas) == (n == 1 ? gas.Off : n) &&
+                    s.Get(free) == 0, "stable gas id " + n);
+                Store.Save(s);
+                var saved = JObject.Parse(File.ReadAllText(Store.FilePath));
+                Check((n == 1 ? saved[gas.Key] == null : (int)saved[gas.Key] == n) &&
+                    Store.Read(Store.FilePath).Same(s), "gas profile round trip " + n);
+            }
+            var fields = new[] { keep, journals, free, gas, rate };
+            int[] values = { 1, 3, 1, 29, 735 };
+            for (int mask = 0; mask < 32; mask++)
+            {
+                var s = new Settings();
+                int fieldsChanged = 0;
+                for (int i = 0; i < fields.Length; i++)
+                    if ((mask & (1 << i)) != 0) { s.Set(fields[i], values[i]); fieldsChanged++; }
+                bool journalChanged = (mask & 3) != 0, gasChanged = (mask & 28) != 0;
+                int rows = (journalChanged ? 1 : 0) + (gasChanged ? 1 : 0);
+                Check(s.Count == fieldsChanged && s.AdjustedCount == rows &&
+                    s.Changed(journals) == journalChanged && s.Changed(rate) == gasChanged, "dream counts " + mask);
+                Store.Save(s);
+                var loaded = Store.Read(Store.FilePath);
+                Check(loaded.Same(s), "dream combinations " + mask);
+                for (int i = 0; i < fields.Length; i++)
+                    Check(loaded.Get(fields[i]) == ((mask & (1 << i)) != 0 ? values[i] : fields[i].Off),
+                        fields[i].Key + " independent value " + mask);
+                loaded.Set(keep, 0);
+                loaded.Set(free, 0);
+                Check(loaded.Get(journals) == s.Get(journals) && loaded.Get(gas) == s.Get(gas) &&
+                    loaded.Get(rate) == s.Get(rate), "re-enabling consumption preserves preferences " + mask);
+                s.Set("TranslationFix", 1);
+                Check(s.AdjustedCount == rows + 1, "unrelated adjustment " + mask);
+            }
+            Store.Save(new Settings());
+            Console.WriteLine("PASS 29 stable gas IDs including legacy 1-7, 32 independent dream input combinations and row counts");
+        }
+
+        static void Controls()
+        {
+            int value;
+            Check(Option.ByKey("WheelW").Parse("1,25", true, out value) && value == 1250, "kW -> W");
+            Check(Option.ByKey("ReservoirKg").Parse(" 7.125 ", false, out value) && value == 7125, "t -> kg");
+            Check(Option.ByKey("BatteryKJ").Parse("1.5", true, out value) && value == 1500, "MJ -> kJ");
+            Check(Option.ByKey("BatteryLossJPerCycle").Parse("0.5", true, out value) && value == 300, "J/s -> J/cycle");
+            Check(Option.ByKey("JoyPercent").Parse("13.25", false, out value) && value == 1325, "percent -> basis points");
+            foreach (Option o in Option.All)
+            {
+                foreach (string text in new[] { null, "", "-", "-1", "NaN", "Infinity", "1,2.3", "1e99", "99999999" })
+                    Check(!o.Parse(text, false, out value), o.Key + " invalid input");
+                Check(o.At(-1) == o.Min && o.At(2) == o.Max, o.Key + " endpoints");
+                int previous = o.Min;
+                for (int i = 0; i <= 65536; ++i)
+                {
+                    int n = o.At(i / 65536f);
+                    if (n < previous || n > o.Max || o.At(o.Position(n)) != n)
+                        throw new InvalidOperationException(o.Key + " slider at " + i);
+                    previous = n;
+                }
+                float pos = -1;
+                for (int n = o.Min; n <= o.Max; ++n)
+                {
+                    float next = o.Position(n);
+                    if (!(next > pos && next >= 0 && next <= 1))
+                        throw new InvalidOperationException(o.Key + " position " + n);
+                    pos = next;
+                    if (!o.Parse(o.Format(n, false), false, out value) || value != n
+                        || (o.Alt != null && (!o.Parse(o.Format(n, true), true, out value) || value != n)))
+                        throw new InvalidOperationException(o.Key + " unit round-trip " + n);
+                }
+            }
+            Console.WriteLine("PASS all canonical values and unit conversions, monotonic sliders and stable stops");
+        }
+
+        static void Joy()
+        {
+            int stock = (int)Math.Round(10000 * (1 - Math.Pow(1 - 0.05 / 24, 24)));
+            Option joy = Option.ByKey("JoyPercent");
+            Check(stock == 488 && joy.Stock == stock, "vanilla joy 4.88%");
+            float pos = joy.Position(stock);
+            Check(joy.At(pos) == stock && joy.At(pos - .002f) == stock && joy.At(pos + .002f) == stock,
+                "dragging snaps to 4.88% within one pixel on a 500px track");
+            Settings s = new Settings { Joy = 2000 };
+            s.Set(joy.Key, joy.At(pos));
+            Check(s.Count == 0 && s.Joy == 0, "dragging to stock joy removes override");
+            int exact;
+            Check(joy.Parse("4.89", false, out exact) && exact == 489, "manual entry unaffected by snapping");
+            for (int n = 0; n <= 10000; ++n)
+            {
+                double cycle = 1 - Math.Pow(1 - Settings.PerCheck(n) / 100.0, 24);
+                Check(Math.Abs(cycle * 10000 - n) < 0.001, "joy 24 rolls per cycle");
+            }
+            Console.WriteLine("PASS joy stock value and 10,001 cycle probabilities");
+        }
+
+        static void MutantSeeds()
+        {
+            var chance = Option.ByKey("MutantSeedChancePercent");
+            var harvest = Option.ByKey("MutantSeedHarvest");
+            var skill = Option.ByKey("MutantSeedAgriculture");
+            foreach (var option in new[] { harvest, chance, skill })
+                Check(option.IsQuality && option.Category == "耕牧" && option.ExpansionOnly, option.Key + " location and DLC");
+            Check(harvest.IsToggle && skill.IsToggle && !chance.IsToggle && chance.Stock == 1000 &&
+                chance.Off == -1 && chance.Min == 0 && chance.Max == 10000, "seed defaults and range");
+            foreach (int percent in new[] { 0, 1, 1000, 1234, 10000 })
+            {
+                var s = new Settings();
+                s.Set(harvest, 1);
+                s.Set(skill, 1);
+                s.Set(chance, percent);
+                Store.Save(s);
+                var file = JObject.Parse(File.ReadAllText(Store.FilePath));
+                Check(percent == 1000 ? file[chance.Key] == null : (decimal)file[chance.Key] == percent / 100m,
+                    "seed JSON percentage " + percent);
+                Check(Store.Read(Store.FilePath).Same(s), "seed round-trip " + percent);
+                s.Set(harvest, 0);
+                Store.Save(s);
+                var off = Store.Read(Store.FilePath);
+                Check(off.Get(harvest) == 0 && off.Get(skill) == 1 && off.Get(chance) == s.Get(chance),
+                    "master off preserves seed preferences");
+            }
+            Check(Option.SeedHint(1000, false, true) == chance.Help &&
+                Option.SeedHint(1000, true, true).Contains("43%") &&
+                Option.SeedHint(9000, true, true).Contains("100%") &&
+                Option.SeedHint(1234, true, false).Contains("12.34%"), "seed feedback");
+            Console.WriteLine("PASS mutant seed settings, off, 0%, 0.01%, default, decimals, 100% and agriculture hints");
+        }
+
+        static void LegacyTubeOverlay()
+        {
+            const string legacy = @"{""Version"":1,""TubeNetwork"":true,""RailDirection"":true,""TubeLaunchKJ"":5,""TubeChargeKJ"":80}";
+            File.WriteAllText(Store.FilePath, legacy);
+            Settings settings = Store.Read(Store.FilePath);
+            Check(settings.Count == 3 && settings.Get("RailDirection") == 1 &&
+                settings.Get("TubeLaunchKJ") == 5 && settings.Get("TubeChargeKJ") == 80,
+                "old tube overlay ignored without losing rail or energy settings");
+            Check(File.ReadAllText(Store.FilePath) == legacy, "loading leaves old config intact");
+            Store.Save(settings);
+            JObject saved = JObject.Parse(File.ReadAllText(Store.FilePath));
+            Check(saved["TubeNetwork"] == null && saved.Count == 4 && Store.Read(Store.FilePath).Same(settings),
+                "only obsolete tube key dropped on explicit save");
+            Console.WriteLine("PASS retired tube overlay, rail direction and independent entrance energy settings");
+        }
+
+        static void RetiredQualitySettings()
+        {
+            string[] removed = { "DupeDescriptions", "PinOrder", "RestockBins", "NextRecipe",
+                "AmmoThreshold", "ArtPreference", "PrintNumber", "CompactCodex", "TrapHydrogen", "CheckpointStock", "FilterCycle" };
+            var legacy = JObject.Parse(@"{""Version"":1,""PodGoals"":true,""FacadeDefaults"":true,""WheelW"":800}");
+            foreach (string key in removed) legacy[key] = true;
+            File.WriteAllText(Store.FilePath, legacy.ToString());
+            var settings = Store.Read(Store.FilePath);
+            Check(settings.Count == 3 && settings.Get("PodGoals") == 1 &&
+                settings.Get("FacadeDefaults") == 1 && settings.Wheel == 800, "retained settings");
+            Check(File.ReadAllText(Store.FilePath) == legacy.ToString(), "no implicit profile rewrite");
+            Store.Save(settings);
+            var saved = JObject.Parse(File.ReadAllText(Store.FilePath));
+            foreach (string key in removed) Check(saved[key] == null, key + " removed on save");
+            Check(saved.Count == 4 && Store.Read(Store.FilePath).Same(settings), "retained settings roundtrip");
+            Console.WriteLine("PASS "+removed.Length+" retired keys ignored until explicit save, pod scroll preserved");
+        }
+
+        static void SuitReturn()
+        {
+            var delay = Option.ByKey("SuitReturnSeconds");
+            var walk = Option.ByKey("NearIdle");
+            Check(delay.IsQuality && delay.Category == "复制人" && !delay.IsToggle &&
+                Array.IndexOf(Option.All, delay) == Array.IndexOf(Option.All, walk) + 1, "suit delay below nearby idle");
+            Check(delay.Min == 0 && delay.Max == 60 && delay.Step == 1 && delay.Stock == 6 &&
+                delay.Off == -1 && new Settings().GetOrStock(delay) == 6, "suit delay range and default");
+            var s = new Settings();
+            s.Set(walk, 1);
+            for (int seconds = 0; seconds <= 60; ++seconds)
+            {
+                s.Set(delay, delay.At(delay.Position(seconds)));
+                Check(s.GetOrStock(delay) == seconds && s.Changed(delay) == (seconds != 6), "suit slider " + seconds);
+            }
+            foreach (int seconds in new[] { 0, 17, 60, 6 })
+            {
+                s.Set(delay, seconds);
+                Store.Save(s);
+                var json = JObject.Parse(File.ReadAllText(Store.FilePath));
+                Check(seconds == 6 ? json[delay.Key] == null : (int)json[delay.Key] == seconds, "suit JSON " + seconds);
+                var loaded = Store.Read(Store.FilePath);
+                loaded.Set(walk, 0);
+                Check(loaded.GetOrStock(delay) == seconds, "turning off walking preserves delay");
+            }
+            Store.Save(new Settings());
+            Console.WriteLine("PASS suit delay 0-60, default 6, zero stays distinct, independent toggle");
+        }
+
+        static void MiningHints()
+        {
+            const string prefix = "挖掘原版自然方块，";
+            Check(Option.ByKey("MiningPercent").Help == prefix + "默认掉落", "initial mining label");
+            Check(Option.MiningHint(50) == prefix + "默认掉落", "stock mining label");
+            Check(Option.MiningHint(100) == prefix + "无损开采", "lossless mining label");
+            const string amount = prefix + "将掉落原质量的 ";
+            Check(Option.MiningHint(51) == amount + "51%" && Option.MiningHint(99) == amount + "99%", "percentage");
+            Check(Option.MiningHint(101) == amount + "1.01 倍" && Option.MiningHint(125) == amount + "1.25 倍", "hundredths");
+            Check(Option.MiningHint(120) == amount + "1.2 倍" && Option.MiningHint(200) == amount + "2 倍", "trim zeros");
+            Check(Option.MiningHint(999) == amount + "9.99 倍" && Option.MiningHint(1000) == amount + "10 倍", "upper limit");
+            Console.WriteLine("PASS mining hints including fractional multipliers under fr-FR");
+        }
+
+        public static void Run(string root, string jsonAssembly)
+        {
+            Check(typeof(JObject).Assembly.Location == jsonAssembly, "game Json.NET loaded");
+            CultureInfo original = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+                string other = Path.Combine(root, "config", "UnrelatedMod", "settings.json");
+                const string unrelated = @"{""Version"":1,""WheelW"":2250,""TranslationFix"":true}";
+                Directory.CreateDirectory(Path.GetDirectoryName(other));
+                File.WriteAllText(other, unrelated);
+                Store.Init(root);
+                Check(Store.FilePath == Path.Combine(root, "config", "Hj341.OxygenOptional", "settings.json"),
+                    "own settings path only");
+                Defaults();
+                Metadata();
+                Drafts(root);
+                Persistence(root);
+                InvalidData(root);
+                DreamInputs();
+                Check(File.ReadAllText(other) == unrelated, "unrelated settings untouched");
+                Controls();
+                MutantSeeds();
+                MiningHints();
+                Joy();
+                LegacyTubeOverlay();
+                RetiredQualitySettings();
+                SuitReturn();
+            }
+            finally { Thread.CurrentThread.CurrentCulture = original; }
+        }
+    }
+}

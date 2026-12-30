@@ -1,0 +1,170 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using KSerialization;
+using HarmonyLib;
+using TMPro;
+using UnityEngine.UI;
+
+namespace OxygenOptional {
+    internal static partial class SupplyQuality {
+        static void AddPile(GameObject __0) {
+            if(__0.GetComponent<Compost>()!=null) __0.AddOrGet<SupplyCompost>();
+        }
+        static void AddCompostItem(GameObject __0,GameObject __result) {
+            // Only originals with a real stock replacement prefab get automatic handling.
+            if(__result!=null && __0!=null && __0.GetComponent<Pickupable>()!=null &&
+               __0.GetComponent<Compostable>()!=null) __0.AddOrGet<SupplyCompostItem>();
+        }
+        internal static bool Loose(Pickupable p) {
+            return p!=null && p.isSpawned && p.gameObject.activeInHierarchy && p.storage==null &&
+                !p.HasTag(GameTags.Stored) && !p.HasTag(GameTags.StoredPrivate) &&
+                !p.HasTag(GameTags.MarkedForMove) && p.ReservedAmount<=0 && p.TotalAmount>0 &&
+                Grid.IsValidCell(p.cachedCell) && Grid.IsVisible(p.cachedCell);
+        }
+    }
+
+    // The native manual command replaces the original with its compost prefab.
+    // Subscribe before the split, so undoing that command is authoritative even after a save.
+    [SerializationConfig(MemberSerialization.OptIn)]
+    public sealed class SupplyCompostItem : KMonoBehaviour {
+        [Serialize] bool manual;
+        bool pending;
+        protected override void OnPrefabInit() {
+            base.OnPrefabInit();
+            Subscribe((int)GameHashes.SplitFromChunk,OnSplit);
+            Subscribe((int)GameHashes.OnStore,Schedule);
+        }
+        protected override void OnSpawn() {
+            base.OnSpawn();
+            Schedule(null);
+        }
+        void OnSplit(object sender) {
+            var source=sender as Pickupable;
+            if(source==null) return;
+            var previous=source.GetComponent<SupplyCompostItem>();
+            manual=source.HasTag(GameTags.Compostable) || (previous!=null && previous.manual);
+        }
+        internal void Schedule(object data) {
+            if(pending || manual || !isSpawned || !SupplyCompost.HasMatch(this)) return;
+            pending=true;
+            StartCoroutine(Deferred());
+        }
+        IEnumerator Deferred() {
+            yield return null;
+            pending=false;
+            if(this!=null && !manual && SupplyCompost.HasMatch(this)) Mark();
+        }
+        internal Pickupable Mark() {
+            var p=GetComponent<Pickupable>();
+            if(manual || !SupplyQuality.Loose(p)) return null;
+            var c=GetComponent<Compostable>();
+            if(c==null || c.isMarkedForCompost || c.compostPrefab==null || p.HasTag(GameTags.Compostable)) return null;
+            return EntitySplitter.Split(p,p.TotalAmount,c.compostPrefab);
+        }
+    }
+
+    [SerializationConfig(MemberSerialization.OptIn)]
+    public sealed class SupplyCompost : KMonoBehaviour {
+        static readonly List<SupplyCompost> active=new List<SupplyCompost>();
+        [Serialize] List<string> chosen=new List<string>();
+
+        protected override void OnSpawn() {
+            base.OnSpawn();
+            Subscribe((int)GameHashes.RefreshUserMenu,OnMenu);
+            if(chosen.Count!=0) {
+                active.Add(this);
+                StartCoroutine(LoadExisting());
+            }
+        }
+        IEnumerator LoadExisting() {
+            yield return null;
+            if(this!=null) QueueExisting(chosen);
+        }
+        protected override void OnCleanUp() { active.Remove(this); base.OnCleanUp(); }
+        internal static bool HasMatch(SupplyCompostItem item) {
+            if(active.Count==0) return false;
+            var id=item.GetComponent<KPrefabID>().PrefabTag.Name;
+            foreach(var pile in active)
+                if(pile!=null && pile.chosen.Contains(id) && pile.GetMyWorldId()==item.GetMyWorldId()) return true;
+            return false;
+        }
+        internal void Apply(List<string> ids) {
+            var added=ids.FindAll(id=>!chosen.Contains(id));
+            active.Remove(this);
+            chosen=new List<string>(ids);
+            if(chosen.Count!=0) active.Add(this);
+            QueueExisting(added);
+            Game.Instance.userMenu.Refresh(gameObject);
+        }
+        void QueueExisting(List<string> ids) {
+            var world=this.GetMyWorld();
+            if(world==null || world.worldInventory==null) return;
+            foreach(var id in ids) {
+                var items=world.worldInventory.GetPickupables((Tag)id,false);
+                if(items==null) continue;
+                foreach(var p in items) if(p!=null && p.KPrefabID.PrefabTag==(Tag)id) {
+                    var i=p.GetComponent<SupplyCompostItem>();
+                    if(i!=null) i.Schedule(null);
+                }
+            }
+        }
+        void OnMenu(object data) {
+            SupplyQuality.ActionButton(this,"action_compost","自动收料","按种类为本星地面物品添加堆肥标记。当前选中 "+chosen.Count+" 种。",Open);
+        }
+        internal void Open() {
+            var picks=new List<string>(chosen);
+            var names=new Dictionary<string,string>();
+            foreach(var prefab in Assets.Prefabs) {
+                if(prefab==null || prefab.GetComponent<SupplyCompostItem>()==null || prefab.HasTag(GameTags.Compostable)) continue;
+                Tag tag=prefab.PrefabTag;
+                if(!picks.Contains(tag.Name) && !DiscoveredResources.Instance.IsDiscovered(tag)) continue;
+                names[tag.Name]=tag.ProperNameStripLink();
+            }
+            foreach(var id in picks) if(!names.ContainsKey(id)) names[id]=id+"（暂不可用）";
+            var ids=new List<string>(names.Keys);
+            ids.Sort((a,b)=>picks.Contains(b)!=picks.Contains(a)?picks.Contains(b)?1:-1:
+                String.Compare(names[a],names[b],StringComparison.CurrentCulture));
+            SupplyDialog.Show("堆肥堆 · 自动收料",550,delegate(SupplyDialog d) {
+                d.Line("勾选后，本星地面上现有和新掉落的同类物品都会标记为堆肥。",18,52,510,Controls.Tip,15);
+                d.Line("各堆肥堆共用原版收料。取消勾选后，已有标记保留，可手动撤销。",18,80,510,Controls.Light,14);
+                var counter=d.Line("",126,496,218,Controls.Success);
+                var rows=new Button[12];
+                var shown=new string[rows.Length];
+                System.Action refresh=delegate {
+                    for(int i=0;i<shown.Length;i++) {
+                        string id=shown[i];
+                        var b=rows[i];
+                        b.gameObject.SetActive(id!=null);
+                        if(id==null) continue;
+                        bool on=picks.Contains(id);
+                        b.targetGraphic.color=on?Controls.Mint:Controls.Neutral;
+                        var t=b.GetComponentInChildren<TextMeshProUGUI>(true);
+                        t.text=(on?"已选　":"")+names[id];
+                        t.enableAutoSizing=true; t.fontSizeMin=11; t.fontSizeMax=16;
+                        t.overflowMode=TextOverflowModes.Ellipsis;
+                    }
+                    counter.text="已选 "+picks.Count+" 种";
+                };
+                for(int i=0;i<rows.Length;i++) {
+                    int k=i;
+                    rows[i]=d.Btn("物品 "+i,18+258*(i%2),250,Controls.Neutral,delegate {
+                        string id=shown[k];
+                        if(!picks.Remove(id)) picks.Add(id);
+                        refresh();
+                    },126+(i/2)*49);
+                }
+                if(ids.Count==0) d.Line("尚未发现可堆肥的物品。",20,140,506,Controls.Light);
+                d.Pages(ids.Count,rows.Length,430,delegate(int start) {
+                    for(int i=0;i<rows.Length;i++) shown[i]=start+i<ids.Count?ids[start+i]:null;
+                    refresh();
+                });
+                d.Btn("确认收料",382,144,Controls.Rose,delegate {
+                    d.Deactivate();
+                    if(this!=null) Apply(picks);
+                });
+            });
+        }
+    }
+}

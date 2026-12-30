@@ -1,0 +1,197 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace NewEffects {
+    // Own one instance per world. Call on the main thread, with the world
+    // camera, after liquid textures are ready and before the world is drawn.
+    // The returned target is borrowed until the next capture or Dispose.
+    public sealed class WaterSignal : IDisposable {
+        GameObject cameraObject, meshObject;
+        Camera camera;
+        MeshFilter filter;
+        MeshRenderer draw;
+        readonly RenderTexture[] targets=new RenderTexture[2];
+        RenderTexture modern;
+        Texture2D flags, neutral;
+        MaterialPropertyBlock properties;
+        int layer;
+        bool disposed, warned;
+        [ThreadStatic] static bool capturing;
+
+        static int ChooseLayer() {
+            int used = 0;
+            foreach (var go in Object.FindObjectsByType<GameObject>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (go != null) used |= 1 << go.layer;
+            // Prefer a slot with no project layer name, even when the named
+            // slots have no renderer in this particular colony.
+            int fallback = -1;
+            for (int i = 30; i >= 8; i--) {
+                if ((used & (1 << i)) != 0) continue;
+                if (string.IsNullOrEmpty(LayerMask.LayerToName(i))) return i;
+                if (fallback < 0) fallback = i;
+            }
+            if (fallback >= 0) return fallback;
+            throw new InvalidOperationException("No empty layer for the water camera");
+        }
+
+        void PrepareObjects(MeshRenderer parent, Mesh source) {
+            if (camera == null) {
+                if (cameraObject != null) Object.Destroy(cameraObject);
+                cameraObject = new GameObject("Water signal camera");
+                camera = cameraObject.AddComponent<Camera>();
+                camera.enabled = false;
+            }
+            if (draw == null || filter == null) {
+                if (meshObject != null) Object.Destroy(meshObject);
+                layer = ChooseLayer();
+                meshObject = new GameObject("Water signal surface");
+                meshObject.layer = layer;
+                filter = meshObject.AddComponent<MeshFilter>();
+                draw = meshObject.AddComponent<MeshRenderer>();
+                draw.enabled = false;
+                draw.shadowCastingMode = ShadowCastingMode.Off;
+                draw.receiveShadows = false;
+                draw.lightProbeUsage = LightProbeUsage.Off;
+                draw.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+            if (meshObject.transform.parent != parent.transform) {
+                meshObject.transform.SetParent(parent.transform, false);
+                meshObject.transform.localPosition = Vector3.zero;
+                meshObject.transform.localRotation = Quaternion.identity;
+                meshObject.transform.localScale = Vector3.one;
+            }
+            if (meshObject.layer != layer) meshObject.layer = layer;
+            if (filter.sharedMesh != source) filter.sharedMesh = source;
+            if (draw.sharedMaterial != parent.sharedMaterial)
+                draw.sharedMaterial = parent.sharedMaterial;
+        }
+
+        void PrepareTargets(int width, int height, Texture liquid,int index) {
+            var signal=index==2?modern:targets[index];
+            if (signal == null || signal.width != width || signal.height != height) {
+                ReleaseTarget(index);
+                var format=index==0?RenderTextureFormat.ARGBFloat:index==1?RenderTextureFormat.RGFloat:RenderTextureFormat.ARGB32;
+                signal = new RenderTexture(width, height, 0, format);
+                if(index==2)modern=signal;
+                else targets[index]=signal;
+                signal.filterMode = FilterMode.Point;
+                signal.wrapMode = TextureWrapMode.Clamp;
+            }
+            if (!signal.IsCreated() && !signal.Create())
+                throw new InvalidOperationException("Cannot create floating-point water buffer");
+            if (flags == null || flags.width != liquid.width || flags.height != liquid.height) {
+                var next = new Texture2D(liquid.width, liquid.height, TextureFormat.RGBA32, false);
+                try {
+                    next.filterMode = FilterMode.Point;
+                    next.wrapMode = liquid.wrapMode;
+                    var values = new Color32[liquid.width * liquid.height];
+                    var water = new Color32(2, 0, 0, 0);
+                    for (int i = 0; i < values.Length; i++) values[i] = water;
+                    next.SetPixels32(values);
+                    next.Apply(false, false);
+                    if(neutral!=null)Object.Destroy(neutral);
+                    neutral=new Texture2D(liquid.width,liquid.height,TextureFormat.RGBA32,false);
+                    neutral.filterMode=FilterMode.Point;
+                    neutral.wrapMode=liquid.wrapMode;
+                    for (int i = 0; i < values.Length; i++) values[i] = new Color32(0,0,0,128);
+                    neutral.SetPixels32(values);
+                    neutral.Apply(false,false);
+                } catch {
+                    Object.Destroy(next);
+                    throw;
+                }
+                if (flags != null) Object.Destroy(flags);
+                flags = next;
+            }
+        }
+
+        public RenderTexture Capture(Camera main, Mesh source, MeshRenderer parent, Texture correctedLiquid,int index,Texture styles=null) {
+            if (disposed || capturing || main == null || main == camera || source == null ||
+                parent == null || parent.sharedMaterial == null || !parent.gameObject.activeInHierarchy ||
+                correctedLiquid == null || correctedLiquid.width < 1 || correctedLiquid.height < 1)
+                return null;
+            int width = Screen.width, height = Screen.height;
+            if (width < 1 || height < 1) return null;
+            var previous = RenderTexture.active;
+            bool previousSRGB = GL.sRGBWrite;
+            capturing = true;
+            try {
+                PrepareObjects(parent, source);
+                PrepareTargets(width, height, correctedLiquid,index);
+                var signal=index==2?modern:targets[index];
+                camera.CopyFrom(main);
+                camera.enabled = false;
+                camera.transform.position = main.transform.position;
+                camera.transform.rotation = main.transform.rotation;
+                camera.targetTexture = signal;
+                camera.cullingMask = 1 << meshObject.layer;
+                camera.backgroundColor = Color.clear;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                if (properties == null) properties = new MaterialPropertyBlock();
+                properties.Clear();
+                parent.GetPropertyBlock(properties);
+                properties.SetTexture("_LiquidTex", correctedLiquid);
+                properties.SetTexture("_MaterialDataTex", index==2?styles:flags);
+                if(index!=2) {
+                    // The composite handles cooling once. The modern side of
+                    // a contact keeps its actual heat, opacity and material.
+                    properties.SetTexture("_LiquidDataTex", neutral);
+                    properties.SetFloat("_Opacity", 1f);
+                    properties.SetFloat("_OpaqueLiquidsOpacity", 1f);
+                }
+                properties.SetFloat("_DistortionStrength", 0f);
+                properties.SetTexture("MRT0_Copy", Texture2D.blackTexture);
+                properties.SetTexture("MRT1_Copy", Texture2D.blackTexture);
+                draw.SetPropertyBlock(properties);
+                draw.enabled = true;
+                camera.Render();
+                warned = false;
+                return signal;
+            } catch (Exception e) {
+                if (!warned) UnityEngine.Debug.LogWarning("[WaterSignal] " + e);
+                warned = true;
+                return null;
+            } finally {
+                try {
+                    if (draw != null) draw.enabled = false;
+                    if (camera != null) {
+                        camera.enabled = false;
+                        camera.targetTexture = null;
+                    }
+                } finally {
+                    try {
+                        RenderTexture.active = previous;
+                        GL.sRGBWrite = previousSRGB;
+                    } finally { capturing = false; }
+                }
+            }
+        }
+
+        internal void ReleaseModern() {ReleaseTarget(2);}
+        internal void ReleaseTargets() {ReleaseTarget(0); ReleaseTarget(1); ReleaseModern();}
+        void ReleaseTarget(int index) {
+            var signal=index==2?modern:targets[index];
+            if (signal == null) return;
+            signal.Release();
+            Object.Destroy(signal);
+            if(index==2)modern=null;
+            else targets[index]=null;
+        }
+
+        public void Dispose() {
+            if (disposed) return;
+            disposed = true;
+            if (draw != null) draw.enabled = false;
+            if (camera != null) { camera.enabled = false; camera.targetTexture = null; }
+            if (meshObject != null) Object.Destroy(meshObject);
+            if (cameraObject != null) Object.Destroy(cameraObject);
+            if (flags != null) Object.Destroy(flags);
+            if (neutral != null) Object.Destroy(neutral);
+            ReleaseTargets();
+            properties = null;
+        }
+    }
+}
