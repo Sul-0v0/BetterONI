@@ -1,6 +1,7 @@
 # Only the buildable mod, portable tests and repository documentation are public.
 /*
 !/.gitignore
+!/.gitattributes
 !/.github/
 /.github/*
 !/.github/ISSUE_TEMPLATE/

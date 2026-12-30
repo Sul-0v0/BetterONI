@@ -1,0 +1,7 @@
+# Keep embedded shader strings and generated tables byte-identical on Windows.
+*.cs   -text diff=csharp
+*.ps1  -text
+*.cjs  -text
+*.yaml -text
+*.svg  -text
+*.png  binary
