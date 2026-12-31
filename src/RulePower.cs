@@ -143,7 +143,7 @@ namespace OxygenOptional {
                         (en?" · Full load exceeds basic wire rating":"，满载超普通电线额定值"):"");
                 case "MassiveHeatSinkHydrogenG":
                     string cooling=Display(Math.Round(1000m*Number(draft,"CoolingKDTU")/draft.GetOrStock(o),2));
-                    return en?"Per kg H₂: "+cooling+" kDTU at full load":
+                    return en?"Per kg of Hydrogen, "+cooling+" kDTU at full load":
                         "满负荷每千克氢气可移除约 "+cooling+" kDTU 热量，缺氢仍停机";
             }
             string id=o.BuildingId;
@@ -156,7 +156,7 @@ namespace OxygenOptional {
             if(o.Key!=id+"FuelRateG") return null;
             string co2=Display(Grams(Option.ByKey(id+"CarbonDioxideG"),draft));
             string water=HasWater(id)?(en?", polluted water ":"，污染水 ")+Display(Grams(Option.ByKey(id+"DirtyWaterG"),draft))+" g/s":"";
-            return (en?"Est. CO₂ ":"预计二氧化碳 ")+co2+" g/s"+water;
+            return (en?"Est. Carbon Dioxide ":"预计二氧化碳 ")+co2+" g/s"+water;
         }
     }
 }

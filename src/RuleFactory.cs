@@ -222,7 +222,7 @@ namespace OxygenOptional {
             }
             if(o.Key=="PolymerizerFeedKg" || o.Key=="PolymerizerSteamKg" || o.Key=="PolymerizerCO2Kg") {
                 string label=o.Key=="PolymerizerSteamKg"?(en?"Steam released with plastic":"随塑料落料排放蒸汽"):
-                    o.Key=="PolymerizerCO2Kg"?(en?"Piped carbon dioxide":"二氧化碳走排气管"):(en?"Plastifiable liquid":"石油等可塑液体");
+                    o.Key=="PolymerizerCO2Kg"?(en?"Piped carbon dioxide":"二氧化碳走排气管"):(en?"Plastic Monomer":"塑料单体");
                 return label+(en?", avg. ":"，平均 ")+Number(Math.Round(Value(s,o.Key)/(decimal)o.Scale/0.6m,2))+" g/s";
             }
             return null;

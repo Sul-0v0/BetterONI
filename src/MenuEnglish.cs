@@ -583,8 +583,6 @@ namespace OxygenOptional {
             d["小动物饥饿提醒"]="Starving Critter Alert";
             d["轨道允许的运输方向"]="Conveyor Direction";
             d["数值越高，夜色越浅"]="Raise to brighten nights.";
-            d["原版 133"]="Default 133";
-            d["推荐 480"]="Suggested 480";
             d["按标准难度的每周期吸收量"]="Rads/cycle on normal difficulty";
             d["自然土块默认质量"]="Default Tile Mass";
             d["自然背景墙默认质量"]="Default Backwall Mass";
@@ -778,7 +776,7 @@ namespace OxygenOptional {
             d["同步调整内部蓄电和充电功率，原有电线仍可能过载"]="Also scales the internal buffer and charge rate. Wires can still overload.";
             d["副产物随燃料"]="Scale byproducts";
             d["未单独修改的副产物按燃料用量等比变化，发电功率不变"]="Rates without manual overrides follow fuel use. Power stays independent.";
-            d["二氧化碳排量"]="CO₂ output";
+            d["二氧化碳排量"]="Carbon Dioxide Output";
             d["手动指定时优先用此值，原有排放位置和最低温度不变"]="Overrides fuel scaling. Keeps the original outlet and minimum temperature.";
             d["污染水排量"]="Polluted water output";
             d["保留断氢和过冷停机，耗氢与总制冷量分别设置"]="Cooling stops when too cold or out of hydrogen. Cooling power is separate.";
@@ -798,12 +796,12 @@ namespace OxygenOptional {
             d["按原比例调整盐水消耗、水和盐的产量"]="Scale salt water intake and both outputs in proportion.";
             d["浓盐水处理量"]="Brine rate";
             d["按原比例调整浓盐水消耗、水和盐的产量"]="Scale brine intake and both outputs in proportion.";
-            d["污染浓盐水处理量"]="Murky brine rate";
-            d["按原比例调整污染浓盐水消耗、污染水和盐的产量"]="Scale murky brine, polluted water and salt in proportion.";
+            d["污染浓盐水处理量"]="Polluted Brine Rate";
+            d["按原比例调整污染浓盐水消耗、污染水和盐的产量"]="Scale Polluted Brine intake and both outputs together.";
             d["配方耗时倍率"]="Recipe time";
             d["单台设备专属配方的基础耗时，技能加成另算"]="Base time for exclusive recipes. Skill bonuses still apply.";
-            d["可塑液体消耗"]="Liquid feed";
-            d["每周期满负荷所需的石油等可塑液体，塑料和副产物另设"]="Plastifiable liquid used per full cycle. Outputs are separate.";
+            d["塑料单体消耗"]="Plastic Monomer Use";
+            d["每周期满负荷消耗的塑料单体，如石油。塑料和副产物另设"]="Plastic Monomers used per cycle at full load. Set outputs separately.";
             d["每周期满负荷产生的蒸汽总量，随塑料落料排放"]="Steam per full cycle, released when plastic drops.";
             d["每周期满负荷送入排气管的二氧化碳总量"]="Carbon dioxide piped out per full cycle of operation.";
             d["施肥 · 泥土"]="Dirt use";
@@ -824,7 +822,7 @@ namespace OxygenOptional {
             d["按台限量"]="Limit per receptacle";
             d["选中存放器可调接收上限。放不下整包时货物留在轨道上"]="Set a limit on each receptacle. Packets that do not fit wait on the rail.";
             d["允许末包超额"]="Allow one extra packet";
-            d["需开启按台限量。剩余空间大于零时允许最后一包越过限额"]="Allow the final packet to exceed the limit while any space remains. Requires per-receptacle limits.";
+            d["需开启按台限量。剩余空间大于零时允许最后一包越过限额"]="With a local limit, accept one last packet if any space remains.";
             d["额外开采铀矿"]="Mine uranium ore";
             d["包括天然和流星沉积的铀矿，不放宽其他矿物的硬度限制"]="Allow both natural and meteor uranium ore. Other hardness limits still apply.";
             d["货舱容量"]="Cargo capacity";

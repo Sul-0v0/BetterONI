@@ -720,7 +720,7 @@ namespace OxygenOptional {
                     50,200,100,50,5,"%"),
                 RecipeTime(MetalRefinery), RecipeTime(GlassForge), RecipeTime(RockCrusher),
                 RecipeTime(Kiln), RecipeTime(SuperRefinery),
-                new Option("PolymerizerFeedKg",Polymerizer,"可塑液体消耗","每周期满负荷所需的石油等可塑液体，塑料和副产物另设",
+                new Option("PolymerizerFeedKg",Polymerizer,"塑料单体消耗","每周期满负荷消耗的塑料单体，如石油。塑料和副产物另设",
                     25,1000,500,1000,5,"kg/周期"),
                 new Option("PolymerizerSteamKg",Polymerizer,"蒸汽产量","每周期满负荷产生的蒸汽总量，随塑料落料排放",
                     1,200,50,100,5,"kg/周期",scale:10,jsonScale:10),

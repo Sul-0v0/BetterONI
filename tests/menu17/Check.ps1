@@ -40,6 +40,8 @@ namespace OxygenOptional {
             Search("Keep harvest cost","ColdWheatKeepCropCost");
             Search("Recipe time","MetalRefineryRecipeTimePercent");
             Search("Coal yield","HatchCoalPercent");
+            Search("Polluted Brine","DesalinatorMurkyBrinePercent");
+            Search("Plastic Monomer","PolymerizerFeedKg");
             Search("Large Gas Cargo Canister","GasCargoBayClusterKg");
             Search("natural tile","NaturalTileKg");
             Search("natural backwall","NaturalWallKg");

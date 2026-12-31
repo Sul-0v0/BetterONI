@@ -511,26 +511,26 @@ namespace OxygenOptional {
                 button.onClick.AddListener(delegate { owner.ToggleFold(o.GroupId); });
                 var pair=Option.CargoPair(o.BuildingId);
                 if(o.BuildingId=="Electrolyzer" || (pair!=null && DlcManager.IsExpansion1Active())) {
-                    ratios=Controls.Rect(Root,"MaterialRatios",218,0,322,52);
+                    ratios=Controls.Rect(Root,"MaterialRatios",244,0,296,52);
                     ui.Text(ratios,pair==null?(MenuText.English?"Scale":"原配比"):(MenuText.English?"Both sizes":"大小舱同步"),
-                        0,0,pair==null?52:88,52,14,Controls.Light);
+                        0,0,pair==null?44:86,52,14,Controls.Light);
                     int column=0;
                     foreach(int pct in pair==null?new[]{50,100,150,200,300,400}:new[]{50,100,200,500,1000}) {
                         int n=pct;
                         string text=(n/100m).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+"×";
-                        ui.Button(ratios,"Ratio"+n,text,(pair==null?50:94)+45*column++,9,42,34,Controls.Neutral,delegate{owner.SetRatios(n,pair);},13);
+                        ui.Button(ratios,"Ratio"+n,text,(pair==null?47:89)+41*column++,9,38,34,Controls.Neutral,delegate{owner.SetRatios(n,pair);},13);
                     }
                 }
             }
             internal int Show(IList<int> ordered,int slot,int count,bool open,bool results) {
                 Count=count;
                 var o=Option.All[ordered[slot]];
-                title.text=MenuText.T((results?o.Category+" · ":"")+o.BuildingTitle);
+                title.text=MenuText.T((results && !(open && ratios!=null)?o.Category+" · ":"")+o.BuildingTitle);
                 if(fold==null) return count;
                 style.SetOpen(open);
                 if(ratios!=null) {
                     ratios.gameObject.SetActive(open);
-                    title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,open?146:300);
+                    title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,open?170:300);
                     summary.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,open?102:278);
                     summary.rectTransform.anchoredPosition=new Vector2(open?544:368,summary.rectTransform.anchoredPosition.y);
                 }
@@ -561,7 +561,7 @@ namespace OxygenOptional {
                 if(!style.IsOpen) summary.text=MenuText.T(ChangeCaption(adjusted));
                 else if(Count==1 && !o.IsToggle && o.Children==null) {
                     var stock=o.Display(o.Stock);
-                    summary.text=MenuText.T(adjusted>0?stock+"  →  "+o.Display(value):o.Parameter+"   "+stock);
+                    summary.text=MenuText.T(adjusted>0?stock+"  →  "+o.Display(value):ratios!=null && style.IsOpen?stock:o.Parameter+"   "+stock);
                 } else if(MenuText.English && Count>1) {
                     summary.text=adjusted>0?adjusted+" / "+Count+" changed":Count+" settings";
                 } else summary.text=MenuText.T(adjusted>0?"已调整 "+adjusted+" / "+Count+" 项":
