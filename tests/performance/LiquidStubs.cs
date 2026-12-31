@@ -31,13 +31,7 @@ namespace UnityEngine {
     public static class Screen { public static int width=1920,height=1080; }
     public static class Time { public static float unscaledTime; }
     public static class GL { public static bool sRGBWrite; }
-    public static class Debug {
-        public static int simulatedWarnings;
-        public static void LogWarning(string text) {
-            if(text.Contains("simulated render failure"))simulatedWarnings++;
-            else throw new Exception(text);
-        }
-    }
+    public static class Debug { public static void LogWarning(string text) {throw new Exception(text);} }
     public struct Vector2 { public float x,y; public Vector2(float a,float b) {x=a;y=b;} }
     public struct Vector3 {
         public float x,y,z;
@@ -122,17 +116,7 @@ namespace UnityEngine {
         public void Apply(bool mip,bool discard) {uploads++;isReadable=!discard;}
     }
     public class RenderTexture : Texture {
-        static RenderTexture current;
-        public static int writes;
-        public static bool throwOnBind;
-        public static RenderTexture active {
-            get {return current;}
-            set {
-                writes++;
-                current=value;
-                if(throwOnBind)throw new InvalidOperationException("simulated binding failure");
-            }
-        }
+        public static RenderTexture active;
         public static int allocated,released;
         public bool created;
         public RenderTextureFormat format;

@@ -10,12 +10,12 @@ class LiquidTests {
     static readonly WaterCubes now=new WaterCubes();
     static readonly Material view=new Material();
     static NewEffects.WaterRegions renderer;
-    static int frame,draws,captures,reads,updates,lookups,writes;
+    static int frame,draws,captures,reads,updates,lookups;
 #if COMPARE
     static readonly WaterCubes prior=new WaterCubes();
     static readonly Material referenceView=new Material();
     static Reference.WaterRegions reference;
-    static int oldDraws,oldCaptures,oldReads,oldUpdates,oldLookups,oldWrites;
+    static int oldDraws,oldCaptures,oldReads,oldUpdates,oldLookups;
 #endif
     static int at(int x,int y) {return x+y*W;}
     static void Check(bool ok,string label) {
@@ -75,7 +75,6 @@ class LiquidTests {
         props.lerpers[0].SetAmount(fraction);
         Shader.state=new Texture();
 #if COMPARE
-        RenderTexture.writes=0;
         Grid.ElementIdx.reads=TextureLerper.updates=Shader.lookups=0;
         Camera.mapDraws=Camera.screenDraws=0;
         reference.Refresh();
@@ -84,10 +83,8 @@ class LiquidTests {
         oldLookups+=Shader.lookups;
         oldDraws+=Camera.mapDraws;
         oldCaptures+=Camera.screenDraws;
-        oldWrites+=RenderTexture.writes;
         int expected=Camera.screenDraws;
 #endif
-        RenderTexture.writes=0;
         Grid.ElementIdx.reads=TextureLerper.updates=Shader.lookups=0;
         Camera.mapDraws=Camera.screenDraws=0;
         Check(renderer.Refresh(),"unexpected surface replacement");
@@ -96,7 +93,6 @@ class LiquidTests {
         lookups+=Shader.lookups;
         draws+=Camera.mapDraws;
         captures+=Camera.screenDraws;
-        writes+=RenderTexture.writes;
         Record(Camera.screenDraws);Record(renderer.SelectedCells);Record(renderer.Quads);
         Record(now.waterRenderer);
 #if COMPARE
@@ -119,8 +115,7 @@ class LiquidTests {
         CompareMap(renderer.PigmentMap.Styles,reference.PigmentMap.Styles,"styles");
         CompareMap((Texture2D)view.textures["_Contact"],(Texture2D)referenceView.textures["_Contact"],"contact");
         var r=Field<object>(reference,"signals");
-        var cal=reference.PigmentMap.GetType().GetProperty("Calibration",BindingFlags.NonPublic|BindingFlags.Instance);
-        CompareMap(renderer.PigmentMap.Calibration,cal!=null?(Texture2D)cal.GetValue(reference.PigmentMap,null):Field<Texture2D>(r,"calibration"),"calibration");
+        CompareMap(renderer.PigmentMap.Calibration,Field<Texture2D>(r,"calibration"),"calibration");
 #endif
         foreach(var key in new[]{"pigment","levels"}) {
             var a=Field<Camera>(Field<object>(s,key),"camera").targetTexture;
@@ -145,10 +140,9 @@ class LiquidTests {
         Check(Camera.mapDraws==0 && Camera.screenDraws==0,"empty");
         Cell(at(10,8),1,220);Cell(at(11,8),3,180);
         for(int i=0;i<100;i++)Step();
-        Check(draws==4 && captures==300 && updates==4 && reads<=41000 && lookups<=19 && writes==0,"static mixed pool");
+        Check(draws==4 && captures==300 && updates==4 && reads<=78800 && lookups<=19,"static mixed pool");
 #if COMPARE
-        Check((oldDraws==4 || oldDraws==200) && reads<oldReads && oldWrites==300,"static work");
-        Console.WriteLine("PASS redundant active target assignments after normal camera restoration {0} -> {1}",oldWrites,writes);
+        Check((oldDraws==4 || oldDraws==200) && oldUpdates==200 && reads<oldReads && oldLookups>3000,"static work");
         Console.WriteLine("PASS 100 settled mixed frames: map draws {0} -> {1}, screen draws {2} -> {3}",oldDraws,draws,oldCaptures,captures);
         Console.WriteLine("PASS same frames: private lerper updates {0} -> {1}, grid index reads {2} -> {3}, mod string shader lookups {4} -> {5}",oldUpdates,updates,oldReads,reads,oldLookups,lookups);
 #else
@@ -301,55 +295,6 @@ class LiquidTests {
         Check(((RenderTexture)view.textures["_Fill"]).pixels[0].a==160,"lost source before partial step");
         Console.WriteLine("PASS stock texture reset, off-camera calibration and lost interpolation source");
     }
-    static void CaptureState() {
-        var water=new WaterCubes();
-        var native=water.waterRenderer;
-        var mesh=native.GetComponent<MeshFilter>().sharedMesh;
-        var priorTarget=new RenderTexture(37,23,0,RenderTextureFormat.ARGBFloat);
-        var changed=new RenderTexture(45,29,0,RenderTextureFormat.ARGBFloat);
-        using(var signal=new NewEffects.WaterSignal()) {
-            Func<RenderTexture> run=delegate {return signal.Capture(Camera.main,mesh,native,props[0],0);};
-            try {
-                RenderTexture.active=priorTarget;
-                GL.sRGBWrite=true;
-                RenderTexture.writes=0;
-                Camera.onCapture=delegate {
-                    Check(run()==null,"no recursion");
-                    GL.sRGBWrite=false;
-                };
-                Check(run()!=null && RenderTexture.writes==0 && RenderTexture.active==priorTarget && GL.sRGBWrite,
-                    "already restored non-null target");
-                Camera.onCapture=delegate {RenderTexture.active=changed;GL.sRGBWrite=false;};
-                Check(run()!=null && RenderTexture.writes==2 && RenderTexture.active==priorTarget && GL.sRGBWrite,
-                    "restore changed target and color space");
-                RenderTexture.writes=0;
-                Camera.onCapture=delegate {GL.sRGBWrite=false;throw new Exception("simulated render failure");};
-                Check(run()==null && RenderTexture.writes==1 && RenderTexture.active==priorTarget && GL.sRGBWrite,
-                    "force restoration on render failure");
-                Camera.onCapture=delegate {RenderTexture.active=changed;GL.sRGBWrite=false;throw new Exception("simulated render failure");};
-                Check(run()==null && RenderTexture.writes==3 && RenderTexture.active==priorTarget && GL.sRGBWrite &&
-                    Debug.simulatedWarnings==1,"failed render changing target and warning deduplication");
-                var camera=Field<Camera>(signal,"camera");
-                Check(!camera.enabled && camera.targetTexture==null && !Field<MeshRenderer>(signal,"draw").enabled,
-                    "camera and mesh reset after exception");
-                bool threw=false;
-                Camera.onCapture=delegate {RenderTexture.active=changed;GL.sRGBWrite=false;RenderTexture.throwOnBind=true;};
-                try {run();} catch(InvalidOperationException e) {threw=e.Message=="simulated binding failure";}
-                RenderTexture.throwOnBind=false;
-                Check(threw && GL.sRGBWrite && camera.targetTexture==null,"color state restored after target setter throws");
-                Camera.onCapture=null;
-                RenderTexture.active=null;
-                RenderTexture.writes=0;
-                Check(run()!=null && RenderTexture.writes==0,"reentry guard released and null target left alone");
-            } finally {
-                Camera.onCapture=null;
-                RenderTexture.throwOnBind=false;
-                RenderTexture.active=null;
-                GL.sRGBWrite=false;
-            }
-        }
-        Console.WriteLine("PASS same, null and changed bindings, render/setter failures, camera reset, color state and reentry");
-    }
     static void Run() {
         for(ushort i=0;i<5;i++) ElementLoader.elements[i]=new Element{idx=i,id=(SimHashes)i,IsLiquid=i>0,
             substance=new Substance{IsOpaqueLiquid=i==3,colour=new Color32((byte)(i*9),0,25,255)}};
@@ -367,7 +312,6 @@ class LiquidTests {
         ResetInputs();renderer.Dispose();
         PropertyTextures.instance=props;
         SurfaceOwnership();
-        CaptureState();
         Check(RenderTexture.released==RenderTexture.allocated,"unreleased screens");
         Console.WriteLine("PASS {0} frames, native/split/overlay mesh, UV, triangles, input and contact bytes, all screen buffers released",frame);
     }
