@@ -16,7 +16,8 @@ namespace OxygenOptional {
             });
             night=s.Get("NightLightPercent");
             if(night>0)Entry.Attempt("night tint",delegate{
-                h.Patch(AccessTools.Method(typeof(TimeOfDay),"UpdateVisuals"),transpiler:Hook("Visuals"));
+                h.Patch(AccessTools.Method(typeof(TimeOfDay),"UpdateVisuals"),
+                    transpiler:new HarmonyMethod(typeof(ViewQuality),"Visuals"){priority=Priority.Last});
             });
             glare=s.Get("LampGlarePercent");
             if(glare>0)Entry.Attempt("lamp glare",delegate{
@@ -25,16 +26,6 @@ namespace OxygenOptional {
             RegisterViews(h,s);
         }
 
-        static IEnumerable<CodeInstruction> ReplaceCalls(IEnumerable<CodeInstruction> source,MethodInfo original,string replacement,int expected){
-            var list=new List<CodeInstruction>(source);
-            if(original==null || list.FindAll(i=>i.Calls(original)).Count!=expected)
-                throw new MissingMethodException("Unexpected game code for "+replacement);
-            foreach(var i in list)if(i.Calls(original)){
-                i.opcode=System.Reflection.Emit.OpCodes.Call;
-                i.operand=AccessTools.Method(typeof(ViewQuality),replacement);
-            }
-            return list;
-        }
         // CheckCollision is optimized by Moono. Klei calls Damage, then Collide(Minion)
         // synchronously on the same cell. Observe the result without rewriting either call.
         sealed class DamageSample {
@@ -74,7 +65,16 @@ namespace OxygenOptional {
             return OverlayScreen.Instance!=null && OverlayScreen.Instance.GetMode()==OverlayModes.None.ID;
         }
         static IEnumerable<CodeInstruction> Visuals(IEnumerable<CodeInstruction> instructions) {
-            return ReplaceCalls(instructions,AccessTools.Method(typeof(Shader),"SetGlobalVector",new[]{typeof(string),typeof(Vector4)}),"NightVector",1);
+            var code=new List<CodeInstruction>(instructions);
+            var original=AccessTools.Method(typeof(Shader),"SetGlobalVector",new[]{typeof(string),typeof(Vector4)});
+            int at=-1;
+            for(int i=0;i<code.Count;i++) if(original!=null && code[i].Calls(original)) {
+                if(at!=-1) return Entry.Keep(code,"Night lighting");
+                at=i;
+            }
+            if(at<0) return Entry.Keep(code,"Night lighting");
+            code[at]=new CodeInstruction(code[at]){operand=AccessTools.Method(typeof(ViewQuality),"NightVector")};
+            return code;
         }
         internal static void NightVector(string key,Vector4 value) {
             if(key=="_TimeOfDay" && NormalView())value.x*=1f-night*.01f;

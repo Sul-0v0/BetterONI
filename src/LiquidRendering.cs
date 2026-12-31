@@ -79,10 +79,11 @@ namespace OxygenOptional {
                 instance=null;
                 return;
             }
+            if(!WaterRegions.Supports(instance)) {
+                Skip("当前水面未使用兼容的原版着色器，本局保留现有渲染。",null);
+                return;
+            }
             var renderer=instance.waterRenderer;
-            if(renderer==null || renderer.sharedMaterial==null || renderer.sharedMaterial.shader==null ||
-               renderer.sharedMaterial.shader.name!="Klei/Liquid")
-                throw new InvalidOperationException("Unexpected WaterCubes material");
             shader=ViewProgram.Create();
             if(shader==null || !shader.isSupported)throw new NotSupportedException("Cannot bind independent material");
             material=new Material(shader){renderQueue=renderer.sharedMaterial.renderQueue};
@@ -102,7 +103,10 @@ namespace OxygenOptional {
                     Start();
                     if(regions==null) return;
                 }
-                regions.Refresh();
+                if(!regions.Refresh()) {
+                    Skip("液体网格或着色器已被替换，本局停止 U58 绘制，保留当前渲染。",null);
+                    return;
+                }
                 if(!drawing && regions.SelectedCells>0 && regions.OldRenderer.enabled) {
                     drawing=true;
                     UnityEngine.Debug.Log(Prefix+"Drawing selected cells="+regions.SelectedCells+" quads="+regions.Quads);

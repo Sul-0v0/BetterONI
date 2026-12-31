@@ -28,7 +28,7 @@ namespace OxygenOptional {
             Entry.Attempt("idle walking destinations",delegate {
                 h.Patch(AccessTools.DeclaredMethod(typeof(IdleCellQuery),"Reset"),postfix:Hook("BeginWalk"));
                 h.Patch(AccessTools.DeclaredMethod(typeof(IdleCellQuery),"IsMatch",new[]{typeof(int),typeof(int),typeof(int)}),
-                    transpiler:Hook("PreferComfort"));
+                    transpiler:new HarmonyMethod(typeof(IdleWander),"PreferComfort"){priority=Priority.Last});
             });
             Entry.Attempt("idle crossing",delegate {
                 h.Patch(AccessTools.DeclaredMethod(typeof(SafeCellSensor),"RunSafeCellQuery",new[]{typeof(bool)}),
@@ -106,21 +106,22 @@ namespace OxygenOptional {
             return flags;
         }
         static IEnumerable<CodeInstruction> PreferComfort(IEnumerable<CodeInstruction> instructions) {
+            var code=new List<CodeInstruction>(instructions);
             var get=AccessTools.DeclaredMethod(typeof(SafeCellQuery),"GetFlags");
             var swim=AccessTools.Field(typeof(IdleCellQuery),"canSwim");
             var prefer=AccessTools.DeclaredMethod(typeof(IdleWander),"Prefer");
             if(get==null || get.ReturnType!=typeof(Flags) || swim==null || swim.FieldType!=typeof(bool))
-                throw new MissingMemberException("Idle cell safety checks");
-            int hits=0;
-            foreach(var op in instructions) {
-                yield return op;
-                if(!op.Calls(get)) continue;
-                yield return new CodeInstruction(OpCodes.Ldarg_0);
-                yield return new CodeInstruction(OpCodes.Ldfld,swim);
-                yield return new CodeInstruction(OpCodes.Call,prefer);
-                hits++;
+                return Entry.Keep(code,"Idle cell safety checks");
+            int at=-1;
+            for(int i=0;i<code.Count;i++) {
+                if(!code[i].Calls(get)) continue;
+                if(at!=-1) return Entry.Keep(code,"Idle cell safety checks");
+                at=i;
             }
-            if(hits!=1) throw new InvalidOperationException("Unexpected idle cell safety checks");
+            if(at<0) return Entry.Keep(code,"Idle cell safety checks");
+            code.InsertRange(at+1,new[]{new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(OpCodes.Ldfld,swim),new CodeInstruction(OpCodes.Call,prefer)});
+            return code;
         }
     }
 }

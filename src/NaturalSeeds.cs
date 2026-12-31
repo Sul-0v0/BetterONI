@@ -49,6 +49,7 @@ namespace OxygenOptional {
         const string ID=NaturalSeedConfig.ID;
         static readonly Tag category=new Tag(NaturalSeedConfig.Category);
         internal static bool Registered,Enabled;
+        static bool incompatibleSite;
         sealed class Plant {
             internal GameObject prefab;
             internal PlantableSeed seed;
@@ -114,10 +115,13 @@ namespace OxygenOptional {
         static readonly System.Action<object> plantDelivered=Finish;
         static HarmonyMethod Hook(string name){return new HarmonyMethod(typeof(NaturalSeeds),name);}
         internal static void Install(Harmony h,bool enabled) {
+            var material=new HarmonyMethod(typeof(NaturalSeeds),"SiteMaterial"){priority=Priority.Last};
             h.Patch(AccessTools.DeclaredMethod(typeof(Constructable),"OnSpawn"),prefix:Hook("PrepareOrder"),
-                transpiler:enabled?Hook("SiteMaterial"):null,postfix:enabled?Hook("SiteTitle"):null);
+                transpiler:enabled?material:null,postfix:enabled?Hook("SiteTitle"):null);
             Registered=true;
-            if(!enabled) return;
+            if(!enabled || incompatibleSite) return;
+            h.Patch(AccessTools.DeclaredMethod(typeof(BuildingDef),"Instantiate"),transpiler:material);
+            if(incompatibleSite) return;
             var method=AccessTools.DeclaredMethod(typeof(Constructable),"UnmarkArea",Type.EmptyTypes);
             if(method==null) throw new MissingMethodException("Constructable.UnmarkArea");
             unmark=(System.Action<Constructable>)Delegate.CreateDelegate(typeof(System.Action<Constructable>),method);
@@ -126,7 +130,6 @@ namespace OxygenOptional {
             h.Patch(AccessTools.DeclaredMethod(typeof(MaterialSelector),"GetValidMaterials"),postfix:Hook("Materials"));
             h.Patch(AccessTools.DeclaredMethod(typeof(MaterialSelectionPanel),"Filter"),postfix:Hook("Stock"));
             h.Patch(AccessTools.DeclaredMethod(typeof(Recipe),"GetAllIngredients",new[]{typeof(IList<Tag>)}),postfix:Hook("Quantity"));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BuildingDef),"Instantiate"),transpiler:Hook("SiteMaterial"));
             h.Patch(AccessTools.DeclaredMethod(typeof(Constructable),"OnCancel"),prefix:Hook("Cancel"));
             h.Patch(AccessTools.DeclaredMethod(typeof(BuildingDef),"IsValidPlaceLocation",new[]{typeof(GameObject),typeof(int),
                 typeof(Orientation),typeof(bool),typeof(string).MakeByRefType(),typeof(bool)}),postfix:Hook("Location"));
@@ -139,7 +142,8 @@ namespace OxygenOptional {
             Enabled=true;
             Entry.Attempt("seed quantities in material picker",delegate{
                 foreach(var name in new[]{"RefreshToggleContents","IsEnoughMass","SetToggleBGImage","AutoSelectAvailableMaterialInternal"})
-                    h.Patch(AccessTools.DeclaredMethod(typeof(MaterialSelector),name),transpiler:Hook("PickerCost"));
+                    h.Patch(AccessTools.DeclaredMethod(typeof(MaterialSelector),name),
+                        transpiler:new HarmonyMethod(typeof(NaturalSeeds),"PickerCost"){priority=Priority.Last});
             });
         }
         internal static void RegisterNames(){
@@ -198,7 +202,7 @@ namespace OxygenOptional {
             prefabCount=-1;
         }
         static void Materials(Tag __0,List<Tag> __result){
-            if(__0!=category || __result==null) return;
+            if(__0!=category || !Enabled || __result==null) return;
             Catalog();
             foreach(var tag in plants.Keys) if(!__result.Contains(tag)) __result.Add(tag);
         }
@@ -234,23 +238,33 @@ namespace OxygenOptional {
             var mass=AccessTools.Field(typeof(MaterialSelector),"activeMass");
             var slot=AccessTools.Field(typeof(MaterialSelector),"activeIngredient");
             var cost=AccessTools.Method(typeof(NaturalSeeds),"Amount");
+            if(get==null || mass==null || slot==null || cost==null)
+                return Entry.Keep(body,"Material selector "+__originalMethod.Name);
+            // Each stock GetAmount starts a new tag scope. In particular the
+            // auto-selector reads one mass for the first tag, two for the next.
+            int[] expected=__originalMethod.Name=="AutoSelectAvailableMaterialInternal"?new[]{1,2}:
+                __originalMethod.Name=="RefreshToggleContents"?new[]{3}:new[]{1};
+            int group=-1,remaining=0;
             CodeInstruction tag=null;
             var result=new List<CodeInstruction>();
             for(int i=0;i<body.Count;i++){
                 var op=body[i];
                 result.Add(op);
-                if(i>=2 && op.Calls(get)){
+                if(op.Calls(get)){
+                    if(i<2 || remaining!=0 || ++group>=expected.Length)
+                        return Entry.Keep(body,"Material selector "+__originalMethod.Name);
+                    remaining=expected[group];
                     var load=body[i-2];
                     tag=(load.IsLdloc() || load.IsLdarg()) && body[i-1].LoadsConstant(1)?load:null;
                 }
                 if(!op.LoadsField(mass)) continue;
-                if(tag==null || slot==null) throw new MissingMethodException("Material selector tag lookup: "+__originalMethod.Name);
+                if(tag==null || remaining--<=0) return Entry.Keep(body,"Material selector "+__originalMethod.Name);
                 result.Add(new CodeInstruction(OpCodes.Ldarg_0));
                 result.Add(new CodeInstruction(OpCodes.Ldfld,slot));
                 result.Add(new CodeInstruction(tag.opcode,tag.operand));
                 result.Add(new CodeInstruction(OpCodes.Call,cost));
             }
-            return result;
+            return remaining==0 && group+1==expected.Length?result:Entry.Keep(body,"Material selector "+__originalMethod.Name);
         }
         // Reuse the game's plant drawing, keeping the construction shader,
         // validity tint and layer of this particular ghost. Never change a
@@ -366,21 +380,29 @@ namespace OxygenOptional {
             var target=AccessTools.Method(typeof(NaturalSeeds),__originalMethod.DeclaringType==typeof(BuildingDef)?"DefinitionElement":"OrderElement");
             var fetch=AccessTools.Field(typeof(Database.ChoreTypes),"BuildFetch");
             var building=AccessTools.Field(typeof(Constructable),"building");
-            int count=0;
-            foreach(var instruction in instructions){
+            var code=new List<CodeInstruction>(instructions);
+            bool order=__originalMethod.DeclaringType==typeof(Constructable);
+            if(get==null || target==null || code.FindAll(i=>i.Calls(get)).Count!=1 ||
+                (order && (fetch==null || building==null || code.FindAll(i=>i.LoadsField(fetch)).Count!=1))) {
+                // Keep the hidden prefab and the refund path for saved orders.
+                incompatibleSite=true;
+                Enabled=false;
+                return Entry.Keep(code,"Seed construction "+__originalMethod.Name);
+            }
+            var result=new List<CodeInstruction>(code.Count+4);
+            foreach(var instruction in code){
                 if(instruction.Calls(get)){
-                    count++;
-                    yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(instruction);
-                    instruction.operand=target;
-                }
-                yield return instruction;
-                if(__originalMethod.DeclaringType==typeof(Constructable) && instruction.LoadsField(fetch)){
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Ldfld,building);
-                    yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(NaturalSeeds),"SeedDelivery"));
+                    var replacement=new CodeInstruction(instruction){operand=target};
+                    result.Add(new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(replacement));
+                    result.Add(replacement);
+                } else result.Add(instruction);
+                if(order && instruction.LoadsField(fetch)){
+                    result.Add(new CodeInstruction(OpCodes.Ldarg_0));
+                    result.Add(new CodeInstruction(OpCodes.Ldfld,building));
+                    result.Add(new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(NaturalSeeds),"SeedDelivery")));
                 }
             }
-            if(count!=1) throw new MissingMethodException("Unexpected site element lookup in "+__originalMethod.Name);
+            return result;
         }
         static ChoreType SeedDelivery(ChoreType original,global::Building site){
             return site.Def.PrefabID==ID?Db.Get().ChoreTypes.FarmFetch:original;
@@ -416,7 +438,9 @@ namespace OxygenOptional {
             return foundation!=null && foundation.IsSuitableFoundation(cell) && (water==null || water.IsCellSafe(cell));
         }
         static void Location(BuildingDef __instance,int __1,ref string __4,ref bool __result){
-            if(!__result || __instance.PrefabID!=ID || PlanScreen.Instance==null) return;
+            if(!__result || __instance.PrefabID!=ID) return;
+            if(!Enabled) { __result=false; __4="自然植株与当前建造规则不兼容"; return; }
+            if(PlanScreen.Instance==null) return;
             var screen=PlanScreen.Instance.ProductInfoScreen;
             var panel=screen==null?null:screen.materialSelectionPanel;
             if(panel==null || !panel.isActiveAndEnabled || !panel.AllSelectorsSelected()) return;
@@ -430,7 +454,7 @@ namespace OxygenOptional {
         }
         static bool Instant(int __0,BuildingDef ___def,IList<Tag> ___selectedElements){
             if(___def==null || ___def.PrefabID!=ID) return true;
-            if(___selectedElements==null || ___selectedElements.Count!=1) return false;
+            if(!Enabled || ___selectedElements==null || ___selectedElements.Count!=1) return false;
             Catalog();
             Plant plant;
             if(!plants.TryGetValue(___selectedElements[0],out plant) || !Suitable(__0,plant)) return false;

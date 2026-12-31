@@ -6,10 +6,12 @@ using UnityEngine;
 
 namespace OxygenOptional {
     internal static partial class ColonyLogistics {
+        static bool deferCounts;
         internal static void Install(Harmony h,Settings s) {
             if(s.Get("CritterSpecies")==1) Entry.Attempt("CritterSpecies",delegate {
                 h.Patch(AccessTools.DeclaredMethod(typeof(LogicCritterCountSensor),"Sim200ms"),
-                    transpiler:new HarmonyMethod(typeof(ColonyLogistics),"FilterCounts"));
+                    transpiler:new HarmonyMethod(typeof(ColonyLogistics),"FilterCounts"){priority=Priority.Last});
+                if(deferCounts) return;
                 h.Patch(AccessTools.DeclaredMethod(typeof(TreeFilterable),"RefreshStatusItems"),
                     prefix:new HarmonyMethod(typeof(ColonyLogistics),"StorageWarnings"));
                 h.Patch(AccessTools.PropertyGetter(typeof(TreeFilterableSideScreen),"IsStorage"),
@@ -19,7 +21,7 @@ namespace OxygenOptional {
                 h.Patch(AccessTools.DeclaredMethod(typeof(TreeFilterableSideScreen),"OnDiscover"),
                     prefix:new HarmonyMethod(typeof(ColonyLogistics),"RefreshSpecies"),
                     postfix:new HarmonyMethod(typeof(ColonyLogistics),"ExpandSpecies"));
-                Prefab(h,typeof(LogicCritterCountSensorConfig),"AddSpecies");
+                Prefab(h,typeof(LogicCritterCountSensorConfig),"AddSpecies",Priority.Last);
             });
             if(s.Get("LoaderRedStop")==1) Entry.Attempt("LoaderRedStop",delegate {
                 Prefab(h,typeof(SolidConduitInboxConfig),"AddLoader");
@@ -39,12 +41,12 @@ namespace OxygenOptional {
                     postfix:new HarmonyMethod(typeof(ColonyLogistics),"BayMenu"));
             });
         }
-        static void Prefab(Harmony h,Type type,string hook) {
+        static void Prefab(Harmony h,Type type,string hook,int priority=Priority.Normal) {
             var source=AccessTools.DeclaredMethod(type,"DoPostConfigureComplete");
             if(source==null) throw new MissingMethodException(type.FullName,"DoPostConfigureComplete");
-            h.Patch(source,postfix:new HarmonyMethod(typeof(ColonyLogistics),hook));
+            h.Patch(source,postfix:new HarmonyMethod(typeof(ColonyLogistics),hook){priority=priority});
         }
-        static void AddSpecies(GameObject __0) { OOCountSpecies.Configure(__0); }
+        static void AddSpecies(GameObject __0) { if(!deferCounts) OOCountSpecies.Configure(__0); }
         // The sensor uses the critter picker only. No empty-bin warning or kg per row.
         static bool StorageWarnings(TreeFilterable __instance) {
             return !(__instance.GetFilterStorage() is OOSensorFilterStorage);
@@ -86,31 +88,45 @@ namespace OxygenOptional {
             });
         }
 
+        // Harmony can rebuild this chain when another mod loads. Validate both
+        // sites before changing either instruction or moving its branch labels.
+        static int[] FindCounts(List<CodeInstruction> code) {
+            var getCount=AccessTools.PropertyGetter(typeof(List<KPrefabID>),"Count");
+            var animals=AccessTools.Field(typeof(CavityInfo),"creatures");
+            var eggs=AccessTools.Field(typeof(CavityInfo),"eggs");
+            if(getCount==null || animals==null || eggs==null) return null;
+            int mask=0,first=0,second=0;
+            for(int i=1;i<code.Count;i++) {
+                if(!code[i].Calls(getCount)) continue;
+                int bit=code[i-1].LoadsField(animals)?1:code[i-1].LoadsField(eggs)?2:0;
+                if(bit==0) continue;
+                if((mask&bit)!=0 || code[i].blocks.Count>0) return null;
+                if(mask==0) first=i; else second=i;
+                mask|=bit;
+            }
+            return mask==3?new[]{second,first}:null;
+        }
         // Change only the two room-list reads. The stock egg/animal switches,
         // threshold comparison, signal, animations and missing-room handling run once.
         static IEnumerable<CodeInstruction> FilterCounts(IEnumerable<CodeInstruction> input) {
-            var getCount=AccessTools.PropertyGetter(typeof(List<KPrefabID>),"Count");
-            var count=AccessTools.DeclaredMethod(typeof(ColonyLogistics),"CountForSensor");
-            var animals=AccessTools.Field(typeof(CavityInfo),"creatures");
-            var eggs=AccessTools.Field(typeof(CavityInfo),"eggs");
             var code=new List<CodeInstruction>(input);
-            int mask=0;
-            for(int i=0;i<code.Count;i++) {
-                var ins=code[i];
-                if(i>0 && ins.Calls(getCount) && (code[i-1].LoadsField(animals) || code[i-1].LoadsField(eggs))) {
-                    mask|=code[i-1].LoadsField(animals)?1:2;
-                    yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(ins);
-                    ins.opcode=OpCodes.Call;
-                    ins.operand=count;
-                }
-                yield return ins;
+            var sites=FindCounts(code);
+            if(sites==null) {
+                if(!deferCounts) Debug.LogWarning("[OxygenOptional] Critter room counts changed. Keeping existing sensor behavior.");
+                deferCounts=true;
+                return code;
             }
-            if(mask!=3) throw new InvalidOperationException("Unexpected critter sensor room lists");
+            deferCounts=false;
+            var count=AccessTools.DeclaredMethod(typeof(ColonyLogistics),"CountForSensor");
+            foreach(int i in sites) {
+                var replacement=new CodeInstruction(code[i]){opcode=OpCodes.Call,operand=count};
+                code[i]=replacement;
+                code.Insert(i,new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(replacement));
+            }
+            return code;
         }
         static int CountForSensor(List<KPrefabID> entries,LogicCritterCountSensor sensor) {
-            if(entries.Count==0) return 0;
-            var filter=sensor.GetComponent<OOCountSpecies>();
-            return filter==null?entries.Count:filter.Count(entries);
+            return OOCountSpecies.Read(entries,sensor);
         }
         static void RedPort(BuildingDef __result) {
             var ports=__result.LogicInputPorts;

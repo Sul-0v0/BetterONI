@@ -108,9 +108,12 @@ namespace UnityEngine {
         public Texture2D(int w,int h,TextureFormat f,bool mip,bool linear=false) {
             width=w;height=h;format=f;pixels=new Color32[w*h];
         }
-        public T[] GetRawTextureData<T>() {return (T[])(object)pixels;}
+        public T[] GetRawTextureData<T>() {
+            if(!isReadable)throw new InvalidOperationException("read after discard");
+            return (T[])(object)pixels;
+        }
         public void SetPixels32(Color32[] p) {p.CopyTo(pixels,0);}
-        public void Apply(bool mip,bool discard) {uploads++;}
+        public void Apply(bool mip,bool discard) {uploads++;isReadable=!discard;}
     }
     public class RenderTexture : Texture {
         public static RenderTexture active;
@@ -125,20 +128,38 @@ namespace UnityEngine {
     }
     public class Shader : Object {
         public static Texture state=Texture2D.blackTexture;
-        public static Texture GetGlobalTexture(string name) {return state;}
+        public static int lookups;
+        static readonly List<string> names=new List<string>();
+        public static int PropertyToID(string name) {
+            lookups++;
+            int id=names.IndexOf(name);
+            if(id>=0)return id;
+            names.Add(name);
+            return names.Count-1;
+        }
+        public static string NameOf(int id) {return names[id];}
+        public static Texture GetGlobalTexture(string name) {return GetGlobalTexture(PropertyToID(name));}
+        public static Texture GetGlobalTexture(int id) {
+            if(NameOf(id)!="_LiquidDataTex")throw new Exception("wrong state texture");
+            return state;
+        }
     }
     public class Material : Object {
         public Shader shader=new Shader{name="Klei/LerpEffect"};
         public Dictionary<string,Texture> textures=new Dictionary<string,Texture>();
         public float amount;
-        public float GetFloat(string key) {return amount;}
-        public void SetFloat(string key,float value) {if(key=="_Lerp")amount=value;}
-        public void SetTexture(string key,Texture value) {textures[key]=value;}
+        public float GetFloat(string key) {return GetFloat(Shader.PropertyToID(key));}
+        public void SetFloat(string key,float value) {SetFloat(Shader.PropertyToID(key),value);}
+        public void SetTexture(string key,Texture value) {SetTexture(Shader.PropertyToID(key),value);}
+        public float GetFloat(int id) {return amount;}
+        public void SetFloat(int id,float value) {if(Shader.NameOf(id)=="_Lerp")amount=value;}
+        public void SetTexture(int id,Texture value) {textures[Shader.NameOf(id)]=value;}
     }
     public class MaterialPropertyBlock : Material {public void Clear() {textures.Clear();}}
     public class Camera : Component {
         public static Camera main=new GameObject("main").AddComponent<Camera>();
         public static int mapDraws,screenDraws;
+        public static Action onCapture;
         public Color backgroundColor;
         public CameraClearFlags clearFlags;
         public int cullingMask;
@@ -146,7 +167,10 @@ namespace UnityEngine {
         public Action renderMap;
         public void CopyFrom(Camera from) {}
         public void Render() {
-            if(renderMap==null)screenDraws++;
+            if(renderMap==null) {
+                screenDraws++;
+                if(onCapture!=null)onCapture();
+            }
             else {mapDraws++;renderMap();}
         }
     }
@@ -163,8 +187,15 @@ public class Element {
 public static class ElementLoader {public static Element[] elements=new Element[5];}
 public static class Grid {
     public const int WidthInCells=23,HeightInCells=17;
-    public static ushort[] ElementIdx=new ushort[WidthInCells*HeightInCells];
-    public static Element[] Element=new Element[ElementIdx.Length];
+    public sealed class Indexer {
+        readonly ushort[] indices=new ushort[WidthInCells*HeightInCells];
+        public int reads;
+        public ushort this[int i] {
+            get {reads++;return indices[i];} set {indices[i]=value;}
+        }
+    }
+    public static readonly Indexer ElementIdx=new Indexer();
+    public static Element[] Element=new Element[WidthInCells*HeightInCells];
 }
 public static class GridVisibleArea {
     public struct Point {public int x,y;}
@@ -175,10 +206,13 @@ public static class GridVisibleArea {
 public class CameraController {public static CameraController Instance=new CameraController();}
 public class WaterCubes {
     public MeshRenderer waterRenderer;
+    public Material material;
     public WaterCubes() {
         var go=new GameObject("original");
         waterRenderer=go.AddComponent<MeshRenderer>();
-        waterRenderer.sharedMaterial=new Material();
+        waterRenderer.enabled=true;
+        waterRenderer.sharedMaterial=material=new Material();
+        material.shader.name="Klei/Liquid";
         int w=Grid.WidthInCells,h=Grid.HeightInCells;
         go.AddComponent<MeshFilter>().sharedMesh=new Mesh {
             vertices=new[]{Vector3.zero,new Vector3(w,0,0),new Vector3(0,h,0),new Vector3(w,h,0)},
@@ -198,6 +232,7 @@ public class PropertyTextures {
     }
 }
 public class TextureLerper {
+    public static int updates;
     readonly Material Material=new Material();
     readonly Camera textureCam=new GameObject("map").AddComponent<Camera>();
     readonly RenderTexture[] BlendTextures=new RenderTexture[2];
@@ -217,5 +252,5 @@ public class TextureLerper {
         };
     }
     byte Mix(byte from,byte to) {return (byte)Math.Round(from+(to-from)*Material.amount);}
-    public Texture Update() {which=1-which;return textureCam.targetTexture=BlendTextures[which];}
+    public Texture Update() {updates++;which=1-which;return textureCam.targetTexture=BlendTextures[which];}
 }

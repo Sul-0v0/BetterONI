@@ -10,6 +10,8 @@ namespace OxygenOptional {
         RectTransform root;
         int world=-1,left,right,bottom,top;
         float nextCheck;
+        Vector2 lastOrigin;
+        float lastZoom;
         int density;
         Texture2D hatch;
         internal void Hide() {
@@ -42,11 +44,14 @@ namespace OxygenOptional {
             }
             bool changed=moved;
             var cells=coverage.cells;
+            var visible=Grid.Visible;
+            var worlds=Grid.WorldIdx;
+            var elements=Grid.Element;
             for(int y=bottom;y<top;y++) {
                 int i=(y-bottom)*(right-left);
                 for(int cell=y*width+left,end=y*width+right;cell<end;cell++,i++) {
-                    bool high=Grid.Visible[cell]>20 && Grid.WorldIdx[cell]==id &&
-                        Grid.Mass[cell]>4f && Grid.Element[cell].IsGas;
+                    bool high=visible[cell]>20 && worlds[cell]==id &&
+                        Grid.Mass[cell]>4f && elements[cell].IsGas;
                     if(high==cells[i]) continue;
                     cells[i]=high;
                     changed=true;
@@ -59,28 +64,38 @@ namespace OxygenOptional {
             var camera=Game.MainCamera;
             if(camera==null || ClusterManager.Instance==null || GameScreenManager.Instance==null ||
                 Grid.WidthInCells<=0 || Grid.HeightInCells<=0) { Hide(); return; }
-            var canvas=GameScreenManager.Instance.ssOverlayCanvas.transform as RectTransform;
-            Vector2 origin;
-            if(canvas==null || !ColonyOverlayView.Project(camera,canvas,Vector3.zero,out origin)) { Hide(); return; }
             bool changed=Scan(ClusterManager.Instance.activeWorldId,Grid.WidthInCells,Grid.HeightInCells);
             if(world<0) return;
             if(coverage.spans.Count==0) {
-                if(root!=null && root.gameObject.activeSelf) root.gameObject.SetActive(false);
+                if(changed && root!=null && root.gameObject.activeSelf) root.gameObject.SetActive(false);
                 return;
             }
+            var target=GameScreenManager.Instance.ssOverlayCanvas;
+            var canvas=target==null?null:target.transform as RectTransform;
+            Vector2 origin;
+            if(canvas==null || !ColonyOverlayView.Project(camera,canvas,Vector3.zero,out origin)) { Hide(); return; }
+            float zoom=canvas.rect.height/(2f*camera.orthographicSize);
+            if(!(zoom>0f) || float.IsInfinity(zoom)) { Hide(); return; }
             if(root==null) {
                 batches.Clear();
                 root=Controls.Rect(canvas,"OO-HighGas",0,0,Grid.WidthInCells,Grid.HeightInCells);
+                root.anchorMin=root.anchorMax=Vector2.one*.5f;
                 root.pivot=Vector2.zero;
                 root.SetAsFirstSibling();
+                lastZoom=0;
                 changed=true;
             }
             if(!root.gameObject.activeSelf) root.gameObject.SetActive(true);
-            // Follow every camera movement while reusing the same geometry.
-            root.localPosition=origin;
-            float zoom=canvas.rect.height/(2f*camera.orthographicSize);
-            if(zoom<=0) return;
-            root.localScale=new Vector3(zoom,zoom,1);
+            // Pan and scale independently. Avoid writing Unity transforms on
+            // stationary frames, even when the gas itself changes.
+            if(lastZoom==0 || !origin.Equals(lastOrigin)) {
+                root.localPosition=origin;
+                lastOrigin=origin;
+            }
+            if(zoom!=lastZoom) {
+                root.localScale=new Vector3(zoom,zoom,1);
+                lastZoom=zoom;
+            }
             // Whole periods per cell prevent the pattern sliding as we zoom.
             int repeats=zoom>96?4:zoom>48?2:1;
             if(!changed && density==repeats) return;
@@ -138,14 +153,16 @@ namespace OxygenOptional {
             mesh.Clear();
             if(spans==null) return;
             int end=Math.Min(start+Limit,spans.Count);
+            Color32 tint=color;
             for(int i=start;i<end;i++) {
                 var s=spans[i];
                 int v=mesh.currentVertCount;
                 float u=(s.right-s.x)*density;
-                mesh.AddVert(new Vector3(s.x,s.y),color,new Vector2(0,.5f));
-                mesh.AddVert(new Vector3(s.x,s.y+1),color,new Vector2(-density,.5f));
-                mesh.AddVert(new Vector3(s.right,s.y+1),color,new Vector2(u-density,.5f));
-                mesh.AddVert(new Vector3(s.right,s.y),color,new Vector2(u,.5f));
+                float rise=(s.top-s.y)*density;
+                mesh.AddVert(new Vector3(s.x,s.y),tint,new Vector2(0,.5f));
+                mesh.AddVert(new Vector3(s.x,s.top),tint,new Vector2(-rise,.5f));
+                mesh.AddVert(new Vector3(s.right,s.top),tint,new Vector2(u-rise,.5f));
+                mesh.AddVert(new Vector3(s.right,s.y),tint,new Vector2(u,.5f));
                 mesh.AddTriangle(v,v+1,v+2);
                 mesh.AddTriangle(v,v+2,v+3);
             }

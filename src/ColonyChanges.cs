@@ -14,7 +14,8 @@ namespace OxygenOptional {
         internal static void Install(Harmony h,Settings s) {
             seconds=s.Get("ReturnSeconds");
             if(seconds>0) Entry.Attempt("camera timer",delegate {
-                h.Patch(AccessTools.DeclaredMethod(typeof(NotificationScreen_TemporaryActions),"CreateCameraReturnActionButton"),transpiler:Hook("Lifetime"));
+                h.Patch(AccessTools.DeclaredMethod(typeof(NotificationScreen_TemporaryActions),"CreateCameraReturnActionButton"),
+                    transpiler:new HarmonyMethod(typeof(ColonyChanges),"Lifetime"){priority=Priority.Last});
             });
             if(s.Get("FastHome")==1) Entry.Attempt("home camera",delegate {
                 h.Patch(AccessTools.DeclaredMethod(typeof(CameraController),"CameraGoHome"),prefix:Hook("Home"));
@@ -24,7 +25,8 @@ namespace OxygenOptional {
                 h.Patch(AccessTools.DeclaredMethod(typeof(WorldSelector),"AddWorld"),postfix:Hook("AddNames"));
             });
             if(s.Get("CritterHunger")==1) Entry.Attempt("critter notification",delegate {
-                h.Patch(AccessTools.DeclaredMethod(typeof(CreatureCalorieMonitor),"InitializeStates"),transpiler:Hook("Hunger"));
+                h.Patch(AccessTools.DeclaredMethod(typeof(CreatureCalorieMonitor),"InitializeStates"),
+                    transpiler:new HarmonyMethod(typeof(ColonyChanges),"Hunger"){priority=Priority.Last});
             });
             if(s.Get("NearIdle")==1) Entry.Attempt("nearby idle",delegate {
                 h.Patch(AccessTools.DeclaredMethod(typeof(IdleCellQuery),"Reset"),prefix:Hook("Near"));
@@ -39,12 +41,15 @@ namespace OxygenOptional {
         static IEnumerable<CodeInstruction> Lifetime(IEnumerable<CodeInstruction> instructions) {
             var il=new List<CodeInstruction>(instructions);
             var target=AccessTools.DeclaredMethod(typeof(TemporaryActionRow),"SetLifetime");
-            int n=0;
+            int at=-1;
             for(int i=1;i<il.Count;i++)
-                if(il[i].Calls(target) && il[i-1].opcode==OpCodes.Ldc_R4 && (float)il[i-1].operand==10f) {
-                    il[i-1].operand=(float)seconds; n++;
+                if(target!=null && il[i].Calls(target)) {
+                    if(at!=-1 || il[i-1].opcode!=OpCodes.Ldc_R4 || !object.Equals(il[i-1].operand,10f))
+                        return Entry.Keep(il,"Camera return timer");
+                    at=i-1;
                 }
-            if(n!=1) throw new InvalidOperationException("Unsupported return row");
+            if(at<0) return Entry.Keep(il,"Camera return timer");
+            il[at]=new CodeInstruction(il[at]){operand=(float)seconds};
             return il;
         }
         // Zero means CameraController's normal SetTargetPos / bookmark speed.
@@ -57,12 +62,13 @@ namespace OxygenOptional {
                 var field=il[i].operand as FieldInfo;
                 if(field!=null && field.DeclaringType==typeof(STRINGS.CREATURES.STATUSITEMS.STARVING)) starvation=true;
                 var m=il[i].operand as MethodInfo;
-                if(!starvation || m==null || m.Name!="ToggleNotification" || m.GetParameters().Length!=1) continue;
+                if(!starvation || m==null || m.Name!="ToggleNotification" || m.IsStatic ||
+                    m.ReturnType!=m.DeclaringType || m.GetParameters().Length!=1 || il[i].opcode!=OpCodes.Callvirt) continue;
                 calls++; at=i;
             }
-            if(calls!=1) throw new InvalidOperationException("Unrecognized starvation state");
+            if(calls!=1) return Entry.Keep(il,"Critter hunger notification");
             // The fluent state stays on the stack. Only discard its notification factory.
-            il[at].opcode=OpCodes.Pop; il[at].operand=null;
+            il[at]=new CodeInstruction(il[at]){opcode=OpCodes.Pop,operand=null};
             return il;
         }
         static void Near(ref int __1) {

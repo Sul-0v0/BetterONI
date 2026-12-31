@@ -16,6 +16,15 @@ namespace OxygenOptional {
             try { action(); }
             catch(Exception e) { UnityEngine.Debug.LogWarning("[OxygenOptional] Skipped "+name+": "+e); }
         }
+        // Harmony may run our transpilers again long after Install has returned,
+        // when a different mod adds or removes its own patches. A changed site
+        // must not invalidate that mod's entire patch chain.
+        static readonly HashSet<string> skipped=new HashSet<string>();
+        internal static List<CodeInstruction> Keep(List<CodeInstruction> input,string site) {
+            if(Running!=null && skipped.Add(site))
+                UnityEngine.Debug.LogWarning("[OxygenOptional] "+site+" changed or ambiguous. Keeping existing behavior.");
+            return input;
+        }
         public override void OnLoad(Harmony harmony) {
             own=mod;
             Attempt("settings",delegate { Store.Init(KMod.Manager.GetDirectory()); });

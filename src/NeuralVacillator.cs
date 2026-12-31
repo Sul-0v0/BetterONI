@@ -15,14 +15,16 @@ namespace OxygenOptional {
             if(reward==null || reward.ReturnType!=typeof(void)) throw new MissingMethodException("GeneShuffler.ApplyRandomTrait");
             var patches=Harmony.GetPatchInfo(reward);
             if(patches!=null) {
+                bool canReplace=false;
                 foreach(var prefix in patches.Prefixes) {
                     Type owner=prefix.PatchMethod.DeclaringType;
                     if(owner!=null && owner.FullName=="CHOOSENEURALVACILLATOR.ApplyRandomTraitPatch") {
                         ObserveChoice(h,owner,reward);
                         return;
                     }
+                    if(prefix.owner!=h.Id && prefix.PatchMethod.ReturnType==typeof(bool)) canReplace=true;
                 }
-                if(patches.Transpilers.Count!=0) {
+                if(canReplace || patches.Transpilers.Count!=0) {
                     Debug.LogWarning("[OxygenOptional] Another mod changes the vacillator reward. Leaving it in control.");
                     return;
                 }

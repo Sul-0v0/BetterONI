@@ -95,14 +95,15 @@ namespace NewEffects {
                     var values = next.GetRawTextureData<Color32>();
                     var water = new Color32(2, 0, 0, 0);
                     for (int i = 0; i < values.Length; i++) values[i] = water;
-                    next.Apply(false, false);
+                    // Both textures are constants. No CPU readback or edits after upload.
+                    next.Apply(false, true);
                     if(neutral!=null)Object.Destroy(neutral);
                     neutral=new Texture2D(liquid.width,liquid.height,TextureFormat.RGBA32,false);
                     neutral.filterMode=FilterMode.Point;
                     neutral.wrapMode=liquid.wrapMode;
                     values = neutral.GetRawTextureData<Color32>();
                     for (int i = 0; i < values.Length; i++) values[i] = new Color32(0,0,0,128);
-                    neutral.Apply(false,false);
+                    neutral.Apply(false,true);
                 } catch {
                     Object.Destroy(next);
                     throw;
@@ -137,18 +138,18 @@ namespace NewEffects {
                 if (properties == null) properties = new MaterialPropertyBlock();
                 properties.Clear();
                 parent.GetPropertyBlock(properties);
-                properties.SetTexture("_LiquidTex", correctedLiquid);
-                properties.SetTexture("_MaterialDataTex", index==2?styles:flags);
+                properties.SetTexture(WaterProperty.LiquidTex, correctedLiquid);
+                properties.SetTexture(WaterProperty.MaterialDataTex, index==2?styles:flags);
                 if(index!=2) {
                     // The composite handles cooling once. The modern side of
                     // a contact keeps its actual heat, opacity and material.
-                    properties.SetTexture("_LiquidDataTex", neutral);
-                    properties.SetFloat("_Opacity", 1f);
-                    properties.SetFloat("_OpaqueLiquidsOpacity", 1f);
+                    properties.SetTexture(WaterProperty.LiquidDataTex, neutral);
+                    properties.SetFloat(WaterProperty.Opacity, 1f);
+                    properties.SetFloat(WaterProperty.OpaqueLiquidsOpacity, 1f);
                 }
-                properties.SetFloat("_DistortionStrength", 0f);
-                properties.SetTexture("MRT0_Copy", Texture2D.blackTexture);
-                properties.SetTexture("MRT1_Copy", Texture2D.blackTexture);
+                properties.SetFloat(WaterProperty.DistortionStrength, 0f);
+                properties.SetTexture(WaterProperty.MRT0, Texture2D.blackTexture);
+                properties.SetTexture(WaterProperty.MRT1, Texture2D.blackTexture);
                 draw.SetPropertyBlock(properties);
                 draw.enabled = true;
                 camera.Render();

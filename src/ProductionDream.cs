@@ -34,12 +34,12 @@ namespace OxygenOptional {
                     var site1=FindSite(typeof(MegaBrainTank.States),"HasEnoughMass");
                     if(site1==null) throw new MissingMethodException("MegaBrainTank gas check");
                     if(noGas) {
-                        h.Patch(site1,transpiler:new HarmonyMethod(typeof(ProductionDream),"OptionalGas"));
+                        h.Patch(site1,transpiler:new HarmonyMethod(typeof(ProductionDream),"OptionalGas"){priority=Priority.Last});
                     } else {
                         var nested=AccessTools.Inner(typeof(MegaBrainTank.States),"<>c");
                         var site2=FindSite(nested,"SetConsumedElementActive");
                         if(site2==null) throw new MissingMethodException("MegaBrainTank gas activation");
-                        var swap=new HarmonyMethod(typeof(ProductionDream),"SelectGas");
+                        var swap=new HarmonyMethod(typeof(ProductionDream),"SelectGas"){priority=Priority.Last};
                         h.Patch(site1,transpiler:swap);
                         h.Patch(site2,transpiler:swap);
                         h.Patch(AccessTools.DeclaredMethod(typeof(MegaBrainTank.StatesInstance),"StartSM"),
@@ -48,6 +48,7 @@ namespace OxygenOptional {
                 } catch(Exception ex) {
                     noGas=false;
                     gasType=0;
+                    grams=0;
                     Debug.LogWarning("[OxygenOptional] Kept oxygen for MegaBrainTank: "+ex.Message);
                 }
             }
@@ -76,39 +77,49 @@ namespace OxygenOptional {
             return found;
         }
         static IEnumerable<CodeInstruction> SelectGas(IEnumerable<CodeInstruction> instructions) {
-            int matches=0;
-            foreach(var il in instructions) {
-                if(il.opcode==OpCodes.Ldsfld && oxygen.Equals(il.operand)) {
-                    il.opcode=OpCodes.Call;
-                    il.operand=AccessTools.DeclaredMethod(typeof(ProductionDream),"CurrentTag");
-                    matches++;
-                }
-                yield return il;
-            }
-            if(matches!=1) throw new InvalidOperationException("MegaBrainTank gas site changed");
+            return ReplaceGasSite(instructions,false);
         }
         static Tag CurrentTag() { return Buildings.DreamGas ?? GameTags.Oxygen; }
 
         // The tank checks for an oxygen shortage independently of its input list.
         // Leave every other converter and the tank's journal checks untouched.
         static IEnumerable<CodeInstruction> OptionalGas(IEnumerable<CodeInstruction> instructions) {
-            var check=AccessTools.DeclaredMethod(typeof(ElementConverter),"HasEnoughMass",new[]{typeof(Tag),typeof(bool)});
-            int matches=0;
-            foreach(var il in instructions) {
-                if(il.opcode==OpCodes.Callvirt && check.Equals(il.operand)) {
-                    il.opcode=OpCodes.Call;
-                    il.operand=AccessTools.DeclaredMethod(typeof(ProductionDream),"GasSatisfied");
-                    matches++;
+            return ReplaceGasSite(instructions,true);
+        }
+        static List<CodeInstruction> ReplaceGasSite(IEnumerable<CodeInstruction> instructions,bool bypass) {
+            var code=new List<CodeInstruction>(instructions);
+            var args=new[]{typeof(Tag),typeof(bool)};
+            var check=AccessTools.DeclaredMethod(typeof(ElementConverter),"HasEnoughMass",args);
+            var enable=AccessTools.DeclaredMethod(typeof(ElementConverter),"SetConsumedElementActive",args);
+            string hook=bypass?"GasSatisfied":"CurrentTag";
+            int at=-1;
+            for(int i=0;i<code.Count;i++) {
+                if(oxygen==null || code[i].opcode!=OpCodes.Ldsfld || !oxygen.Equals(code[i].operand)) continue;
+                if(at!=-1 || i+2>=code.Count || !code[i+1].LoadsConstant(1) || code[i+2].opcode!=OpCodes.Callvirt ||
+                    !(object.Equals(code[i+2].operand,check) || (!bypass && object.Equals(code[i+2].operand,enable)))) {
+                    at=-1;
+                    break;
                 }
-                yield return il;
+                at=bypass?i+2:i;
             }
-            if(matches!=1) throw new InvalidOperationException("MegaBrainTank gas status changed");
+            if(at<0) {
+                // The prefab and both state checks must agree. Any already
+                // installed callbacks will still use oxygen until Configure.
+                noGas=false;
+                gasType=0;
+                grams=0;
+                return Entry.Keep(code,"MegaBrainTank "+hook);
+            }
+            code[at]=new CodeInstruction(code[at]){opcode=OpCodes.Call,
+                operand=AccessTools.DeclaredMethod(typeof(ProductionDream),hook)};
+            return code;
         }
         static bool GasSatisfied(ElementConverter converter,Tag tag,bool includeInactive) {
             return Buildings.DreamGasFree || converter.HasEnoughMass(tag,includeInactive);
         }
 
         static void Configure(GameObject __0) {
+            if(!noGas && gasType<=1 && grams==0 && journals==0) return;
             try {
                 var port=__0.GetComponent<ConduitConsumer>();
                 var converter=__0.GetComponent<ElementConverter>();

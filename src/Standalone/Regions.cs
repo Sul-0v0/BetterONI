@@ -18,7 +18,7 @@ namespace NewEffects {
         internal void Suspend() {reset=true;settled=0;}
         internal static float NativeAmount() {
             var native=(Material)MaterialField.GetValue(PropertyTextures.instance.lerpers[(int)PropertyTextures.Property.Liquid]);
-            return native.GetFloat("_Lerp");
+            return native.GetFloat(WaterProperty.Lerp);
         }
         internal Texture Next(Texture2D input,bool changed,float amount) {
             if(blend!=null && !ReferenceEquals(input,bound))Dispose();
@@ -29,21 +29,26 @@ namespace NewEffects {
                 pass=(Material)MaterialField.GetValue(blend);
                 canReuse=pass.shader!=null && pass.shader.name=="Klei/LerpEffect";
             }
+            // These are private lerpers. Between two complete, identical buffer
+            // writes and the next change there is no need to swap their targets
+            // or update their camera/material. Native interpolation still runs.
+            if(settled==2 && !changed && amount==1f) {
+                if(last!=null && last.IsCreated())return last;
+                settled=0;
+            }
             var result=blend.Update();
             if(!reset && amount!=1f && (last==null || !last.IsCreated()))Suspend();
             float fraction=reset?1f:amount;
-            pass.SetFloat("_Lerp",fraction);
+            pass.SetFloat(WaterProperty.Lerp,fraction);
             camera.enabled=false;
             // Update swaps two private map buffers. Both must have been fully
             // overwritten with this exact input before we can omit a draw.
             // A fractional step, lost target or changed byte breaks the streak.
             var target=result as RenderTexture;
             bool complete=canReuse && fraction==1f && target!=null;
-            if(changed || !complete || (settled==2 && !target.IsCreated()))settled=0;
-            if(settled<2) {
-                camera.Render();
-                if(complete)settled++;
-            }
+            if(changed || !complete)settled=0;
+            camera.Render();
+            if(complete)settled++;
             last=target;
             reset=false;
             return result;
@@ -72,12 +77,15 @@ namespace NewEffects {
         TextureLerper source;
         Texture2D current,raw,materialData;
         internal Texture2D Styles {get;private set;}
+        internal Texture2D Calibration {get;private set;}
+        internal bool Changed {get;private set;}
+        internal bool LevelsChanged {get;private set;}
         public Texture2D Input {get{return raw;}}
         internal bool Stale {
             get {
                 // PropertyTextures.OnReset can replace the entire texture array
                 // while the previous Unity objects are still alive.
-                return source!=null && (current==null || raw==null ||
+                return source!=null && (current==null || raw==null || Calibration==null ||
                     source!=PropertyTextures.instance.lerpers[Liquid]);
             }
         }
@@ -90,39 +98,30 @@ namespace NewEffects {
         }
         // Both optical passes must see the user's chosen color on each side.
         // Otherwise a U58 metal picks up its own modern highlights at a seam.
-        void UpdateStyles(int l,int b,int r,int t,bool[] legacy) {
+        void EnsureStyles() {
             if(materialData==null) {
                 materialData=((Texture2D[])External.GetValue(PropertyTextures.instance))[(int)PropertyTextures.Property.MaterialData];
                 if(materialData==null || !materialData.isReadable || materialData.format!=TextureFormat.RGBA32 ||
                    materialData.width!=current.width || materialData.height!=current.height)
                     throw new NotSupportedException("Unexpected liquid material input");
             }
-            bool changed=Styles==null;
-            if(changed) {
+            if(Styles==null) {
                 Styles=new Texture2D(current.width,current.height,TextureFormat.RGBA32,false,true);
                 Styles.name="Selected liquid materials";
                 Styles.hideFlags=HideFlags.HideAndDontSave;
                 Styles.filterMode=FilterMode.Point;
                 Styles.wrapMode=current.wrapMode;
             }
-            var src=materialData.GetRawTextureData<Color32>();
-            var dst=Styles.GetRawTextureData<Color32>();
-            int width=current.width;
-            for(int y=b;y<t;y++)for(int c=y*width+l,end=y*width+r;c<end;c++) {
-                Color32 value=legacy[Grid.ElementIdx[c]]?new Color32(2,0,0,0):src[c];
-                Color32 prev=dst[c];
-                if(prev.r==value.r && prev.g==value.g && prev.b==value.b && prev.a==value.a)continue;
-                dst[c]=value;
-                changed=true;
-            }
-            if(changed)Styles.Apply(false,false);
         }
-        public bool Update(int l,int b,int r,int t,bool[] legacy,bool mixed) {
+        static bool Same(Color32 a,Color32 b) {
+            return a.r==b.r && a.g==b.g && a.b==b.b && a.a==b.a;
+        }
+        internal void Update(int l,int b,int r,int t,bool[] legacy,bool mixed) {
             var props=PropertyTextures.instance;
             if(props==null || props.lerpers==null || props.lerpers[Liquid]==null)
                 throw new InvalidOperationException("Missing Liquid lerper");
-            bool changed=current==null;
-            if(changed) {
+            bool initialize=current==null;
+            if(initialize) {
                 source=props.lerpers[Liquid];
                 current=((Texture2D[])External.GetValue(props))[Liquid];
                 if(current==null || !current.isReadable || current.format!=TextureFormat.RGBA32 ||
@@ -133,41 +132,72 @@ namespace NewEffects {
                 raw.hideFlags=HideFlags.HideAndDontSave;
                 raw.filterMode=current.filterMode;
                 raw.wrapMode=current.wrapMode;
+                Calibration=new Texture2D(current.width,current.height,TextureFormat.RGBA32,false);
+                Calibration.hideFlags=HideFlags.HideAndDontSave;
+                Calibration.filterMode=FilterMode.Bilinear;
+                Calibration.wrapMode=current.wrapMode;
                 // The first frame must cover the entire world, including paused camera jumps.
                 l=b=0;r=current.width;t=current.height;
             }
-            if(mixed)UpdateStyles(l,b,r,t,legacy);
+            bool stylesChanged=mixed && Styles==null;
+            if(mixed)EnsureStyles();
+            // All three maps use the same bounds and element. Keep uploads
+            // independent so a color change alone never invalidates fill.
             var src=current.GetRawTextureData<Color32>();
             var dst=raw.GetRawTextureData<Color32>();
+            var levels=Calibration.GetRawTextureData<Color32>();
+            var nativeStyles=mixed?materialData.GetRawTextureData<Color32>():src;
+            var styles=mixed?Styles.GetRawTextureData<Color32>():dst;
+            bool changed=initialize,levelsChanged=initialize;
             int width=current.width;
             for(int y=b;y<t;y++) for(int c=y*width+l,end=y*width+r;c<end;c++) {
                 ushort index=Grid.ElementIdx[c];
+                bool classic=legacy[index];
+                if(mixed) {
+                    var style=classic?new Color32(2,0,0,0):nativeStyles[c];
+                    if(!Same(styles[c],style)) {
+                        styles[c]=style;
+                        stylesChanged=true;
+                    }
+                }
                 Color32 value=default(Color32);
                 if(Liquids[index]) {
                     value=src[c];
-                    if(legacy[index]) {
+                    if(classic) {
                         byte fill=value.a;
                         value=colors[index];
                         value.a=fill;
                     }
                 }
                 var old=dst[c];
-                if(old.r==value.r && old.g==value.g && old.b==value.b && old.a==value.a)continue;
+                // Neutral heat measures the optical response to unit and zero
+                // input together. Seed even empty cells on the first frame.
+                if(initialize || old.a!=value.a) {
+                    levels[c]=new Color32(255,0,0,value.a);
+                    levelsChanged=true;
+                }
+                if(Same(old,value))continue;
                 dst[c]=value;
                 changed=true;
             }
+            if(stylesChanged)Styles.Apply(false,false);
             if(changed)raw.Apply(false,false);
-            return changed;
+            if(levelsChanged)Calibration.Apply(false,false);
+            Changed=changed;
+            LevelsChanged=levelsChanged;
         }
         public void Dispose() {
             if(raw!=null) UnityEngine.Object.Destroy(raw);
             if(Styles!=null) UnityEngine.Object.Destroy(Styles);
+            if(Calibration!=null) UnityEngine.Object.Destroy(Calibration);
         }
     }
     // Partition the native world quad. Both shaders see world-space UVs and the
     // original layer, depth and render queue. Never overdraw the two liquids.
     internal sealed class WaterRegions : IDisposable {
         Signals signals=new Signals();
+        readonly WaterCubes owner;
+        readonly Shader nativeShader;
         readonly MeshRenderer renderer;
         readonly MeshFilter filter, oldFilter;
         readonly Mesh source, split, overlay;
@@ -188,8 +218,16 @@ namespace NewEffects {
         int w,h;
         internal int SelectedCells {get;private set;}
         internal int Quads {get{return v.Count/4;}}
+        internal static bool Supports(WaterCubes water) {
+            if(water==null || water.waterRenderer==null || water.material==null)return false;
+            var shared=water.waterRenderer.sharedMaterial;
+            return shared!=null && shared.shader!=null && shared.shader==water.material.shader &&
+                   shared.shader.name=="Klei/Liquid";
+        }
         internal WaterRegions(WaterCubes water,Material old,ICollection<SimHashes> ids) {
+            owner=water;
             renderer=water.waterRenderer;
+            nativeShader=renderer.sharedMaterial.shader;
             filter=renderer.GetComponent<MeshFilter>();
             source=filter.sharedMesh;
             w=Grid.WidthInCells;h=Grid.HeightInCells;
@@ -321,12 +359,26 @@ namespace NewEffects {
             if(upload)contact.Apply(false,false);
             return contact;
         }
-        internal void Refresh() {
-            if(renderer==null || CameraController.Instance==null || Grid.WidthInCells!=w || Grid.HeightInCells!=h)return;
+        // A later patch can take over the water surface even while no U58
+        // liquid is in view. Never replace its mesh on the next camera pan.
+        // The game draws owner.material, the captures use sharedMaterial.
+        bool OwnsSurface() {
+            if(owner==null || renderer==null || owner.waterRenderer!=renderer || filter==null ||
+               source==null || filter.sharedMesh!=(active?split:source) || nativeShader==null)return false;
+            var shared=renderer.sharedMaterial;
+            return shared!=null && shared.shader==nativeShader &&
+                   owner.material!=null && owner.material.shader==nativeShader;
+        }
+        internal bool Refresh() {
+            if(!OwnsSurface()) {SelectedCells=0; Restore(); return false;}
+            if(!renderer.enabled || !renderer.gameObject.activeInHierarchy ||
+               CameraController.Instance==null || Grid.WidthInCells!=w || Grid.HeightInCells!=h) {
+                SelectedCells=0; Restore(); return true;
+            }
             var area=GridVisibleArea.GetVisibleArea();
             int l=Math.Max(0,area.Min.x-3),r=Math.Min(w,area.Max.x+4);
             int b=Math.Max(0,area.Min.y-3),t=Math.Min(h,area.Max.y+4);
-            if(l>=r || b>=t) {SelectedCells=0; Restore(); return;}
+            if(l>=r || b>=t) {SelectedCells=0; Restore(); return true;}
             // Common case for a rare liquid: one cheap lookup per visible cell,
             // no edge calculation, mesh rebuild, camera pass or screen textures.
             bool changed=l!=left || b!=bottom || r!=right || t!=top;
@@ -334,7 +386,7 @@ namespace NewEffects {
                 bool found=false;
                 for(int y=b;y<t && !found;y++) for(int c=y*w+l,end=y*w+r;c<end;c++)
                     if(IsOld(c)) {found=true;break;}
-                if(!found) {SelectedCells=0; Restore(); return;}
+                if(!found) {SelectedCells=0; Restore(); return true;}
             }
             if(PigmentMap.Stale) {
                 // The two private lerpers bind their input only at construction.
@@ -368,15 +420,15 @@ namespace NewEffects {
                     }
                 }
                 SelectedCells=n;
-                if(n==0) {Restore();return;}
+                if(n==0) {Restore();return true;}
             }
-            bool colorsChanged=PigmentMap.Update(l,b,r,t,legacy,mixed);
+            PigmentMap.Update(l,b,r,t,legacy,mixed);
             // Preserve the established seam update cadence. A change to an
             // unlabelled neighbor alone does not rebuild the contact texture.
             var mask=ContactMap(mixed,changed || !active);
-            if(!signals.Prepare(Camera.main,source,renderer,PigmentMap.Input,colorsChanged,OldRenderer.sharedMaterial,mask,PigmentMap.Styles,l,b,r,t))
+            if(!signals.Prepare(Camera.main,source,renderer,PigmentMap,OldRenderer.sharedMaterial,mask))
                 throw new InvalidOperationException("Private water pass failed");
-            if(active && !changed && full==entire && bands==vertical)return;
+            if(active && !changed && full==entire && bands==vertical)return true;
             full=entire;bands=vertical;
             v.Clear();uv.Clear();tangent.Clear();normal.Clear();one.Clear();two.Clear();
             // Side-by-side pools can use the original vertical UV span. This
@@ -417,10 +469,14 @@ namespace NewEffects {
             if(!entire)Assign(overlay,two);
             oldFilter.sharedMesh=entire?source:overlay;
             if(!active) {
+                // A camera callback during either capture could have installed
+                // another mod's mesh after the initial ownership check.
+                if(!OwnsSurface()) {SelectedCells=0; Restore(); return false;}
                 active=true;
                 filter.sharedMesh=split;
                 OldRenderer.enabled=true;
             }
+            return true;
         }
         void Assign(Mesh m,List<int> tris) {
             m.Clear();

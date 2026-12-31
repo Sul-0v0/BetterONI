@@ -13,10 +13,15 @@ namespace OxygenOptional {
         internal static void Install(Harmony h, Settings s) {
             if(s.Get("NeuralVacillator")==1) Entry.Attempt("neural vacillator",delegate { NeuralVacillator.Install(h); });
             if(s.Get("RoomReasons")==1) Entry.Attempt("room conditions",delegate {
-                h.Patch(AccessTools.Method(typeof(RoomDetails),"AppendRoomDetailString"),transpiler:Patch("AppendReason"));
+                h.Patch(AccessTools.Method(typeof(RoomDetails),"AppendRoomDetailString"),
+                    transpiler:new HarmonyMethod(typeof(PeopleQuality),"AppendReason"){priority=Priority.Last});
             });
             if(s.Get("DietScroll")==1) Entry.Attempt("food scroll",delegate {
-                h.Patch(AccessTools.Method(typeof(TableScreen),"RefreshRows"),prefix:Patch("BeforeFoodRefresh"),postfix:Patch("AfterFoodRefresh"));
+                // RefreshRows first marks the old rows obsolete while the header
+                // still has its original layout. Patching RefreshRows itself
+                // would disable Moono's lazy table updates across every panel.
+                h.Patch(AccessTools.DeclaredMethod(typeof(TableScreen),"ObsoleteRows",Type.EmptyTypes),
+                    postfix:Patch("QueueFoodRefresh"));
                 h.Patch(AccessTools.Method(typeof(TableScreen),"OnShow"),postfix:Patch("FoodVisibility"));
                 foreach(var nested in typeof(TableRow).GetNestedTypes(BindingFlags.NonPublic|BindingFlags.Public)){
                     if(AccessTools.Field(nested,"screen")==null) continue;
@@ -30,6 +35,14 @@ namespace OxygenOptional {
             if(s.Get("StaffSize")==1) Entry.Attempt("table height",delegate {
                 h.Patch(AccessTools.Method(typeof(TableScreen),"OnShow"),postfix:Patch("SizeTable"));
             });
+        }
+
+        static void QueueFoodRefresh(TableScreen __instance,Dictionary<string,TableColumn> ___columns) {
+            if(!(__instance is ConsumablesTableScreen)) return;
+            FoodPosition position;
+            BeforeFoodRefresh(__instance,___columns,out position);
+            // RestoreFood yields until the next frame, after the new rows exist.
+            AfterFoodRefresh(__instance,position);
         }
 
         // Read only the current room and the game's own constraints. In particular,
@@ -76,6 +89,7 @@ namespace OxygenOptional {
         // its original stack, reusing its own String -> ReadOnlySpan -> Append.
         static IEnumerable<CodeInstruction> AppendReason(IEnumerable<CodeInstruction> instructions) {
             var code=new List<CodeInstruction>(instructions);
+            if(code.FindAll(op=>op.opcode==OpCodes.Ret).Count!=1) return Entry.Keep(code,"Room details");
             for(int i=0;i+2<code.Count;i++) {
                 var cast=code[i+1].operand as MethodInfo;
                 var append=code[i+2].operand as MethodInfo;
@@ -84,8 +98,8 @@ namespace OxygenOptional {
                     append==null || append.Name!="Append" || append.DeclaringType.Name!="KleiStringBuilder") continue;
                 for(int j=code.Count-1;j>i+2;j--) {
                     if(code[j].opcode!=OpCodes.Ret) continue;
-                    var first=new CodeInstruction(OpCodes.Ldarg_0);
-                    first.labels.AddRange(code[j].labels); code[j].labels.Clear();
+                    code[j]=new CodeInstruction(code[j]);
+                    var first=new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[j]);
                     code.InsertRange(j,new[]{
                         first,new CodeInstruction(OpCodes.Ldarg_1),
                         new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(PeopleQuality),"ReasonLine")),
@@ -94,7 +108,7 @@ namespace OxygenOptional {
                 }
                 return code;
             }
-            throw new MissingMethodException("RoomDetails string builder");
+            return Entry.Keep(code,"Room details");
         }
     }
 }

@@ -45,33 +45,38 @@ namespace OxygenOptional {
         static void Patch(Harmony h,Type type,string method) {
             Entry.Attempt(type.Name+"."+method,delegate {
                 h.Patch(AccessTools.DeclaredMethod(type,method),
-                    transpiler:new HarmonyMethod(typeof(ProductionInventory),"UseLiveTools"));
+                    transpiler:new HarmonyMethod(typeof(ProductionInventory),"UseLiveTools"){priority=Priority.Last});
             });
         }
         static IEnumerable<CodeInstruction> UseLiveTools(IEnumerable<CodeInstruction> instructions,MethodBase __originalMethod) {
+            var input=new List<CodeInstruction>(instructions);
+            var owner=__originalMethod.DeclaringType;
+            bool recipe=owner==typeof(SelectedRecipeQueueScreen);
+            // Match the complete group of stock reads. Never mix a foreign
+            // available count with our total or change unrelated overloads.
+            string expected=owner==typeof(AllResourcesScreen)?"ATAT":owner==typeof(ComplexFabricatorSideScreen)?"F":
+                __originalMethod.Name=="RefreshLine"?"AA":"A";
+            var amount=AccessTools.DeclaredMethod(typeof(WorldInventory),"GetAmount",new[]{typeof(Tag),typeof(bool)});
+            var total=AccessTools.DeclaredMethod(typeof(WorldInventory),"GetTotalAmount",new[]{typeof(Tag),typeof(bool)});
+            var filtered=AccessTools.DeclaredMethod(typeof(WorldInventory),"GetAmountWithoutTag",new[]{typeof(Tag),typeof(bool),typeof(Tag[])});
+            var result=new List<CodeInstruction>(input.Count+2);
             int sites=0;
-            foreach(var il in instructions) {
-                var call=il.operand as MethodInfo;
-                if(il.opcode==OpCodes.Callvirt && call!=null && call.DeclaringType==typeof(WorldInventory)) {
-                    string hook=call.Name=="GetAmount"?"Available":call.Name=="GetTotalAmount"?"Total":
-                        call.Name=="GetAmountWithoutTag"?"Filtered":null;
-                    if(hook!=null) {
-                        if(hook=="Available" && __originalMethod.DeclaringType==typeof(SelectedRecipeQueueScreen) && target!=null) {
-                            var load=new CodeInstruction(OpCodes.Ldarg_0);
-                            load.labels.AddRange(il.labels);
-                            il.labels.Clear();
-                            yield return load;
-                            yield return new CodeInstruction(OpCodes.Ldfld,target);
-                            hook="Recipe";
-                        }
-                        il.opcode=OpCodes.Call;
-                        il.operand=AccessTools.DeclaredMethod(typeof(ProductionInventory),hook);
-                        sites++;
-                    }
+            foreach(var il in input) {
+                var m=il.opcode==OpCodes.Callvirt?il.operand as MethodInfo:null;
+                if(m==null || (m!=amount && m!=total && m!=filtered)) { result.Add(il); continue; }
+                char kind=m==amount?'A':m==total?'T':'F';
+                if(sites>=expected.Length || expected[sites++]!=kind || (recipe && target==null))
+                    return Entry.Keep(input,"Inventory "+__originalMethod.Name);
+                string hook=recipe?"Recipe":kind=='A'?"Available":kind=='T'?"Total":"Filtered";
+                var replacement=new CodeInstruction(il){opcode=OpCodes.Call,
+                    operand=AccessTools.DeclaredMethod(typeof(ProductionInventory),hook)};
+                if(recipe) {
+                    result.Add(new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(replacement));
+                    result.Add(new CodeInstruction(OpCodes.Ldfld,target));
                 }
-                yield return il;
+                result.Add(replacement);
             }
-            if(sites==0) throw new InvalidOperationException("No expected inventory reads found");
+            return sites==expected.Length?result:Entry.Keep(input,"Inventory "+__originalMethod.Name);
         }
         static bool Tool(Tag tag) {
             return tag==PowerStationToolsConfig.tag || tag==FarmStationToolsConfig.tag;

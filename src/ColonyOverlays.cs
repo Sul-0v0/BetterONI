@@ -20,11 +20,12 @@ namespace OxygenOptional {
             if(!outlets && !pressure) return;
             Entry.Attempt("colony overlay view",delegate {
                 showOutlets=outlets;
+                showPressure=pressure;
                 h.Patch(AccessTools.DeclaredMethod(typeof(OverlayScreen),"OnSpawn"),
                     postfix:new HarmonyMethod(typeof(ColonyOverlays),"AttachView"));
                 if(pressure) h.Patch(AccessTools.DeclaredMethod(typeof(OverlayLegend),"SetLegend",
                     new[]{typeof(OverlayModes.Mode),typeof(bool)}),
-                    prefix:new HarmonyMethod(typeof(ColonyOverlays),"OxygenLegend"));
+                    prefix:new HarmonyMethod(typeof(ColonyOverlays),"OxygenLegend"){priority=Priority.Last});
             });
         }
 
@@ -95,17 +96,22 @@ namespace OxygenOptional {
                 return atMinimum && next!=null?next:first;
             }
         }
-        static void WireMenu(GameObject __0,UserMenuScreen __1) {
+        static void WireMenu(GameObject __0,UserMenuScreen __1,bool __runOriginal) {
+            if(!__runOriginal || __1==null) return;
             var circuit=new Circuit();
-            if(!circuit.Read(__0)) return;
+            if(circuit.Read(__0)) AddLocator(__0,__1,circuit);
+        }
+        // Only mixed circuits need the button's closure. Most menu rebuilds
+        // belong to other objects, including every duplicant and building.
+        static void AddLocator(GameObject owner,UserMenuScreen menu,Circuit circuit) {
             var label="定位电路薄弱处";
             string help="本电路最低额定功率为 "+circuit.minimum.ToString("0.##")+" 瓦，共 "+circuit.count+
                 " 处。\n点击依次查看这些电线、电桥和接合板。";
-            __1.AddButtons(new[]{new KIconButtonMenu.ButtonInfo("action_follow_cam",label,delegate {
+            menu.AddButtons(new[]{new KIconButtonMenu.ButtonInfo("action_follow_cam",label,delegate {
                 Entry.Attempt("WireLocator",delegate {
                     var live=new Circuit();
-                    if(!live.Read(__0) || ClusterManager.Instance==null || SelectTool.Instance==null) return;
-                    var next=live.Next(__0);
+                    if(!live.Read(owner) || ClusterManager.Instance==null || SelectTool.Instance==null) return;
+                    var next=live.Next(owner);
                     if(next==null) return;
                     var target=next.GetComponent<KSelectable>();
                     if(target!=null) SelectTool.Instance.SelectAndFocus(next.transform.position,target);
@@ -113,23 +119,23 @@ namespace OxygenOptional {
             },tooltipText:help)});
         }
 
-        static bool showOutlets;
-        static void AttachView(OverlayScreen __instance) {
+        static bool showOutlets,showPressure;
+        static void AttachView(OverlayScreen __instance,bool __runOriginal) {
+            if(!__runOriginal || __instance.GetComponent<ColonyOverlayView>()!=null) return;
             var view=__instance.gameObject.AddComponent<ColonyOverlayView>();
-            view.screen=__instance;
-            if(showOutlets) view.outlets=new FilterOutletLabels();
+            view.Initialize(__instance,showOutlets,showPressure);
         }
         const string GasKey="OO_HIGH_GAS";
-        static void OxygenLegend(OverlayModes.Mode __0,List<OverlayLegend.OverlayInfo> ___overlayInfoList) {
-            if(!(__0 is OverlayModes.Oxygen) || ___overlayInfoList==null || OverlayScreen.Instance==null) return;
+        static void OxygenLegend(OverlayModes.Mode __0,List<OverlayLegend.OverlayInfo> ___overlayInfoList,bool __runOriginal) {
+            if(!__runOriginal || !(__0 is OverlayModes.Oxygen) || ___overlayInfoList==null || OverlayScreen.Instance==null) return;
             var view=OverlayScreen.Instance.GetComponent<ColonyOverlayView>();
-            var info=___overlayInfoList.Find(i=>i.mode==OverlayModes.Oxygen.ID);
+            var info=___overlayInfoList.Find(i=>i!=null && i.mode==OverlayModes.Oxygen.ID);
             if(view==null || info==null) return;
             // Generated legends keep the original breathing bands and diagrams.
             info.isProgrammaticallyPopulated=true;
             view.oxygen=__0;
             var filters=__0.legendFilters;
-            if(filters!=null) foreach(var item in filters) if(item.name==GasKey) return;
+            if(filters!=null) foreach(var item in filters) if(item!=null && item.name==GasKey) return;
             Strings.Add("STRINGS.UI.TOOLS.FILTERLAYERS."+GasKey+".NAME","高压气体");
             Strings.Add("STRINGS.UI.TOOLS.FILTERLAYERS."+GasKey+".TOOLTIP",
                 "金色斜纹表示该格气体超过 4 千克。复制人是否受伤还取决于暴露时间和防护。");
@@ -139,7 +145,7 @@ namespace OxygenOptional {
         }
         internal static bool PressureOn(OverlayModes.Mode oxygen) {
             if(oxygen!=null && oxygen.legendFilters!=null)
-                foreach(var item in oxygen.legendFilters) if(item.name==GasKey) return item.IsOn;
+                foreach(var item in oxygen.legendFilters) if(item!=null && item.name==GasKey) return item.IsOn;
             return false;
         }
     }
@@ -147,24 +153,41 @@ namespace OxygenOptional {
     // UI objects belong to one game screen. No static colony references, no
     // added components on individual cells, wires or filters.
     internal sealed class ColonyOverlayView : MonoBehaviour {
-        internal OverlayScreen screen;
+        OverlayScreen screen;
         internal OverlayModes.Mode oxygen;
-        internal FilterOutletLabels outlets;
+        FilterOutletLabels outlets;
+        bool showPressure;
         GasHatching pressure;
+        internal void Initialize(OverlayScreen owner,bool labels,bool gas) {
+            screen=owner;
+            showPressure=gas;
+            if(labels) outlets=new FilterOutletLabels();
+            screen.OnOverlayChanged+=ModeChanged;
+            ModeChanged(screen.GetMode());
+        }
+        // Subscribe on the owning screen. Outside these modes Unity does
+        // not need to dispatch a per-frame LateUpdate to this component.
+        void ModeChanged(HashedString mode) {
+            bool ports=outlets!=null && (mode==OverlayModes.GasConduits.ID || mode==OverlayModes.LiquidConduits.ID);
+            if(!ports && outlets!=null) outlets.Leave();
+            if(ports && pressure!=null) pressure.Hide();
+            enabled=ports || (showPressure && mode==OverlayModes.Oxygen.ID);
+        }
         void LateUpdate() {
             if(screen==null) return;
             var mode=screen.GetMode();
-            if(outlets!=null) outlets.Update(mode);
+            if(outlets!=null && mode!=OverlayModes.Oxygen.ID) outlets.Update(mode);
             if(mode==OverlayModes.Oxygen.ID && ColonyOverlays.PressureOn(oxygen)) {
                 if(pressure==null) pressure=new GasHatching();
                 pressure.Update();
             } else if(pressure!=null) pressure.Hide();
         }
         void OnDisable() {
-            if(outlets!=null) outlets.Hide();
+            if(outlets!=null) outlets.Leave();
             if(pressure!=null) pressure.Hide();
         }
         void OnDestroy() {
+            if(screen!=null) screen.OnOverlayChanged-=ModeChanged;
             if(outlets!=null) outlets.Dispose();
             if(pressure!=null) pressure.Dispose();
         }

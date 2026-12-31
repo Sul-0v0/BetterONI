@@ -4,7 +4,7 @@
 
 《缺氧》（Oxygen Not Included）模组，把常用操作和数值调整集中在模组选项里。可以只开启自己需要的功能。
 
-已发布版本为 **1.5.2**，当前源码为 **1.6.1 本地试用版**。模组 ID 为 `Hj341.OxygenOptional`，使用游戏构建号 **766861** 的程序集编译。升级后可沿用现有设置。
+已发布版本为 **1.5.2**，当前源码为 **1.6.2 本地试用版**。模组 ID 为 `Hj341.OxygenOptional`，使用游戏构建号 **766861** 的程序集编译。升级后可沿用现有设置。
 
 [反馈 Bug](https://github.com/Sul-0v0/BetterONI/issues/new?template=bug_report.md) · [查看已有问题](https://github.com/Sul-0v0/BetterONI/issues)
 
@@ -21,6 +21,12 @@
 | 数值更改 | 按分类调整发电、储存、温控、运输、种植和生产等数值。试用版中，改过的参数下方会出现绿色回转箭头。点击箭头或原版数值，即可单独还原该项并取消勾选。 |
 
 “通用”位于分类首位。取消和拆除工具沿用原版筛选操作。旧设置里的快捷切换开关会被忽略，下次主动保存后清除。
+
+### 1.6.2 性能与兼容
+
+本次不增加设置。饮食表在刷新前记住当前食物，保留 Moono 的表格延迟刷新。普通视图停止调度高压气体和筛选器出口的逐帧更新。切回对应概览时，镜头不动就省去重复定位。小动物传感器只索引需要过滤的设备，仍按当前房间成员计数。
+
+轨道流向只在进入概览或配色变化时写入颜色。若其他模组接管流向参数，退出概览时保留对方的修改。若其他模组更换水面网格或着色器，U58 绘制会让步。U58 仍需额外采样，尤其在高分辨率和新旧液体相邻时。追求最低绘制开销时，可将液体外观设为「跟随最新」。
 
 ### 1.6.1 界面与图例
 
@@ -117,10 +123,14 @@ pwsh -NoProfile -File ./tests/PressureOutlineTests.ps1
 
 另可运行 `./tests/planting/Check.ps1` 检查种植、补挖和神经振荡的程序集引用及轮询行为。脚本会尝试查找本机 Moono 附带的 Mono.Cecil，也可以使用 `-Cecil` 指定 `Mono.Cecil.dll` 路径。
 
-[性能回归检查](tests/performance)使用模拟场景对照代码行为和内存分配。结果不能直接换算成游戏帧率。液体对照默认从 Git 历史读取 v1.5.1，只有源码压缩包时可用 `-Baseline` 指定解压后的 v1.5.1 源码根目录。重量检查需要本机已安装 Better Info Cards，可用 `-Mods` 指定包含 `1960947963` 子目录的 Steam 模组目录。
+[性能回归检查](tests/performance)使用模拟场景对照代码行为和内存分配。结果不能直接换算成游戏帧率。液体测试默认与 [1.6.1 的源码](https://github.com/Sul-0v0/BetterONI/commit/503bbf2f7a571b6c1d90cb728428cdbe8203196e) 逐帧对照。没有 Git 历史时会核对固定校验值，也可用 `-Baseline` 指定该版源码根目录。重量检查需要本机已安装 Better Info Cards，可用 `-Mods` 指定包含 `1960947963` 子目录的 Steam 模组目录。
 
 ```powershell
 pwsh -NoProfile -File ./tests/performance/Liquid.ps1
+pwsh -NoProfile -File ./tests/performance/Overlay.ps1
+pwsh -NoProfile -File ./tests/performance/LogisticsTests.ps1
+pwsh -NoProfile -File ./tests/performance/LogisticsIL.ps1 -Game $game
+pwsh -NoProfile -File ./tests/performance/Compatibility.ps1 -Game $game
 pwsh -NoProfile -File ./tests/performance/WeightsTests.ps1 -Game $game
 pwsh -NoProfile -File ./tests/performance/CompostTests.ps1
 pwsh -NoProfile -File ./tests/performance/Panels.ps1

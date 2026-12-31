@@ -46,8 +46,17 @@ namespace OxygenOptional {
         global::Building building;
         Tag lastTag;
         bool stale;
-        internal void Hide() {
+        Vector2 lastP,lastQ;
+        float lastRadius;
+        void Hide() {
             if(root!=null && root.gameObject.activeSelf) root.gameObject.SetActive(false);
+        }
+        internal void Leave() {
+            selected=null;
+            filter=null;
+            choice=null;
+            building=null;
+            Hide();
         }
         internal void Dispose() {
             if(root!=null) Object.Destroy(root.gameObject);
@@ -74,7 +83,7 @@ namespace OxygenOptional {
                 building=filter!=null?filter.GetComponent<global::Building>():null;
                 stale=true;
             }
-            if(selected==null || filter==null || choice==null || building==null ||
+            if(selected==null || filter==null || choice==null || building==null || filter.portInfo==null ||
                 filter.portInfo.conduitType!=(gas?ConduitType.Gas:ConduitType.Liquid) ||
                 ClusterManager.Instance==null || GameScreenManager.Instance==null) { Hide(); return; }
             int a=filter.GetFilteredCell(), b=building.GetUtilityOutputCell();
@@ -82,7 +91,8 @@ namespace OxygenOptional {
             if(a==b || !Grid.IsValidCell(a) || !Grid.IsValidCell(b) || Grid.WorldIdx[a]!=world ||
                 Grid.WorldIdx[b]!=world || Grid.Visible[a]<=20 || Grid.Visible[b]<=20) { Hide(); return; }
             var camera=Game.MainCamera;
-            var canvas=GameScreenManager.Instance.ssOverlayCanvas.transform as RectTransform;
+            var target=GameScreenManager.Instance.ssOverlayCanvas;
+            var canvas=target==null?null:target.transform as RectTransform;
             Vector2 p,q;
             if(camera==null || canvas==null ||
                 !ColonyOverlayView.Project(camera,canvas,Grid.CellToPosCCC(a,Grid.SceneLayer.Ore),out p) ||
@@ -91,15 +101,16 @@ namespace OxygenOptional {
             if(root==null) Setup(canvas);
             if(!root.gameObject.activeSelf) root.gameObject.SetActive(true);
             var tag=choice.SelectedTag;
+            float radius=Mathf.Max(4f,.37f*canvas.rect.height/(2f*camera.orthographicSize));
             if(stale || tag!=lastTag) {
                 stale=false;
                 lastTag=tag;
                 bool set=tag.IsValid && tag!=GameTags.Void;
                 match.Set(set?STRINGS.UI.StripStyleFormatting(STRINGS.UI.StripLinkFormatting(tag.ProperName())):"未选择");
                 other.Set((set?"其余":"全部")+(gas?"气体":"液体"));
-            }
+            } else if(lastP.Equals(p) && lastQ.Equals(q) && lastRadius==radius) return;
+            lastP=p; lastQ=q; lastRadius=radius;
             bool vertical=Mathf.Abs(p.x-q.x)<Mathf.Abs(p.y-q.y);
-            float radius=Mathf.Max(4f,.37f*canvas.rect.height/(2f*camera.orthographicSize));
             match.Place(p,q,radius,vertical);
             other.Place(q,p,radius,vertical);
         }
