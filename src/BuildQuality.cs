@@ -7,7 +7,6 @@ namespace OxygenOptional {
     internal static class BuildQuality {
         internal static void Install(Harmony h,Settings s) {
             if(s.Get("FallingSand")==1) Entry.Attempt("falling sand",delegate { FallingSandOrders.Install(h); });
-            if(s.Get("PixelPalette")==1) Entry.Attempt("pixel palette",delegate { BuildPixelChoice.Install(h); });
             if(s.Get("LockMaterials")==1) Entry.Attempt("material defaults",delegate { BuildMaterialDefaults.Install(h); });
             if(s.Get("BuildPinyin")==1) Entry.Attempt("build search",delegate {
                 h.Patch(AccessTools.Method(typeof(PlanScreen),"CacheSearchCaches"),

@@ -79,6 +79,10 @@ namespace OxygenOptional {
             image.sprite=sprite; image.color=color; image.preserveAspect=true; image.raycastTarget=false;
             return image;
         }
+        internal static void Arrow(Transform parent,float x,float y,float size,Color tint,bool back=false) {
+            var sprite=Find(back?"arrow_back":"arrow_forward");
+            if(sprite!=null) Draw(parent,sprite,x,y,size,tint);
+        }
         internal static bool Place(Transform parent,string id,float x,float y,float size) {
             var art=Find(id);
             if(art==null || size<=10) return false;
@@ -200,12 +204,13 @@ namespace OxygenOptional {
                 if(icon.second.a>0) tint=icon.second;
             }
             tint.a=1;
-            const int height=9, gap=5;
+            const int height=10, gap=4;
             float y=size*.5f+(row-1)*(height+gap);
             var bar=Controls.Box(tile,"Liquid",4,y-height*.5f,size-8,height,
                 new Color(tint.r*.68f,tint.g*.68f,tint.b*.68f,1));
             Controls.SettingsCorners(bar,5);
-            if(sprite!=null) Draw(tile,sprite,row==1?size-11:11,y,13,tint);
+            // Leave one unit above and below each droplet, including for packed sprites.
+            if(sprite!=null) Draw(tile,sprite,row==1?size-11:11,y,height-2,tint,false);
         }
         internal static void Tile(Transform parent,string key,float x,float y,float size) {
             var p=Controls.Panel(parent,"FeatureIcon",x,y,size,size,Controls.Inset).transform.parent;
@@ -221,6 +226,16 @@ namespace OxygenOptional {
                     }
                     break;
                 case "Camera": id="action_follow_cam";fallback="targetIcon"; break;
+                case "Drag": id="icon_action_dig";badge="targetIcon";break;
+                case "DragKeepVisible": id="targetIcon";fallback="eye_icon";break;
+                case "DragRoomArea": id="overlay_rooms";fallback="status_item_room_required";badge="targetIcon";break;
+                case "DragFontPercent": id="zoom_in";fallback="icon_main_menu_patch_notes";break;
+                case "DragTextContrast": id="eye_icon";fallback="icon_main_menu_patch_notes";break;
+                case "DragTextRGB": id="icon_main_menu_patch_notes";fallback="icon_pencil";badge="icon_pencil";break;
+                case "DragTintRGB": id="PixelPack";fallback="icon_pencil";badge="icon_pencil";break;
+                case "DragEdgePan": id="action_follow_cam";fallback="targetIcon";badge="arrow_forward";break;
+                case "DragEdgeRange": id="targetIcon";badge="arrow_forward";break;
+                case "DragEdgeSpeed": id="icon_clock";badge="arrow_forward";break;
                 case "FastHome": id="Headquarters";fallback="printing_pod_whiteline";badge="arrow_back"; break;
                 case "ReturnSeconds": id="icon_clock";badge="arrow_back";break;
                 case "Text": id="icon_main_menu_patch_notes";badge="icon_pencil";break;
@@ -250,15 +265,24 @@ namespace OxygenOptional {
                 case "CopyFacade": id="icon_display_screen_skin";badge="icon_duplicate";break;
                 case "CopyRebuild": id="icon_errand_build";badge="icon_duplicate";break;
                 case "BuildPinyin": id="zoom_in";fallback="OverviewUI_research_nav_icon";break;
+                case "BuildFavorites": id="icon_errand_build";fallback="icon_archetype_build";badge="lock";break;
+                case "RememberToolFilters": id="icon_action_dig";fallback="icon_errand_dig";badge="icon_clock";break;
+                case "WireLocator": id="WireBridge";fallback="Wire";badge="targetIcon";break;
+                case "FilterOutlets": id="LiquidFilter";fallback="GasFilter";break;
+                case "HighGasOverlay": id="overlay_oxygen";fallback="LogicPressureSensorGas";break;
+                case "CritterSpecies": id="LogicCritterCountSensor";fallback="Hatch";break;
+                case "LoaderRedStop": id="SolidConduitInbox";fallback="SolidConduit";break;
+                case "RefineryForecast": id="MetalRefinery";fallback="overlay_temperature";break;
+                case "SpaceCargo": id="CargoBayCluster";fallback="ic_rocket";break;
+                case "RailGunReturn": id="RailGun";fallback="ic_rocket";break;
+                case "CargoReasons": id="ModularLaunchpadPortSolid";fallback="CargoBayCluster";break;
                 case "BulkHideIcons": id="eye_icon";badge="icon_action_cancel";break;
-                case "PixelPalette": id="PixelPack";fallback="icon_category_automation";break;
                 case "Notify": id="notification_exclamation";fallback="iconWarning";break;
                 case "CritterHunger": id="Hatch";fallback="skillbadge_role_rancher1";badge="crew_state_hungry";break;
                 case "ParticleInjury": id="radbolt";fallback="status_item_need_high_energy_particles";badge="iconWarning";break;
                 case "RoomReasons": id="overlay_rooms";fallback="status_item_room_required";break;
                 case "RailDirection": id="SolidConduit";fallback="overlay_conveyor";badge="pipe_flow_arrow";
                     bg=Controls.Adjusted;ink=Controls.Black;break;
-                case "HighPressure": id="LogicPressureSensorGas";fallback="icon_category_automation";break;
                 case "Staff": Pair(p,size,"OverviewUI_vitals_icon","OverviewUI_consumables_icon","ic_dupe");return;
                 case "StaffSize": id="OverviewUI_vitals_icon";fallback="ic_dupe";break;
                 case "DietScroll": id="OverviewUI_consumables_icon";fallback="icon_category_food";break;

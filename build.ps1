@@ -9,7 +9,10 @@ if ($LiquidLab) {
     if ($Preview -or $QualityTest) { throw 'LiquidLab always uses a separate output directory.' }
 }
 $refs+="/reference:$managed\UnityEngine.ImageConversionModule.dll"
-$icons='BrandIcon','QualityIcon','DataIcon' | ForEach-Object { "/resource:$PSScriptRoot\assets\Colony\$_.png,OxygenOptional.$_.png" }
+$icons='BrandIcon','QualityIcon','DataIcon','LiquidLatest','LiquidClassic' | ForEach-Object { "/resource:$PSScriptRoot\assets\Colony\$_.png,OxygenOptional.$_.png" }
+$icons+=Get-ChildItem -LiteralPath "$PSScriptRoot\assets\Colony" -File -Filter 'Guide*' |
+    Where-Object { $_.Extension -in '.png','.jpg' } | Sort-Object Name |
+    ForEach-Object { "/resource:$($_.FullName),OxygenOptional.$($_.Name)" }
 if ($Preview -and $QualityTest) {throw 'Choose one output directory.'}
 $outDir = if ($Q43) { "$PSScriptRoot\work\q43\package\OxygenOptional" } elseif ($LiquidLab) { "$PSScriptRoot\work\liquid\lab\OxygenOptional" } elseif ($Preview) { "$PSScriptRoot\work\preview-build" } elseif ($QualityTest) {
     "$PSScriptRoot\work\quality\package\OxygenOptional"

@@ -32,8 +32,7 @@ namespace OxygenOptional {
             Controls.Paint(hit,Color.clear,false,true).raycastTarget=true;
             var face=Controls.Box(hit,"Face",2,2,ArrowWidth-4,Height-4,Controls.Neutral);
             float center=ArrowWidth*.5f;
-            Controls.Line(hit,center,Height/2-3,10,2,-sign*45,Controls.Label);
-            Controls.Line(hit,center,Height/2+3,10,2, sign*45,Controls.Label);
+            QualityIcons.Arrow(hit,center,Height/2,17,Controls.Label,sign<0);
             var button=hit.gameObject.AddComponent<Button>();
             Controls.FocusStyle(button,face);
             NativeUI.Click(button);

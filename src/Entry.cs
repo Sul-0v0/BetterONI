@@ -55,6 +55,12 @@ namespace OxygenOptional {
             // save also need their cancellation path after the option is turned off.
             foreach(var o in Option.All) if(o.IsQuality && !Available(o)) s.Set(o,o.Off);
             BuildQuality.Install(harmony,s);
+            Attempt("build preferences",delegate { BuildPreferences.Install(harmony,s); });
+            Attempt("overlay tools",delegate { ColonyOverlays.Install(harmony,s); });
+            Attempt("logistics",delegate { ColonyLogistics.Install(harmony,s); });
+            Attempt("geyser pressure",delegate { SpringLimits.Install(harmony,s); });
+            if(s.Get("RefineryForecast")==1) Attempt("refinery coolant",delegate { RefineryForecast.Install(harmony); });
+            Attempt("drag assistance",delegate { DragAssist.Install(harmony,s); });
             if(s.Get("BuildPinyin")==1) Attempt("fuzzy building names",delegate { BuildInitials.Install(harmony); });
             PeopleQuality.Install(harmony,s);
             if(s.Get("FacadeDefaults")==1)Attempt("building facade defaults",delegate{ FacadeDefaults.Install(harmony); });
@@ -75,7 +81,9 @@ namespace OxygenOptional {
                 Attempt("mutant seeds",delegate { MutantSeeds.Install(harmony,s); });
         }
         internal static bool Available(Option o) {
+            if(o.Category==Categories.Springs) return SpringLimits.Available(o.Key);
             switch(o.Key) {
+                case "RailGunReturn": case "CargoReasons":
                 case "RenameWorld": case "ParticleInjury": case "EngineIcons":
                 case "UnloadArtifacts": case "ReturnBed": return DlcManager.IsExpansion1Active();
                 case "BlockedLaunch": return !DlcManager.IsExpansion1Active();

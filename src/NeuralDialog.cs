@@ -155,8 +155,7 @@ namespace OxygenOptional {
                     Controls.Box(card,"Mark",3,4,4,65,Controls.Adjusted);
                     Label(card,NameOf(trait),20,4,440,28,18,Controls.Success,true);
                     Label(card,Details(trait),20,31,460,38,15,Controls.Label,false,true);
-                    Controls.Line(card,501,33,11,2,-45,Controls.Light);
-                    Controls.Line(card,501,40,11,2,45,Controls.Light);
+                    QualityIcons.Arrow(card,501,36.5f,17,Controls.Light);
                 }
                 if(count>PerPage) {
                     ui.Button(panel,"Back","上一页",18,h-54,86,40,Controls.Neutral,

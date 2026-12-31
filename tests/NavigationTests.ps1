@@ -20,7 +20,7 @@ namespace NavigationTests {
                 selected<nav.FirstTab+nav.VisibleTabCount,"remembered visible tab");
         }
         static void CatalogOrder() {
-            string[] tabs={"电力","温控","储存","复制人","制氧","气液输送","固体运输","种植","生产"};
+            string[] tabs={"电力","温控","储存","复制人","制氧","气液输送","固体运输","信号","种植","生产","间歇泉"};
             string[][] keys={
                 new[]{"WheelW","WireKW","BatteryKJ","BatteryLossJPerCycle","BasicWireKW","ConductiveWireKW","InsulatedWireKW","HeavyWireKW","SmallBatteryKJ","SmallBatteryLossJPerCycle","JumboBatteryKJ","JumboBatteryLossJPerCycle","SmartBatteryKJ","SmartBatteryLossJPerCycle","CoalGeneratorW","WoodBurnerW","HydrogenGeneratorW","GasGeneratorW","PetroleumGeneratorW","PowerTransformerSmallHeatW","PowerTransformerHeatW","PowerControlStationSeconds","GeneratorFuelRateG","GeneratorHeatRateW","WoodGasGeneratorFuelRateG","WoodGasGeneratorHeatRateW","HydrogenGeneratorFuelRateG","HydrogenGeneratorHeatRateW","MethaneGeneratorFuelRateG","MethaneGeneratorHeatRateW","PetroleumGeneratorFuelRateG","PetroleumGeneratorHeatRateW"},
                 new[]{"CoolingKDTU","LiquidConditionerDeltaC","LiquidConditionerPowerW","AirConditionerDeltaC","AirConditionerPowerW"},
@@ -29,16 +29,18 @@ namespace NavigationTests {
                 new[]{"DiffuserOutputG","MineralDeoxidizerMinTempC","MineralDeoxidizerPressureG","MineralDeoxidizerPowerW","DiffuserHeatW","ElectrolyzerMinTempC","ElectrolyzerPressureG","ElectrolyzerPowerW","RustDeoxidizerPressureG","RustDeoxidizerPowerW","MineralDeoxidizerInAlgaeG","ElectrolyzerInWaterG","ElectrolyzerOutOxygenG","ElectrolyzerOutHydrogenG","ElectrolyzerHeatRateW","RustDeoxidizerInRustG","RustDeoxidizerInSaltG","RustDeoxidizerOutOxygenG","RustDeoxidizerOutChlorineGasG","RustDeoxidizerOutIronOreG","RustDeoxidizerHeatRateW","OxyliteRefineryPowerW","OxyliteRefineryHeatRateW","OxyliteRefineryInOxygenG","OxyliteRefineryInGoldG","OxyliteRefineryOutOxyRockG"},
                 new[]{"GasPumpRateG","GasPumpPowerW","GasMiniPumpRateG","GasMiniPumpPowerW","LiquidPumpRateG","LiquidPumpPowerW","LiquidMiniPumpRateG","LiquidMiniPumpPowerW","GasVentKg","HighVentKg","LiquidVentKg","GasFilterPowerW","LiquidFilterPowerW","WaterPurifierPowerW","WaterPurifierHeatRateW","WaterPurifierInFilterG","WaterPurifierInDirtyWaterG","WaterPurifierOutWaterG","WaterPurifierOutToxicSandG","DesalinatorPowerW","DesalinatorHeatRateW"},
                 new[]{"SolidConduitInboxKg","SolidConduitOutboxKg","SolidConduitInboxPowerW","SweeperRange","SolidTransferArmPowerW","SolidFilterPowerW"},
+                new[]{"GasSensorMaxKg","LiquidSensorMaxKg"},
                 new[]{"BasicSingleHarvestPlantCycles","BasicSingleHarvestPlantYield","PrickleFlowerCycles","PrickleFlowerYield","MushroomPlantCycles","MushroomPlantYield","ColdWheatCycles","ColdWheatYield","SpiceVineCycles","SpiceVineYield","BasicFabricPlantCycles","BasicFabricPlantYield","SwampLilyCycles","SwampLilyYield","SeaLettuceCycles","SeaLettuceYield","BeanPlantCycles","BeanPlantYield","SaltPlantCycles","SaltPlantYield","SwampHarvestPlantCycles","SwampHarvestPlantYield","FarmStationSeconds","FertilizerMakerPowerW","FertilizerMakerHeatRateW","FertilizerMakerInDirtyWaterG","FertilizerMakerInDirtG","FertilizerMakerInPhosphoriteG","FertilizerMakerOutFertilizerG"},
-                new[]{"OilRefineryPowerW","OilRefineryHeatRateW","OilRefineryInCrudeOilG","OilRefineryOutPetroleumG","OilRefineryOutMethaneG","PolymerizerPowerW","PolymerizerHeatRateW","PolymerizerOutPolypropyleneG","MetalRefineryPowerW","MetalRefineryHeatRateW","GlassForgePowerW","GlassForgeHeatRateW","RockCrusherPowerW","RockCrusherHeatRateW","SupermaterialRefineryPowerW","SupermaterialRefineryHeatRateW","KilnHeatRateW","MicrobeMusherPowerW","MicrobeMusherHeatRateW","CookingStationPowerW","CookingStationHeatRateW","GourmetCookingStationPowerW","GourmetCookingStationHeatRateW","GourmetCookingStationInMethaneG","GourmetCookingStationOutCarbonDioxideG"}
+                new[]{"OilRefineryPowerW","OilRefineryHeatRateW","OilRefineryInCrudeOilG","OilRefineryOutPetroleumG","OilRefineryOutMethaneG","PolymerizerPowerW","PolymerizerHeatRateW","PolymerizerOutPolypropyleneG","MetalRefineryPowerW","MetalRefineryHeatRateW","GlassForgePowerW","GlassForgeHeatRateW","RockCrusherPowerW","RockCrusherHeatRateW","SupermaterialRefineryPowerW","SupermaterialRefineryHeatRateW","KilnHeatRateW","MicrobeMusherPowerW","MicrobeMusherHeatRateW","CookingStationPowerW","CookingStationHeatRateW","GourmetCookingStationPowerW","GourmetCookingStationHeatRateW","GourmetCookingStationInMethaneG","GourmetCookingStationOutCarbonDioxideG"},
+                new[]{"GeyserKg_steam","GeyserKg_hot_steam","GeyserKg_hot_hydrogen","GeyserKg_methane","GeyserKg_hot_co2","GeyserKg_chlorine_gas","GeyserKg_chlorine_gas_cool","GeyserKg_hot_po2","GeyserKg_slimy_po2","GeyserKg_hot_water","GeyserKg_salt_water","GeyserKg_filthy_water","GeyserKg_slush_water","GeyserKg_slush_salt_water","GeyserKg_murky_brine","GeyserKg_liquid_sulfur","GeyserKg_liquid_co2","GeyserKg_oil_drip","GeyserKg_big_volcano","GeyserKg_small_volcano","GeyserKg_molten_gold","GeyserKg_molten_iron","GeyserKg_molten_copper","GeyserKg_molten_aluminum","GeyserKg_molten_tungsten","GeyserKg_molten_niobium","GeyserKg_molten_cobalt"}
             };
             for(int pass=0;pass<2;pass++) {
                 if(pass==1) Array.Reverse(Option.All);
                 try {
                     var nav=CategoryNavigation.ForSection(false);
                     var quality=CategoryNavigation.ForSection(true);
-                    Check(nav.Groups.Count==tabs.Length && nav.StripCount==2 && nav.VisibleTabCount==5,
-                        "expected five original tabs and four on the next strip");
+                    Check(nav.Groups.Count==tabs.Length && nav.StripCount==3 && nav.VisibleTabCount==5,
+                        "expected eleven data categories");
                     CheckStrip(nav,0,0);
                     CheckStrip(quality,0,0);
                     var seen=new HashSet<int>();
@@ -57,7 +59,9 @@ namespace NavigationTests {
                         Check(expected.Count==0,"missing "+String.Join(",",expected)+" in "+group.Name);
                         group.Scroll=(i+1)/10f;
                     }
-                    Check(nav.VisibleTabCount==4 && nav.Active.Name=="生产","last real tab");
+                    Check(nav.VisibleTabCount==1 && nav.Active.Name=="间歇泉","last real tab");
+                    nav.ShiftStrip(-1); CheckStrip(nav,1,9);
+                    Check(nav.Active.Name=="生产","production selection retained");
                     Func<int,string> card=id=>Option.All[id].GroupId;
                     var crops=nav.Groups.Find(g=>g.Name=="种植").Items.FindAll(i=>Option.All[i].Key.EndsWith("Cycles") || Option.All[i].Key.EndsWith("Yield"));
                     var ordered=OptionLayout.Order(crops,card);
@@ -66,8 +70,8 @@ namespace NavigationTests {
                     Check(OptionLayout.OrderedHeight(ordered,id=>false,card)==11*256+10*10,"crop scrolling height");
                     nav.ShiftStrip(-1); CheckStrip(nav,0,4);
                     Check(nav.Active.Name=="制氧" && nav.Active.Scroll==.5f,"first strip lost original selection");
-                    nav.ShiftStrip(1); CheckStrip(nav,1,8);
-                    Check(nav.Active.Scroll==.9f && quality.Active.Scroll==1f,"crop scroll lost or leaked into quality");
+                    nav.ShiftStrip(1); CheckStrip(nav,1,9);
+                    Check(nav.Active.Scroll==1f && quality.Active.Scroll==1f,"production scroll lost or leaked into quality");
                     Check(quality.Active.Name=="通用" &&
                         String.Join(",",quality.Groups.ConvertAll(g=>g.Name))=="通用,画面,生产,耕牧,复制人,概览,航天",
                         "quality opens on General in a stable order");
@@ -75,8 +79,10 @@ namespace NavigationTests {
                     Check(trimmed.Active.Name=="画面" && trimmed.Groups.Count==5,"empty quality tabs are skipped");
                     var general=quality.Active;
                     var generalKeys=new HashSet<string>{"FacadeDefaults","LockMaterials","BuildPinyin",
-                        "CopyRebuild","CopyFacade","FallingSand","BulkHideIcons","PixelPalette",
-                        "EmptyBottles","HighPressure","PodGoals","LocateHijack"};
+                        "CopyRebuild","CopyFacade","FallingSand","BulkHideIcons",
+                        "EmptyBottles","PodGoals","LocateHijack","BuildFavorites","RememberToolFilters",
+                        "DragKeepVisible","DragRoomArea","DragFontPercent","DragTextContrast","DragTextRGB","DragTintRGB",
+                        "DragEdgePan","DragEdgeRange","DragEdgeSpeed"};
                     foreach(int id in general.Items)
                         Check(generalKeys.Remove(Option.All[id].Key),"unexpected general feature");
                     Check(generalKeys.Count==0,"missing general feature");
@@ -84,10 +90,10 @@ namespace NavigationTests {
                         foreach(int id in group.Items)
                             Check(Option.All[id].IsQuality && seen.Add(id),"misplaced feature "+id);
                         if(group.Name=="耕牧") {
-                            var expected=new HashSet<string>{"MutantSeedHarvest","MutantSeedChancePercent","MutantSeedAgriculture","NaturalSeeds","AutoCompost"};
+                            var expected=new HashSet<string>{"MutantSeedHarvest","MutantSeedChancePercent","MutantSeedAgriculture","NaturalSeeds","AutoCompost","CritterSpecies"};
                             foreach(int id in group.Items)
                                 Check(expected.Remove(Option.All[id].Key),"unexpected seed feature");
-                            Check(expected.Count==0 && OptionLayout.ContentHeight(group.Items,id=>Option.All[id].IsToggle,card)==472,
+                            Check(expected.Count==0 && OptionLayout.ContentHeight(group.Items,id=>Option.All[id].IsToggle,card)==551,
                                 "quality seed controls must stay together outside the crop tab");
                         }
                     }
@@ -104,7 +110,7 @@ namespace NavigationTests {
             sixth.ShiftStrip(1);
             Check(sixth.VisibleTabCount==1 && sixth.Active.Name=="自动化" && sixth.Active.Items[0]==0,
                 "sixth category must not displace the five existing tabs");
-            Console.WriteLine("PASS full 5+4 gameplay tabs, original and reversed catalog, paired crops, hidden empty tabs and a synthetic sixth category");
+            Console.WriteLine("PASS full 5+5 gameplay tabs, original and reversed catalog, paired sensors and crops, hidden empty tabs and a synthetic sixth category");
         }
         static void TwelveCategories() {
             var names=new List<string>();
@@ -385,7 +391,7 @@ namespace NavigationTests {
                     Check(nav.Active.Scroll==i/(float)n,"lost independent scroll on return");
                 }
             }
-            return "PASS 1-40 categories, 1-17 items, fixed strips 5+5+2, interleaved sections, original indices, independent tabs and scroll positions, 0-40 data/feature/mixed rows, nonadjacent groups 256/154, storage 420, full page 482, scroll thresholds, card folding in all nine categories, search and page memory";
+            return "PASS 1-40 categories, 1-17 items, fixed strips 5+5+2, interleaved sections, original indices, independent tabs and scroll positions, 0-40 data/feature/mixed rows, nonadjacent groups 256/154, storage 420, full page 482, scroll thresholds, card folding across categories, search and page memory";
         }
     }
 }

@@ -180,7 +180,7 @@ Assert-SearchResults '电池 容量' $energy
 Assert-SearchResults '电池 挖掘'
 Assert-SearchResults '没有这样的设置'
 Assert-SearchResults '.*'
-foreach ($tab in '电力','温控','储存','复制人','航天','制氧','气液输送','固体运输','种植','生产','画面','通用','概览','耕牧') {
+foreach ($tab in '电力','温控','储存','复制人','航天','制氧','气液输送','固体运输','信号','种植','生产','间歇泉','画面','通用','概览','耕牧') {
     $hits=$find.Invoke($null,[object[]]@($tab))
     for($i=0;$i -lt $catalog.Length;$i++){ if($category.GetValue($catalog[$i]) -eq $tab -and $i -notin $hits){ throw "Missing category hit $tab at $i" } }
 }
@@ -205,7 +205,10 @@ Assert-SearchResults '不消耗气体' NoDreamGas
 Assert-SearchResults '输入气体' DreamGasType
 Assert-SearchResults '仓鼠轮 KW' WheelW
 Assert-SearchResults '冰萝卜' CoolingKDTU
-Assert-SearchResults '电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW
+Assert-SearchResults '电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW,WireLocator
+Assert-SearchResults '数值更改 电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW
+Assert-SearchResults '电线桥' BasicWireKW,WireLocator
+Assert-SearchResults '概览 额定功率' WireLocator
 Assert-SearchResults '箱子' StorageLockerKg,StorageLockerSmartKg
 Assert-SearchResults '功耗' LiquidConditionerPowerW,AirConditionerPowerW,RefrigeratorPowerW,RefrigeratorSaverW,MineralDeoxidizerPowerW,ElectrolyzerPowerW,RustDeoxidizerPowerW,GasPumpPowerW,GasMiniPumpPowerW,LiquidPumpPowerW,LiquidMiniPumpPowerW,GasFilterPowerW,LiquidFilterPowerW,SolidConduitInboxPowerW,SolidTransferArmPowerW,SolidFilterPowerW,OxyliteRefineryPowerW,WaterPurifierPowerW,DesalinatorPowerW,FertilizerMakerPowerW,OilRefineryPowerW,PolymerizerPowerW,MetalRefineryPowerW,GlassForgePowerW,RockCrusherPowerW,SupermaterialRefineryPowerW,MicrobeMusherPowerW,CookingStationPowerW,GourmetCookingStationPowerW
 Assert-SearchResults '冰箱' RefrigeratorKg,RefrigeratorPowerW,RefrigeratorSaverW
@@ -215,6 +218,29 @@ Assert-SearchResults '制氧 功耗' MineralDeoxidizerPowerW,ElectrolyzerPowerW,
 Assert-SearchResults '藻类制氧机' DiffuserOutputG,MineralDeoxidizerMinTempC,MineralDeoxidizerPressureG,MineralDeoxidizerPowerW,DiffuserHeatW,MineralDeoxidizerInAlgaeG
 Assert-SearchResults '制氧 超压阈值' MineralDeoxidizerPressureG,ElectrolyzerPressureG,RustDeoxidizerPressureG
 Assert-SearchResults '气液输送 超压阈值' GasVentKg,HighVentKg,LiquidVentKg
+Assert-SearchResults '永不超压' GasVentKg,HighVentKg,LiquidVentKg
+Assert-SearchResults '排液口 永不超压' LiquidVentKg
+# Keep all 27 pressure settings explicit so a missing, duplicated or misgrouped
+# geyser cannot pass just because the expected list also came from the catalog.
+$gasSprings = 'steam','hot_steam','hot_hydrogen','methane','hot_co2','chlorine_gas','chlorine_gas_cool','hot_po2','slimy_po2' |
+    ForEach-Object { 'GeyserKg_' + $_ }
+$liquidSprings = 'hot_water','salt_water','filthy_water','slush_water','slush_salt_water','murky_brine','liquid_sulfur','liquid_co2','oil_drip' |
+    ForEach-Object { 'GeyserKg_' + $_ }
+$volcanoes = 'big_volcano','small_volcano','molten_gold','molten_iron','molten_copper','molten_aluminum','molten_tungsten','molten_niobium','molten_cobalt' |
+    ForEach-Object { 'GeyserKg_' + $_ }
+$springs = $gasSprings + $liquidSprings + $volcanoes
+$pressure = @('MineralDeoxidizerPressureG','ElectrolyzerPressureG','RustDeoxidizerPressureG','GasVentKg','HighVentKg','LiquidVentKg') + $springs
+Assert-SearchResults '超压' $pressure
+Assert-SearchResults '超压阈值' $pressure
+Assert-SearchResults '生活质量 超压'
+Assert-SearchResults '间歇泉 超压' $springs
+Assert-SearchResults '停喷' $springs
+Assert-SearchResults '喷口' $gasSprings
+Assert-SearchResults '液体泉与裂缝' $liquidSprings
+Assert-SearchResults '火山' $volcanoes
+Assert-SearchResults '间歇泉 低温蒸汽喷孔' GeyserKg_steam
+Assert-SearchResults '间歇泉 低温' GeyserKg_steam,GeyserKg_chlorine_gas_cool,GeyserKg_slush_water,GeyserKg_slush_salt_water
+Assert-SearchResults '间歇泉 永不超压'
 Assert-SearchResults '水泵' LiquidPumpRateG,LiquidPumpPowerW,LiquidMiniPumpRateG,LiquidMiniPumpPowerW
 Assert-SearchResults '小型水泵 速率' LiquidMiniPumpRateG
 Assert-SearchResults '扫地机' SweeperRange,SolidTransferArmPowerW
@@ -238,15 +264,59 @@ Assert-SearchResults '自然方块 默认掉落' MiningPercent
 Assert-SearchResults '无损开采' MiningPercent
 Assert-SearchResults '梦境日志' KeepJournals,DreamGasType,DreamGasRateG,DreamJournalsPerCycle,NoDreamGas
 Assert-SearchResults '生活质量' $qualityKeys
-$buildKeys='FacadeDefaults','LockMaterials','BuildPinyin','CopyRebuild','CopyFacade','FallingSand','BulkHideIcons','PixelPalette'
-$generalKeys=$buildKeys[0..6]+@('PodGoals','PixelPalette','EmptyBottles','HighPressure','LocateHijack')
+$buildKeys='FacadeDefaults','LockMaterials','BuildPinyin','CopyRebuild','CopyFacade','FallingSand','BulkHideIcons'
+$dragKeys='DragKeepVisible','DragRoomArea','DragFontPercent','DragTextContrast','DragTextRGB','DragTintRGB','DragEdgePan','DragEdgeRange','DragEdgeSpeed'
+$generalKeys=$buildKeys+@('PodGoals','EmptyBottles','LocateHijack')+$dragKeys+@('BuildFavorites','RememberToolFilters')
 Assert-SearchResults '生活质量 通用' $generalKeys
-Assert-SearchResults '生活质量 建造' $buildKeys
+Assert-SearchResults '扩展像素屏配色'
+Assert-SearchResults 'PixelPalette'
+foreach($query in '框选辅助','kuangxuanfuzhu','框选尺寸','kuangxuanchicun','Smart Drag Tool','智能拖动') {
+    Assert-SearchResults $query $dragKeys
+}
+Assert-SearchResults '框选辅助 贴边' DragEdgePan,DragEdgeRange,DragEdgeSpeed
+Assert-SearchResults '框选尺寸 贴边自动移镜' DragEdgePan
+Assert-SearchResults '框选尺寸 触发范围' DragEdgeRange
+Assert-SearchResults '框选尺寸 移镜速度' DragEdgeSpeed
+foreach($query in '可用房间面积','房间可用面积','房间面积','fangjianmianji','可用格数','框选 房间','Room Area') {
+    Assert-SearchResults $query DragRoomArea
+}
+Assert-SearchResults '框选 字号' DragFontPercent
+Assert-SearchResults 'chicunzihao' DragFontPercent
+Assert-SearchResults '选框颜色' DragTintRGB
+Assert-SearchResults '通用 RGB' DragTextRGB,DragTintRGB
+Assert-SearchResults '通用 字色' DragTextRGB
+Assert-SearchResults '锁定文字颜色' DragTextContrast
+Assert-SearchResults '通用 白字' DragTextContrast
+Assert-SearchResults '跨屏' DragKeepVisible
+Assert-SearchResults '生活质量 建造' ($buildKeys+'BuildFavorites')
+Assert-SearchResults '建造偏好' FacadeDefaults,LockMaterials,BuildFavorites
+foreach($query in '收藏','收藏栏','常用建筑','通用 收藏') {
+    Assert-SearchResults $query BuildFavorites
+}
+foreach($query in '工具筛选','通用 工具筛选','挖掘 拆除','筛选偏好','工具筛选 拆除') {
+    Assert-SearchResults $query RememberToolFilters
+}
+Assert-SearchResults '概览 筛选器出口' FilterOutlets
+Assert-SearchResults '筛选器' GasFilterPowerW,LiquidFilterPowerW,SolidFilterPowerW,FilterOutlets
+Assert-SearchResults '概览 白框' HighGasOverlay
+Assert-SearchResults '概览 斜纹' HighGasOverlay
+Assert-SearchResults '高压气体' HighGasOverlay
+Assert-SearchResults '耕牧 物种' CritterSpecies
+Assert-SearchResults '小动物传感器' CritterSpecies
+Assert-SearchResults '装载器' SolidConduitInboxKg,SolidConduitInboxPowerW,LoaderRedStop
+Assert-SearchResults '生产 红灯' LoaderRedStop
+Assert-SearchResults '金属精炼器' MetalRefineryPowerW,MetalRefineryHeatRateW,RefineryForecast
+Assert-SearchResults '生产 炼钢' RefineryForecast
+Assert-SearchResults '冷却液 相变' RefineryForecast
+Assert-SearchResults '航天物流' RailGunReturn,CargoReasons
+Assert-SearchResults '航天 尾料' RailGunReturn
+Assert-SearchResults '星际发射器 退料' RailGunReturn
+Assert-SearchResults '火箭 装卸' CargoReasons
 Assert-SearchResults '通用 打印舱' PodGoals,LocateHijack
 Assert-SearchResults '通用 清瓶' EmptyBottles
-Assert-SearchResults '通用 量程' HighPressure
+Assert-SearchResults '通用 量程'
 Assert-SearchResults '生产 液瓶' EmptyBottles
-Assert-SearchResults '概览 高压量程' HighPressure
+Assert-SearchResults '生活质量 高压量程'
 Assert-SearchResults '复制人 截能仪' LocateHijack
 Assert-SearchResults '建造 清瓶'
 Assert-SearchResults '通用 补挖' FallingSand
@@ -271,7 +341,7 @@ Assert-SearchResults '每个' DreamJournalsPerCycle,ItemWeights
 foreach($word in '单重','密封圈','齿轮膏','动物油脂齿轮油','辐射药丸','Better Info Cards') {
     Assert-SearchResults $word ItemWeights
 }
-Assert-SearchResults '生活质量 千克' ItemWeights,HighPressure
+Assert-SearchResults '生活质量 千克' ItemWeights,HighGasOverlay
 Assert-SearchResults '画面' TranslationFix,ItemWeights,FastHome,ReturnSeconds,LiquidAppearance,NightLightPercent,LampGlarePercent
 foreach($word in '百科','图鉴','小技巧','离线小技巧','Codex','土星动物捕草放氢说明') {
     Assert-SearchResults $word
@@ -284,7 +354,22 @@ Assert-SearchResults '状态和饮食面板自适应' StaffSize
 Assert-SearchResults '放大人员管理面板' StaffSize
 Assert-SearchResults '默认外观' FacadeDefaults
 Assert-SearchResults '拼音' BuildPinyin
-Assert-SearchResults '高压量程' HighPressure
+foreach($q in '乳化器','超冷','黏胶','建造 乳化器','通用 超冷'){
+    Assert-SearchResults $q BuildPinyin
+}
+Assert-SearchResults '数值更改 乳化器'
+foreach($query in '气压传感器高压量程','数值更改 信号 气压','Atmo Sensor','qiyachuanganqi') {
+    Assert-SearchResults $query GasSensorMaxKg
+}
+foreach($query in '液压传感器','信号 液压','水压传感器','Hydro Sensor','yeyachuanganqi') {
+    Assert-SearchResults $query LiquidSensorMaxKg
+}
+foreach($query in '高压量程','数值更改 信号','量程上限','数值更改 传感器','自动化 量程') {
+    Assert-SearchResults $query GasSensorMaxKg,LiquidSensorMaxKg
+}
+Assert-SearchResults '传感器' GasSensorMaxKg,LiquidSensorMaxKg,CritterSpecies
+Assert-SearchResults '信号' GasSensorMaxKg,LiquidSensorMaxKg,CritterSpecies,LoaderRedStop
+Assert-SearchResults '气液输送 量程'
 foreach($word in '原油','熔融铌','旧版','MoltenNiobium','CrudeOil') {
     if($word -eq "原油" -or $word -eq "CrudeOil") {
         if([array]::IndexOf($catalog,($catalog | Where-Object {$key.GetValue($_) -eq "LiquidAppearance"})) -notin $find.Invoke($null,[object[]]@($word))){throw "Missing oil alias"}
@@ -333,8 +418,11 @@ Assert-SearchResults '空闲时间' SuitReturnSeconds
 Assert-SearchResults '检查站显示服装余量'
 Assert-SearchResults 'budan'
 Assert-SearchResults 'fuzhishezhi' CopyRebuild,CopyFacade
-foreach($q in '玻璃砖','bolizhuan','window tile','背景墙','bei jing qiang','drywall'){
+foreach($q in '玻璃砖','bolizhuan','window tile','drywall'){
     Assert-SearchResults $q BuildPinyin
+}
+foreach($q in '背景墙','bei jing qiang'){
+    Assert-SearchResults $q BuildPinyin,RememberToolFilters
 }
 foreach($q in 'zhinengdc','zhinengdianci','Smart　Battery'){
     Assert-SearchResults $q SmartBatteryKJ,SmartBatteryLossJPerCycle
@@ -357,6 +445,11 @@ foreach($q in 'Micronutrient Fertilizer','微肥','weifei','wei fei'){
     Assert-SearchResults $q FarmStationSeconds,StationOrders,StationInventory
 }
 Assert-SearchResults 'Move This Here' TranslationFix
+foreach($q in '食盐','翻译 食盐','公用餐桌','调谐仪','地质调谐仪','画面 调谐仪') {
+    Assert-SearchResults $q TranslationFix
+}
+Assert-SearchResults '数值更改 调谐仪'
+Assert-SearchResults '数值更改 食盐'
 [Array]::Reverse($catalog)
 try {
     Assert-SearchResults '电池' (@('BuildPinyin')+$batteries[7..0])
@@ -367,8 +460,12 @@ try {
     Assert-SearchResults '电池舱自放电' BatteryLossJPerCycle
     Assert-SearchResults '生活质量 翻译' TranslationFix
     Assert-SearchResults '翻译修正' TranslationFix
+    Assert-SearchResults '建造偏好' BuildFavorites,LockMaterials,FacadeDefaults
+    Assert-SearchResults '背景墙' RememberToolFilters,BuildPinyin
+    Assert-SearchResults '信号' LoaderRedStop,CritterSpecies,LiquidSensorMaxKg,GasSensorMaxKg
+    Assert-SearchResults '间歇泉 低温' GeyserKg_slush_salt_water,GeyserKg_slush_water,GeyserKg_chlorine_gas_cool,GeyserKg_steam
 }
 finally { [Array]::Reverse($catalog) }
-"PASS $($catalog.Length) catalog entries by key, title, parameter and prefab, 9 tabs, battery capacity and discharge, machine power, crops, aliases, help, units, Unicode whitespace, AND, empty and absent results, unique catalog order"
+"PASS $($catalog.Length) catalog entries by key, title, parameter and prefab, 11 populated data tabs, 27 geysers, build preferences, translations, signal sensors, battery capacity and discharge, machine power, crops, aliases, help, units, Unicode whitespace, AND, empty and absent results, unique catalog order"
 
 

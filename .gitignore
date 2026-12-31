@@ -29,6 +29,10 @@
 /assets/Colony/*
 !/assets/Colony/BrandIcon.png
 !/assets/Colony/DataIcon.png
+!/assets/Colony/LiquidLatest.png
+!/assets/Colony/LiquidClassic.png
+!/assets/Colony/Guide*.png
+!/assets/Colony/Guide*.jpg
 !/assets/Colony/QualityIcon.png
 !/assets/Colony/BrandIcon.svg
 !/assets/Colony/DataIcon.svg
@@ -48,6 +52,7 @@
 !/tests/InteractionTests.ps1
 !/tests/MiningTests.ps1
 !/tests/NavigationTests.ps1
+!/tests/PressureOutlineTests.ps1
 !/tests/SearchTests.ps1
 !/tests/planting/
 /tests/planting/*

@@ -33,6 +33,8 @@ namespace OxygenOptional
             {
                 Option o = Option.All[i];
                 Check(empty.Get(i) == o.Off && empty.Get(o.Key) == o.Off, o.Key + " initial off");
+                if(!o.IsQuality)
+                    Check(empty.GetOrStock(o)==o.Stock && !empty.Changed(o),o.Key+" starts at stock and unchecked");
                 empty.Set(i, o.Example);
                 Check(empty.Count == 1 && empty.Get(o.Key) == o.Example, o.Key + " enable");
                 empty.Set(o.Key, o.Stock);
@@ -178,6 +180,11 @@ namespace OxygenOptional
                 "{\"Version\":1,\"MutantSeedChancePercent\":1.001}",
                 "{\"Version\":1,\"SuitReturnSeconds\":-1}", "{\"Version\":1,\"SuitReturnSeconds\":61}",
                 "{\"Version\":1,\"SuitReturnSeconds\":5.5}",
+                "{\"Version\":1,\"DragKeepVisible\":1}", "{\"Version\":1,\"DragTintRGB\":16777217}",
+                "{\"Version\":1,\"DragTintRGB\":-1}", "{\"Version\":1,\"DragFontPercent\":74}",
+                "{\"Version\":1,\"DragTextRGB\":0}", "{\"Version\":1,\"DragTextRGB\":16777217}",
+                "{\"Version\":1,\"DragEdgeRange\":0}", "{\"Version\":1,\"DragEdgeSpeed\":201}",
+                "{\"Version\":1,\"DragRoomArea\":1}",
                 "{\"Version\":1,\"MiningPercent\":1001}", "{\"Version\":1,\"JoyPercent\":12.345}",
                 "{\"Version\":1,\"BatteryLossJPerCycle\":-1}", new string(' ', 65537) })
                 ExpectBad(text);
@@ -358,7 +365,7 @@ namespace OxygenOptional
         static void RetiredQualitySettings()
         {
             string[] removed = { "DupeDescriptions", "PinOrder", "RestockBins", "NextRecipe",
-                "AmmoThreshold", "ArtPreference", "PrintNumber", "CompactCodex", "TrapHydrogen", "CheckpointStock", "FilterCycle" };
+                "AmmoThreshold", "ArtPreference", "PrintNumber", "CompactCodex", "TrapHydrogen", "CheckpointStock", "FilterCycle", "PixelPalette" };
             var legacy = JObject.Parse(@"{""Version"":1,""PodGoals"":true,""FacadeDefaults"":true,""WheelW"":800}");
             foreach (string key in removed) legacy[key] = true;
             File.WriteAllText(Store.FilePath, legacy.ToString());
@@ -400,6 +407,179 @@ namespace OxygenOptional
             }
             Store.Save(new Settings());
             Console.WriteLine("PASS suit delay 0-60, default 6, zero stays distinct, independent toggle");
+        }
+
+        static void DragSettings()
+        {
+            var fresh = new Settings();
+            var tint = Option.ByKey("DragTintRGB");
+            var ink = Option.ByKey("DragTextRGB");
+            var area = Option.ByKey("DragRoomArea");
+            Check(area.IsToggle && area.IsQuality && area.Category == Categories.General &&
+                fresh.Get(area) == 0 && !fresh.Changed(area), "room area starts disabled");
+            var font = Option.ByKey("DragFontPercent");
+            var range = Option.ByKey("DragEdgeRange");
+            var speed = Option.ByKey("DragEdgeSpeed");
+            Check(fresh.Get("DragKeepVisible") == 1 && fresh.Get("DragTextContrast") == 0 &&
+                fresh.Get(tint) == 0 && fresh.Get("DragEdgePan") == 0, "drag display defaults");
+            Check(fresh.GetOrStock(font) == 100 && font.Min == 75 && font.Max == 200 &&
+                fresh.GetOrStock(range) == 3 && range.Min == 1 && range.Max == 10 &&
+                fresh.GetOrStock(speed) == 100 && speed.Min == 25 && speed.Max == 200, "drag slider defaults");
+            int value;
+            Check(fresh.GetOrStock(ink)==0x1000000 && ink.Format(ink.Stock,false)=="#FFFFFF" &&
+                ink.Parse("#000000",false,out value) && value==1 && !ink.Parse("原版",false,out value),
+                "text locks to white and accepts black, no per-tool sentinel");
+            Check(tint.Format(0,false) == "原版" && tint.Format(1,false) == "#000000" &&
+                tint.Format(0x1000000,false) == "#FFFFFF", "stock, black and white are distinct");
+            Check(tint.Parse("  0aB2c3  ", false, out value) && value == 0x0AB2C3+1 &&
+                tint.Parse("#000000", false, out value) && value == 1, "RGB input accepts optional hash and mixed case");
+            foreach (string text in new[] { "12345", "#123", "#xxaa33", "##FFFFFF", "0xFF0000", "#888888FF", "FFFFFF0" })
+                Check(!tint.Parse(text, false, out value), "invalid RGB " + text);
+            var draft = fresh.Copy();
+            draft.Set("DragKeepVisible", 0);
+            draft.Set(ink,0x125A41+1);
+            draft.Set(area, 1);
+            draft.Set(range, 9);
+            draft.Set(speed, 175);
+            foreach (int rgb in new[] { 1, 0x58D4FF+1, 0x1000000, 0 })
+            {
+                draft.Set(tint, rgb);
+                Check(fresh.Count == 0 && draft.Changed(tint) == (rgb != 0), "isolated tint draft");
+                Store.Save(draft);
+                var saved = Store.Read(Store.FilePath);
+                var json = JObject.Parse(File.ReadAllText(Store.FilePath));
+                Check(saved.Same(draft) && saved.Get(area) == 1 && saved.Get(tint) == rgb && saved.Get("DragEdgePan") == 0 &&
+                    saved.GetOrStock(ink)==0x125A41+1 && saved.Get("DragTextContrast")==0 &&
+                    saved.Get("DragKeepVisible") == 0 && saved.Get(range) == 9 && saved.Get(speed) == 175,
+                    "retain selection and dormant pan settings");
+                Check(rgb == 0 ? json[tint.Key] == null : (int)json[tint.Key] == rgb, "RGB JSON and reset");
+            }
+            draft.Set(area, 0);
+            draft.Set(ink,ink.Stock);
+            draft.Set("DragTextContrast",1);
+            Store.Save(draft);
+            Check(Store.Read(Store.FilePath).GetOrStock(ink)==0x1000000 &&
+                Store.Read(Store.FilePath).Get("DragTextContrast")==1 && JObject.Parse(File.ReadAllText(Store.FilePath))[ink.Key]==null,
+                "old white-text preference still locks to white without a custom RGB value");
+            Check(JObject.Parse(File.ReadAllText(Store.FilePath))[area.Key] == null &&
+                Store.Read(Store.FilePath).Get("DragKeepVisible") == 0, "room area resets independently");
+            Store.Save(fresh);
+            Console.WriteLine("PASS drag display, optional room area, RGB input, exact colour persistence and dormant edge pan presets");
+        }
+
+        static void PressureSettings()
+        {
+            var sensor=Option.ByKey("GasSensorMaxKg");
+            var liquid=Option.ByKey("LiquidSensorMaxKg");
+            Check(!sensor.IsQuality && !sensor.IsToggle && sensor.Category==Categories.Signals &&
+                sensor.BuildingId=="LogicPressureSensorGas" && sensor.Stock==20 && sensor.Min==20 &&
+                sensor.Max==1000 && sensor.Field==MachineField.SensorRange, "gas sensor numeric range");
+            Check(!liquid.IsQuality && !liquid.IsToggle && liquid.Category==Categories.Signals &&
+                liquid.BuildingId=="LogicPressureSensorLiquid" && liquid.Stock==2000 && liquid.Min==2000 &&
+                liquid.Max==100000 && liquid.Field==MachineField.SensorRange, "liquid sensor numeric range");
+            string path=Path.Combine(Path.GetDirectoryName(Store.FilePath),"pressure.json");
+            File.WriteAllText(path,@"{""Version"":1,""HighPressure"":false}");
+            Check(Store.Read(path).Count==0,"old gas sensor disabled");
+            File.WriteAllText(path,@"{""Version"":1,""HighPressure"":true,""GasVentKg"":20,""HighVentKg"":100,""LiquidVentKg"":2000}");
+            var migrated=Store.Read(path);
+            Check(!migrated.Changed(liquid) && migrated.GetOrStock(liquid)==2000, "old switch only affects gas");
+            Check(migrated.Count==4 && migrated.Get(sensor)==1000 && migrated.Get("GasVentKg")==20 &&
+                migrated.Get("HighVentKg")==100 && migrated.Get("LiquidVentKg")==2000,"migrate old pressure settings");
+            Store.Save(migrated);
+            var json=JObject.Parse(File.ReadAllText(Store.FilePath));
+            Check(json["HighPressure"]==null && (int)json[sensor.Key]==1000 && Store.Read(Store.FilePath).Same(migrated),
+                "migrated setting saves only the number");
+            foreach(int n in new[]{20,21,80,100,101,999,1000})
+            {
+                File.WriteAllText(path,@"{""Version"":1,""HighPressure"":true,""GasSensorMaxKg"":"+n+"}");
+                Check(Store.Read(path).GetOrStock(sensor)==n,"explicit new range wins "+n);
+            }
+            ExpectBad(@"{""Version"":1,""GasSensorMaxKg"":19}");
+            ExpectBad(@"{""Version"":1,""GasSensorMaxKg"":1001}");
+            ExpectBad(@"{""Version"":1,""GasSensorMaxKg"":""永不超压""}");
+            ExpectBad(@"{""Version"":1,""HighPressure"":1}");
+            ExpectBad(@"{""Version"":1,""LiquidSensorMaxKg"":1999}");
+            ExpectBad(@"{""Version"":1,""LiquidSensorMaxKg"":100001}");
+            ExpectBad(@"{""Version"":1,""LiquidSensorMaxKg"":""永不超压""}");
+            foreach(int n in new[]{2000,2001,10000,10001,99999,100000}) {
+                var both=new Settings();
+                both.Set(liquid,n);
+                Check(both.GetOrStock(sensor)==20 && !both.Changed(sensor),"independent liquid setting");
+                both.Set(sensor,80);
+                Store.Save(both);
+                var read=Store.Read(Store.FilePath);
+                Check(read.GetOrStock(liquid)==n && read.Get(sensor)==80 && read.Changed(liquid)==(n!=2000),
+                    "both sensors saved "+n);
+                read.Set(sensor,sensor.Stock);
+                Check(read.GetOrStock(liquid)==n && !read.Changed(sensor),"restore gas only");
+                read.Set(liquid,liquid.Stock);
+                Store.Save(read);
+                Check(JObject.Parse(File.ReadAllText(Store.FilePath)).Count==1,"restored sensors leave no override");
+            }
+            var vents=new[]{"GasVentKg","HighVentKg","LiquidVentKg"};
+            var defaults=new[]{2,20,1000};
+            var draft=new Settings();
+            for(int i=0;i<vents.Length;i++)
+            {
+                var o=Option.ByKey(vents[i]);
+                int limit=10*defaults[i], value;
+                Check(o.Stock==defaults[i] && o.NumericMax==limit && o.Field==MachineField.VentPressure &&
+                    o.At(.90f)==limit && o.At(.94f)==limit && o.At(1f)==o.Max && o.Unlimited(o.Max),
+                    "tenfold limit then unlimited "+o.Key);
+                Check(o.Parse(limit.ToString(),false,out value) && value==limit &&
+                    !o.Parse((limit+1).ToString(),false,out value) && o.Display(limit)==limit+" kg" &&
+                    o.Display(o.Max)=="永不超压","no numeric shortcut or unit on unlimited "+o.Key);
+                Check(o.StepValue(limit-1,1)==limit && o.StepValue(limit,1)==o.Max &&
+                    o.StepValue(o.Max,1)==o.Max && o.StepValue(o.Max,-1)==limit &&
+                    o.StepValue(limit,-1)==limit-o.Step,"reversible endpoint "+o.Key);
+                ExpectBad(@"{""Version"":1,"""+o.Key+"\":"+(limit+1)+"}");
+                draft.Set(o,limit);
+                Store.Save(draft);
+                Check(Store.Read(Store.FilePath).Same(draft) && (int)JObject.Parse(File.ReadAllText(Store.FilePath))[o.Key]==limit,
+                    "finite endpoint is numeric "+o.Key);
+                draft.Set(o,o.Max);
+                Store.Save(draft);
+                Check(Store.Read(Store.FilePath).Same(draft) && (string)JObject.Parse(File.ReadAllText(Store.FilePath))[o.Key]=="永不超压",
+                    "independent unlimited setting "+o.Key);
+            }
+            Check(draft.AdjustedCount==3,"all three vent types independent");
+            Store.Save(new Settings());
+            Console.WriteLine("PASS gas-only migration, independent signal ranges and stock resets, tenfold limits and reversible unlimited stops");
+        }
+
+        static void ColonySettings()
+        {
+            var draft=new Settings();
+            foreach (var key in new[]{"BuildFavorites","RememberToolFilters","WireLocator","FilterOutlets",
+                "HighGasOverlay","CritterSpecies","LoaderRedStop","RefineryForecast","RailGunReturn","CargoReasons"})
+            {
+                var o=Option.ByKey(key);
+                Check(!draft.Changed(o) && draft.Get(o)==0, "off by default "+key);
+            }
+            Check(Option.ByKey("LoaderRedStop").Category=="生产", "red signal in production");
+            int count=0;
+            foreach(var o in Option.All) if(o.Category==Categories.Springs)
+            {
+                Check(o.Scale==10 && o.Min*10==o.Stock && o.Max==10*o.Stock &&
+                    !draft.Changed(o) && draft.GetOrStock(o)==o.Stock, "stock spring "+o.Key);
+                count++;
+            }
+            Check(count==27,"spring types");
+            var steam=Option.ByKey("GeyserKg_steam");
+            var hot=Option.ByKey("GeyserKg_hot_steam");
+            draft.Set(steam,73);
+            draft.Set(hot,hot.Max);
+            Store.Save(draft);
+            var json=JObject.Parse(File.ReadAllText(Store.FilePath));
+            Check((decimal)json[steam.Key]==7.3m && (decimal)json[hot.Key]==50m &&
+                Store.Read(Store.FilePath).Same(draft),"decimal kg persistence");
+            draft.Set(steam,steam.Off);
+            Store.Save(draft);
+            var restored=Store.Read(Store.FilePath);
+            Check(restored.GetOrStock(steam)==50 && restored.Get(hot)==hot.Max &&
+                restored.Count==1,"independent spring reset");
+            Store.Save(new Settings());
+            Console.WriteLine("PASS 10 opt-in controls, 27 stock springs, fractional kg and independent reset");
         }
 
         static void MiningHints()
@@ -444,6 +624,9 @@ namespace OxygenOptional
                 LegacyTubeOverlay();
                 RetiredQualitySettings();
                 SuitReturn();
+                DragSettings();
+                PressureSettings();
+                ColonySettings();
             }
             finally { Thread.CurrentThread.CurrentCulture = original; }
         }

@@ -4,6 +4,15 @@ namespace OxygenOptional {
     internal static class ChineseRules {
         const string BrushHint="A 控制覆盖疏密，数值越大越稀疏。B 控制斑块大小，数值越大斑块越大。";
         internal static readonly string[][] All = {
+            new[]{"STRINGS.UI.BUILDINGEFFECTS.TOOLTIPS.GEYSER_PRODUCTION_GEOTUNED_COUNT",
+                "总共<b>{1}</b>个地质调谐仪中的<b>{0}</b>个以这个间歇泉为放大目标",
+                "以这处间歇泉为目标的 <b>{1}</b> 台地质调谐仪中，有 <b>{0}</b> 台正在增强喷发。"},
+            new[]{"STRINGS.ITEMS.INDUSTRIAL_PRODUCTS.TABLE_SALT.DESC",
+                "一种调味料，复制人可以将其加到<link=\"FOOD\">食物</link>中以提升<link=\"MORALE\">士气</link>。\n\n复制人在<link=\"DININGTABLE\">小餐桌</link>旁吃饭时会自动使用食盐。\n\n<i>只选用最精细的颗粒。</i>",
+                "一种调味料，复制人可以将其加到<link=\"FOOD\">食物</link>中以提升<link=\"MORALE\">士气</link>。\n\n复制人在<link=\"DININGTABLE\">小餐桌</link>或公用餐桌用餐时，可以自动使用食盐调味。\n\n<i>只选用最精细的颗粒。</i>"},
+            new[]{"STRINGS.DUPLICANTS.MODIFIERS.MESSTABLESALT.TOOLTIP",
+                "这名复制人上一顿饭有幸在<link=\"DININGTABLE\">小餐桌</link>使用了<style=\"KKeyword\"><link=\"IDTABLESALT\">食盐</link></style>",
+                "这名复制人上次在<link=\"DININGTABLE\">小餐桌</link>或公用餐桌用餐时，使用了<style=\"KKeyword\"><link=\"IDTABLESALT\">食盐</link></style>调味。"},
             new[]{"STRINGS.CREATURES.SPECIES.GEYSER.LIQUID_CO2.DESC",
                 "一处高压间歇泉，定期喷出滚烫的<link=\"LIQUIDCARBONDIOXIDE\">液态二氧化碳</link>。",
                 "这处高压间歇泉会定期喷出低温的<link=\"LIQUIDCARBONDIOXIDE\">液态二氧化碳</link>。"},

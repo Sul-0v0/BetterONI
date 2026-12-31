@@ -6,31 +6,22 @@ using TMPro;
 
 namespace OxygenOptional {
     public sealed partial class OptionsWindow : KScreen {
-        const float W=744;
-        const int firstRow=OptionLayout.FirstRow;
+        const int W=922, H=770, firstRow=171, ListHeight=523, Column=175;
         static OptionsWindow instance;
         Controls ui;
         RectTransform panel;
-        TextMeshProUGUI count, unsaved, message;
-        CategoryPager categoryPager;
-        Button save, foldAll, restore;
-        bool adjustedOnly, refilter;
-        Option[] unavailable;
+        TextMeshProUGUI message,listTitle;
+        Button save,foldAll,undo;
+        bool refilter;
         TextMeshProUGUI foldAllText;
-        Button dataSwitch, qualitySwitch;
-        GameObject dataMark, qualityMark;
-        GameObject[] tabMarks;
-        CategoryNavigation data, quality, nav;
-        GameObject singleHeading;
-        QualityGuide guide;
-        TextMeshProUGUI singleTitle;
+        Button dataSwitch,qualitySwitch;
+        CategoryNavigation data,quality,nav,resultSection;
         Button[] tabs;
-        TextMeshProUGUI[] tabTitles;
         ScrollRect list;
         TMP_InputField search;
-        GameObject clearSearch, noMatches;
-        List<int> matches;
-        const int ListHeight=OptionLayout.ListHeight;
+        GameObject clearSearch,noMatches;
+        List<int> matches,allRows;
+        QualityGuide guide;
         readonly Row[] rows=new Row[Option.All.Length];
         readonly Dictionary<string,BuildingCard> buildings=new Dictionary<string,BuildingCard>(StringComparer.Ordinal);
         ModsScreen menu;
@@ -64,6 +55,7 @@ namespace OxygenOptional {
         public override float GetSortKey() { return MODAL_SCREEN_SORT_KEY+1; }
         public override void OnKeyDown(KButtonEvent e) {
             if(!e.Consumed && e.TryConsume(global::Action.Escape)) {
+                if(EditingPreferences) { ClosePreferences(); return; }
                 if(confirm!=null && confirm.Visible) {
                     NativeUI.PlayClick();
                     confirm.Dismiss();
@@ -84,7 +76,7 @@ namespace OxygenOptional {
                 }
                 if(guide!=null && guide.Visible) {
                     NativeUI.PlayClick();
-                    guide.Close();
+                    guide.Back();
                     e.Consumed=true;
                     return;
                 }
@@ -92,6 +84,7 @@ namespace OxygenOptional {
                 foreach(Row r in rows) if(r!=null && r.Editing) { editing=true; break; }
                 if(!editing) {
                     if(search!=null && (search.isFocused || search.text.Length>0)) ClearSearch();
+                    else if(Filtering) SetFilter(0);
                     else { NativeUI.PlayClick(); RequestClose(); }
                 }
             }
@@ -107,126 +100,77 @@ namespace OxygenOptional {
         void Create(TMP_FontAsset font) {
             ui=new Controls(font);
             session=new OptionsSession(Entry.Running);
-            data=CategoryNavigation.ForSection(false);
+            data=CategoryNavigation.ForSection(false,Entry.Available);
+            OrderPowerMenu();
             quality=CategoryNavigation.ForSection(true,Entry.Available);
-            unavailable=Array.FindAll(Option.All,o=>o.IsQuality && !Entry.Available(o));
+            var available=new List<int>();
+            for(int i=0;i<Option.All.Length;i++) {
+                var o=Option.All[i];
+                if(Entry.Available(o)) available.Add(i);
+                else if(o.Parent==null && o.Key!="StationInventory") unavailableRows.Add(o);
+            }
+            allRows=OptionLayout.DisplayRows(available);
+            preferences=MenuPreferences.Load();
             nav=quality;
-            // Both sections and all search results share the same viewport and footer.
-            int height=OptionLayout.WindowHeight(firstRow);
-            panel=Controls.Rect(transform,"Settings",0,0,W,height);
+            panel=Controls.Rect(transform,"Settings",0,0,W,H);
             panel.anchorMin=panel.anchorMax=panel.pivot=Vector2.one*.5f;
             panel.anchoredPosition=Vector2.zero;
-            Controls.Box(panel,"Shadow",0,7,W,height,new Color(.035f,.045f,.075f,.75f));
-            Controls.Panel(panel,"Frame",0,0,W,height,Controls.Slate,3);
+            Controls.Box(panel,"Shadow",0,7,W,H,new Color(.035f,.045f,.075f,.75f));
+            Controls.Panel(panel,"Frame",0,0,W,H,Controls.Slate,3);
             Controls.Box(panel,"Heading",3,3,W-6,50,Controls.Heading);
-            Controls.Line(panel,W/2,OptionLayout.HeaderBottom,W-6,2,0,Controls.Black);
+            Controls.Line(panel,W/2,54,W-6,2,0,Controls.Black);
             SectionView.Brand(ui,panel);
-            Controls.Line(panel,185,28,1,22,0,Controls.Light);
+            var prefs=ui.Button(panel,"InterfaceOptions","",W-192,10,127,36,Controls.Neutral,OpenPreferences);
+            MenuGlyphs.Icon(prefs.transform,"设置",11,7,22);
+            ui.Text(prefs.transform,"界面设置",41,0,82,36,16,Controls.Title,true);
+            CloseButton(panel,W-53,10,RequestClose);
+            Controls.Box(panel,"Toolbar",3,55,W-6,66,Controls.Tile);
             qualitySwitch=SectionView.Tab(ui,panel,true,delegate { SwitchTo(quality); });
             dataSwitch=SectionView.Tab(ui,panel,false,delegate { SwitchTo(data); });
-            qualityMark=SectionView.AdjustmentMark(qualitySwitch);
-            dataMark=SectionView.AdjustmentMark(dataSwitch);
-            count=ui.Text(panel,"",674,1,125,52,16,Controls.Label,true,TextAlignmentOptions.Right);
-            count.rectTransform.pivot=Vector2.one;
-            count.enableAutoSizing=true; count.fontSizeMin=13; count.fontSizeMax=16;
-            // Anchor the neutral draft indicator to the left edge of the filter's text.
-            unsaved=ui.Text(count.transform,"未保存·",-76,0,76,52,16,Controls.Label,true,TextAlignmentOptions.Right);
-            count.raycastTarget=true;
-            var filter=count.gameObject.AddComponent<Button>();
-            Controls.FocusStyle(filter,count); NativeUI.Click(filter);
-            filter.onClick.AddListener(delegate { Commit(); adjustedOnly=!adjustedOnly; ShowPage(); });
-            var close=ui.Button(panel,"Close","",688,10,38,36,Controls.Neutral,RequestClose);
-            Controls.Line(close.transform,19,18,19,3,45,Controls.Label);
-            Controls.Line(close.transform,19,18,19,3,-45,Controls.Label);
-
+            BuildSearch();
+            BuildFilters();
+            Controls.Line(panel,W/2,122,W-6,2,0,Controls.Black);
             BuildNavigation();
-            int bar=OptionLayout.SearchHeight+2*OptionLayout.SearchGap;
-            var tools=Controls.Rect(panel,"Tools",0,0,W,bar+OptionLayout.FooterHeight);
-            tools.anchorMin=tools.anchorMax=tools.pivot=Vector2.zero;
-            tools.anchoredPosition=Vector2.zero;
-            Controls.Box(tools,"Footer",3,bar,W-6,OptionLayout.FooterHeight-3,Controls.Footer);
-            message=ui.Text(tools,"",20,0,504,bar,15,Controls.Light);
-            message.enableAutoSizing=true; message.fontSizeMin=11; message.fontSizeMax=15;
-            message.overflowMode=TextOverflowModes.Ellipsis;
-            foldAll=ui.Button(tools,"FoldAll","全部收起",420,OptionLayout.SearchGap,104,
-                OptionLayout.SearchHeight,Controls.Neutral,ToggleAll,15);
-            foldAllText=foldAll.GetComponentInChildren<TextMeshProUGUI>(true);
-            BuildSearch(tools);
-            Controls.Line(tools,W/2,bar,W-6,2,0,Controls.Black);
-            float buttonY=bar+11;
-            restore=ui.Button(tools,"Restore","还原此分类",16,buttonY,116,38,Controls.Neutral,RequestReset);
-            ui.Button(tools,"Reset","重置",140,buttonY,116,38,Controls.Neutral,ResetMenu);
-            ui.Button(tools,"Cancel","取消",460,buttonY,102,38,Controls.Neutral,Cancel);
-            save=ui.Button(tools,"Save","保存设置",570,buttonY,158,38,Controls.Rose,Save,18);
+            BuildList();
+            Controls.Box(panel,"Footer",3,707,W-6,60,Controls.Footer);
+            Controls.Line(panel,W/2,706,W-6,2,0,Controls.Black);
+            ui.Button(panel,"Reset","恢复默认",16,717,126,39,Controls.Neutral,ResetMenu);
+            BuildPendingLink();
+            message=FitLabel(ui.Text(panel,"",158,710,435,52,15,Controls.Light));
+            undo=ui.Button(panel,"Cancel","撤销本次修改",603,717,139,39,Controls.Neutral,RequestUndo);
+            save=ui.Button(panel,"Save","保存设置",751,717,155,39,Controls.Rose,Save,18);
             ShowPage();
         }
-        void BuildSearch(Transform tools) {
-            search=ui.Search(tools,536,OptionLayout.SearchGap,192);
-            var clear=Controls.Rect(tools,"ClearSearch",698,OptionLayout.SearchGap+2,28,28);
+        void CloseButton(Transform root,int x,int y,System.Action click) {
+            ui.Button(root,"Close","×",x,y,38,36,Controls.Neutral,click,27);
+        }
+        void BuildSearch() {
+            var tab=(RectTransform)dataSwitch.transform;
+            float top=-tab.anchoredPosition.y, height=tab.sizeDelta.y;
+            search=ui.Search(panel,332,top,411,height);
+            ((TMP_Text)search.placeholder).text="搜索全部设置 · 支持拼音";
+            var clear=Controls.Rect(panel,"ClearSearch",713,top+(height-28)*.5f,28,28);
             Controls.Paint(clear,Color.clear,false,true).raycastTarget=true;
             var button=clear.gameObject.AddComponent<Button>();
             NativeUI.Click(button);
             Controls.FocusStyle(button,clear.GetComponent<Image>());
-            Controls.Line(clear,14,14,13,2,45,Controls.Light);
-            Controls.Line(clear,14,14,13,2,-45,Controls.Light);
+            ui.Text(clear,"×",0,0,28,28,20,Controls.Light,true,TextAlignmentOptions.Center);
             button.onClick.AddListener(ClearSearch);
             clearSearch=clear.gameObject;
             clearSearch.SetActive(false);
-            noMatches=ui.Text(panel,"没有匹配的设置，试试其他关键词。",16,firstRow,712,ListHeight,18,
+            noMatches=ui.Text(panel,"没有匹配的设置，试试其他关键词。",Column+16,firstRow,712,ListHeight,18,
                 Controls.Secondary,false,TextAlignmentOptions.Center).gameObject;
             search.onValueChanged.AddListener(delegate(string query) {
                 Commit();
-                openGroups.Remove(SearchContext);
                 clearSearch.SetActive(query.Length>0);
                 matches=string.IsNullOrWhiteSpace(query)?null:OptionLayout.DisplayRows(OptionSearch.Find(query));
                 if(matches!=null) matches.RemoveAll(i=>!Entry.Available(Option.All[i]));
-                ShowPage();
+                NewResults(null,null);
             });
         }
         void ClearSearch() {
             search.DeactivateInputField();
             search.text="";
-        }
-        void LeaveSearch() {
-            Commit();
-            if(search.text.Length==0) return;
-            search.SetTextWithoutNotify("");
-            clearSearch.SetActive(false);
-            matches=null;
-        }
-        void BuildNavigation() {
-            const int top=OptionLayout.CategoryTop;
-            if(data.StripCount>1 || quality.StripCount>1)
-                categoryPager=new CategoryPager(ui,panel,delegate(int step){ SelectStrip(nav.StripIndex+step); });
-            var heading=Controls.Rect(panel,"CategoryTitle",16,top,712,40);
-            singleHeading=heading.gameObject;
-            singleTitle=ui.Text(heading,"",0,0,712,40,18,Controls.Light,true,TextAlignmentOptions.Center);
-            Controls.Line(heading,139,20,274,1,0,Controls.Divider);
-            Controls.Line(heading,573,20,274,1,0,Controls.Divider);
-            tabs=new Button[Math.Max(data.TabCount,quality.TabCount)];
-            tabTitles=new TextMeshProUGUI[tabs.Length];
-            tabMarks=new GameObject[tabs.Length];
-            for(int i=0;i<tabs.Length;i++) {
-                int slot=i;
-                tabs[i]=ui.Button(panel,"Tab"+i," ",0,top,100,40,Controls.Tab,
-                    delegate { LeaveSearch(); nav.Select(nav.FirstTab+slot); ShowPage(); },18);
-                tabMarks[i]=SectionView.AdjustmentMark(tabs[i]);
-                var t=tabs[i].GetComponentInChildren<TextMeshProUGUI>(true);
-                t.margin=new Vector4(6,0,6,0);
-                t.enableAutoSizing=true; t.fontSizeMin=12; t.fontSizeMax=18;
-                t.overflowMode=TextOverflowModes.Ellipsis;
-                tabTitles[i]=t;
-            }
-        }
-        void SwitchTo(CategoryNavigation section) {
-            LeaveSearch();
-            nav=section;
-            ShowPage();
-        }
-        void SelectStrip(int strip) {
-            LeaveSearch();
-            nav.GoToStrip(strip);
-            ShowPage();
         }
         void ViewGuide(string key) {
             Commit();
@@ -235,7 +179,7 @@ namespace OxygenOptional {
                 draft.Set("NightLightPercent",night);
                 draft.Set("LampGlarePercent",glare);
                 RefreshQuality();
-                if(adjustedOnly) refilter=true;
+                if(Filtering) refilter=true;
                 Info();
             });
         }
@@ -244,7 +188,7 @@ namespace OxygenOptional {
             if(liquids==null) liquids=new LiquidPicker(ui,panel);
             liquids.Show(draft,delegate {
                 RefreshQuality();
-                if(adjustedOnly) refilter=true;
+                if(Filtering) refilter=true;
                 Info();
             });
         }
@@ -253,19 +197,25 @@ namespace OxygenOptional {
             return o.IsQuality && o.IsToggle;
         }
         static string GroupId(int index) { return Option.All[index].GroupId; }
-        // Only longer categories need a mask, a scrollbar and wheel/drag handling.
+        // The row coordinates stay local to the original 744-unit content column.
         void BuildList() {
-            var viewport=Controls.Rect(panel,"OptionsList",0,firstRow,W,ListHeight);
+            var viewport=Controls.Rect(panel,"OptionsList",Column,firstRow,744,ListHeight);
             Controls.Paint(viewport,Color.clear,false,true).raycastTarget=true;
             viewport.gameObject.AddComponent<RectMask2D>();
-            var content=Controls.Rect(viewport,"Rows",0,0,W,ListHeight);
-            var track=Controls.Rect(viewport,"ScrollTrack",728,0,13,ListHeight);
-            Controls.Paint(track,Color.clear,false,true).raycastTarget=true;
-            Controls.Box(track,"Channel",4,0,5,ListHeight,Controls.Inset);
-            var handle=Controls.Box(track,"Handle",0,0,0,0,Controls.Edge);
+            var content=Controls.Rect(viewport,"Rows",0,0,744,ListHeight);
+            // Keep the whole track clickable. The inset channel defines the
+            // thumb's travel, including its end stops at the top and bottom.
+            const int barWidth=13;
+            var track=Controls.Rect(viewport,"ScrollTrack",744-barWidth,0,barWidth,ListHeight);
+            var rim=Controls.Paint(track,Controls.RGB(18,21,32));
+            Controls.SettingsCorners(rim,4);
+            rim.raycastTarget=true;
+            var channel=Controls.Box(track,"Channel",0,0,0,0,Controls.RGB(39,43,57));
+            Controls.Stretch(channel.rectTransform,1.5f);
+            Controls.SettingsCorners(channel,3);
+            var handle=Controls.Box(channel.transform,"Handle",0,0,0,0,Controls.RGB(205,205,205));
             Controls.Stretch(handle.rectTransform);
-            handle.rectTransform.offsetMin=new Vector2(4,0);
-            handle.rectTransform.offsetMax=new Vector2(-4,0);
+            Controls.SettingsCorners(handle,3);
             var bar=track.gameObject.AddComponent<Scrollbar>();
             bar.direction=Scrollbar.Direction.BottomToTop;
             bar.handleRect=handle.rectTransform;
@@ -277,92 +227,45 @@ namespace OxygenOptional {
             list.movementType=ScrollRect.MovementType.Clamped;
             list.inertia=false;
             list.verticalScrollbar=bar;
-        }
-        void ToggleAll() {
-            Commit();
-            nav.Active.Folds.ToggleAll();
-            ShowPage(0);
-        }
-        void ToggleCard(string id) {
-            Commit();
-            var folds=nav.Active.Folds;
-            var card=buildings[id];
-            float offset=list!=null && list.isActiveAndEnabled?list.content.anchoredPosition.y:0;
-            folds.Toggle(id);
-            // Keep the clicked heading in place unless we need to reveal its controls.
-            float top=-card.Root.anchoredPosition.y-(card.Root.parent==panel?firstRow:0);
-            float height=OptionLayout.BuildingHeight(folds.Closed(id)?0:card.Count,id);
-            ShowPage(Mathf.Clamp(offset,top+Mathf.Min(height,ListHeight)-ListHeight,top));
-        }
-        bool HasAdjustments(CategoryNavigation section,int first=0,int end=int.MaxValue) {
-            if(!adjustedOnly)return false;
-            for(int i=first;i<end && i<section.Groups.Count;i++)
-                foreach(int index in section.Groups[i].Items)
-                    if(draft.Changed(Option.All[index]))return true;
-            return false;
+            list.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
         }
         void ShowPage(float? scrollOffset=null) {
-            bool inData=nav==data;
-            dataSwitch.targetGraphic.color=inData?Controls.Selected:Controls.Unselected;
-            qualitySwitch.targetGraphic.color=inData?Controls.Unselected:Controls.Selected;
-            qualityMark.SetActive(inData && HasAdjustments(quality));
-            dataMark.SetActive(!inData && HasAdjustments(data));
-            if(categoryPager!=null) categoryPager.Show(nav,HasAdjustments(nav,0,nav.FirstTab),
-                HasAdjustments(nav,nav.FirstTab+nav.VisibleTabCount));
-            bool single=nav.Groups.Count==1;
-            singleHeading.SetActive(single);
-            if(single) singleTitle.text=matches==null?nav.Active.Name:"搜索结果";
-            float tabStride=OptionLayout.TabStride(nav);
-            int visible=single?0:nav.VisibleTabCount;
-            for(int t=0;t<tabs.Length;t++) {
-                tabs[t].gameObject.SetActive(t<visible);
-                if(t>=visible) continue;
-                var tab=(RectTransform)tabs[t].transform;
-                tab.anchoredPosition=new Vector2(OptionLayout.TabLeft+tabStride*t,-OptionLayout.CategoryTop);
-                tab.sizeDelta=new Vector2(tabStride-OptionLayout.TabGap,40);
-                int index=nav.FirstTab+t;
-                var g=nav.Groups[index];
-                tabTitles[t].text=g.Name;
-                tabMarks[t].SetActive(HasAdjustments(nav,index,index+1));
-                tabs[t].targetGraphic.color=matches==null && index==nav.Selected?Controls.Rose:Controls.Tab;
+            FinishReveal();
+            refilter=false;
+            if(Reviewing && !session.Dirty) {
+                RestoreOrigin();
+                scrollOffset=null;
             }
-            var group=nav.Active;
-            var visibleItems=matches??OptionLayout.DisplayRows(group.Items);
+            var visibleItems=SelectItems();
             var items=OptionLayout.Order(visibleItems,GroupId);
-            items.RemoveAll(i=>Option.All[i].IsQuality || (adjustedOnly && !draft.Changed(Option.All[i])));
+            items.RemoveAll(i=>Option.All[i].IsQuality);
+            view.Begin();
             int qualityHeight=PrepareQuality(visibleItems);
-            restore.interactable=matches==null;
-            noMatches.GetComponent<TextMeshProUGUI>().text=adjustedOnly?"此处没有已调整的设置。点击右上角「已调整」可显示全部。":"没有匹配的设置，试试其他关键词。";
+            for(int i=0;i<items.Count;) {
+                string id=GroupId(items[i]);
+                if(id==null) { i++; continue; }
+                RegisterFold(id);
+                i+=OptionLayout.BuildingCount(items,i,GroupId);
+            }
+            noMatches.GetComponent<TextMeshProUGUI>().text=matches!=null?"没有匹配的设置，试试其他关键词。":
+                Reviewing?"当前范围没有未保存的修改。":"当前范围没有已调整的设置。";
             noMatches.SetActive(items.Count==0 && qualityHeight==0);
-            CardFolds folds=null;
-            if(inData && matches==null && !adjustedOnly) {
-                if(group.Folds==null)
-                    group.Folds=new CardFolds(items,GroupId,OptionLayout.OrderedHeight(items,Compact,GroupId));
-                folds=group.Folds;
-            }
-            bool bulk=folds!=null && folds.Multiple;
-            foldAll.gameObject.SetActive(bulk);
-            if(bulk) foldAllText.text=folds.AllClosed?"全部展开":"全部收起";
-            message.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,bulk?388:504);
+            RefreshBulkButton();
             int gap=items.Count>0 && qualityHeight>0?10:0;
-            int height=qualityHeight+gap+OptionLayout.OrderedHeight(items,Compact,GroupId,folds);
-            bool scrollable=height>ListHeight;
-            if(scrollOffset.HasValue && matches==null && !adjustedOnly)
-                group.Scroll=scrollable?1-Mathf.Clamp01(scrollOffset.Value/(height-ListHeight)):1;
-            if(scrollable && list==null) BuildList();
-            if(list!=null) list.gameObject.SetActive(scrollable);
-            if(scrollable) {
-                list.StopMovement();
-                list.scrollSensitivity=qualityHeight>0?40:66;
-                list.content.sizeDelta=new Vector2(W,height);
-                list.content.anchoredPosition=new Vector2(0,scrollOffset.HasValue?Mathf.Clamp(scrollOffset.Value,0,height-ListHeight):
-                    matches!=null || adjustedOnly?0:(height-ListHeight)*(1-group.Scroll));
-            }
+            int related=ShowRelated(qualityHeight);
+            int height=qualityHeight+related+gap+OptionLayout.VisibleHeight(items,Compact,GroupId,id=>!FoldOpen(id));
+            revealHeight=height;
+            list.StopMovement();
+            list.scrollSensitivity=qualityHeight>0?40:66;
+            list.verticalScrollbar.gameObject.SetActive(height>ListHeight);
+            list.content.sizeDelta=new Vector2(744,Mathf.Max(height,ListHeight));
+            PositionList(scrollOffset??view.Scroll);
+
             // Reuse the same controls in search and category views, including unsaved values and units.
             foreach(Row row in rows) if(row!=null) row.Card.SetActive(false);
             foreach(var building in buildings.Values) building.Root.gameObject.SetActive(false);
-            var parent=scrollable?list.content:panel;
-            float y=scrollable?0:firstRow;
+            var parent=list.content;
+            float y=0;
             ShowQuality(parent,y);
             y+=qualityHeight+gap;
             for(int slot=0;slot<items.Count;) {
@@ -381,7 +284,7 @@ namespace OxygenOptional {
                     buildings.Add(id,card=new BuildingCard(this,parent,Option.All[index]));
                 var building=card.Root;
                 if(building.parent!=parent) building.SetParent(parent,false);
-                int visibleRows=card.Show(items,slot,count,folds);
+                int visibleRows=card.Show(items,slot,count,FoldOpen(id),InResults);
                 int h=OptionLayout.BuildingHeight(visibleRows,id);
                 building.sizeDelta=new Vector2(712,h);
                 building.anchoredPosition=new Vector2(16,-y);
@@ -401,10 +304,10 @@ namespace OxygenOptional {
             rows[index].Card.SetActive(true);
         }
         void Commit() {
+            FinishReveal();
             CommitQuality();
             foreach(var r in rows) if(r!=null && r.Editing) r.Commit();
-            if(matches==null && !adjustedOnly && list!=null && list.isActiveAndEnabled)
-                nav.Active.Scroll=Mathf.Clamp01(list.verticalNormalizedPosition);
+            if(view!=null) view.Scroll=list.content.anchoredPosition.y;
         }
         ConfirmView Confirmation {
             get { return confirm??(confirm=new ConfirmView(ui,panel)); }
@@ -412,22 +315,20 @@ namespace OxygenOptional {
         void LateUpdate() {
             if(!refilter || Input.GetMouseButton(0)) return;
             refilter=false;
-            if(adjustedOnly) ShowPage();
+            if(Filtering) ShowPage(list.content.anchoredPosition.y);
         }
-        void RequestReset() {
+        void RequestUndo() {
             Commit();
-            if(matches!=null || Store.Invalid) { Info("请清空搜索并检查配置文件后再还原。"); return; }
-            bool section=nav==quality;
-            string category=nav.Active.Name;
-            Confirmation.ShowReset(category,delegate { ResetSection(section,category); });
+            if(session.Dirty) Confirmation.ShowUndo(PendingCount(),Cancel);
+            else Info();
         }
         void ResetMenu() {
             Commit();
             if(Store.Invalid) { Info("配置异常，请先检查设置文件。"); return; }
-            Confirmation.Choose(delegate(bool? target) { ResetSection(target,null); });
+            Confirmation.Choose(InResults?null:nav.Active.Name,nav==quality,ResetSection);
         }
         void ResetSection(bool? section,string category) {
-            try { session.Reset(section,category); }
+            try { session.Reset(section,category); invalidInput=null; }
             catch(Exception e) { Report("还原失败，请检查设置文件。",e); return; }
             for(int i=0;i<rows.Length;i++) {
                 var o=Option.All[i];
@@ -440,18 +341,20 @@ namespace OxygenOptional {
         }
         void Save() {
             Commit();
+            if(invalidInput!=null) { invalidInput=null; Info("输入超出范围，已保留原值。请核对后再点保存。"); return; }
             try {
                 session.Save();
+                if(Reviewing) ShowPage();
                 Info("设置已保存。"+(Entry.Conflict?"请停用 BetterOXY 并重启游戏。":draft.Same(Entry.Running)?"当前已生效。":"关闭设置后可选择重启游戏。"),true);
             } catch(Exception e) { Report("未能保存。请检查配置文件权限和游戏日志。",e); }
         }
         void Cancel() {
             Commit();
             bool changed=session.Dirty;
-            session.Revert();
+            session.Revert(); invalidInput=null;
             RefreshQuality();
             foreach(Row row in rows) if(row!=null) row.Restore(false);
-            if(adjustedOnly) ShowPage();
+            ShowPage(list.content.anchoredPosition.y);
             if(changed) Info("已撤销本次修改，恢复到上次保存的设置。",true);
             else Info();
         }
@@ -471,30 +374,35 @@ namespace OxygenOptional {
             UnityEngine.Debug.LogWarning("[OxygenOptional] "+tip+" "+e);
             Info(tip);
         }
+        void ReportInvalid(Option option,string tip) {
+            invalidInput=option;
+            invalidTip=tip;
+            Info();
+        }
+        void ClearInvalid(Option option) {
+            if(invalidInput==option) invalidInput=null;
+        }
         void Info(string tip=null,bool success=false) {
-            foreach(var card in buildings.Values) card.UpdateCount(draft);
+            foreach(var card in buildings.Values) card.UpdateCount(draft,Reviewing);
+            UpdateCounts();
             bool dirty=session.Dirty;
-            count.color=adjustedOnly?Controls.Success:Controls.Label;
-            int visibleAdjusted=draft.AdjustedCount;
-            if(draft.Get("StationOrders")==1 && draft.Get("StationInventory")==1) visibleAdjusted--;
-            foreach(var o in unavailable) if(draft.Changed(o)) visibleAdjusted--;
-            string caption="已调整 "+visibleAdjusted+" 项";
-            if(count.text!=caption) {
-                count.text=caption;
-                count.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                    Mathf.Min(125,Mathf.Ceil(count.preferredWidth)));
+            if(pendingFilter.gameObject.activeSelf!=dirty) {
+                pendingFilter.gameObject.SetActive(dirty);
+                message.rectTransform.anchoredPosition=new Vector2(dirty?215:158,-710);
+                message.rectTransform.sizeDelta=new Vector2(dirty?378:435,52);
             }
-            unsaved.gameObject.SetActive(dirty);
+            undo.interactable=dirty;
             save.interactable=dirty || Store.Invalid;
             if(tip==null) {
-                if(Entry.Conflict) tip="检测到 BetterOXY 同时运行。请停用旧版并重启，数值更改和变异种子才会生效。";
-                else if(Store.Invalid) tip="配置异常，已使用原版数值。重新保存会保留上一个文件的备份。";
-                else if(!dirty && !draft.Same(Entry.Running)) tip="设置已保存。重启游戏后生效。";
+                if(invalidInput!=null) tip=invalidTip;
+                else if(Entry.Conflict) tip="检测到 BetterOXY 同时运行。请停用旧版并重启。";
+                else if(Store.Invalid) tip="配置异常，重新保存会保留原文件的备份。";
+                else if(dirty) tip=PendingMessage();
+                else if(!draft.Same(Entry.Running)) tip="设置已保存，重启游戏后生效。";
             }
             message.color=success?Controls.Success:tip!=null?Controls.Tip:Controls.Light;
-            message.text=tip??(adjustedOnly?"只看已调整项。切换分类查看，点击右上角退出筛选。":matches!=null?"找到 "+QualityMatchCount(matches)+" 项。清空搜索可返回原分类。":
-                nav==quality?"切换功能后，保存并重启游戏生效。":
-                "拖动或输入数值，取消勾选可停用。保存并重启生效。");
+            message.text=dirty?"·  "+tip:tip??(InResults?"切换板块可缩小范围，再次点击可查看两个板块。":
+                nav==quality?"保存设置并重启游戏后生效。":"点击原版数值可还原。保存并重启游戏后生效。");
         }
 
         // Use the same open state in both sections. The inset is behind the
@@ -502,11 +410,12 @@ namespace OxygenOptional {
         sealed class FoldStyle {
             static readonly Color OpenEdge=Controls.RGB(194,112,153);
             static readonly Color OpenHeading=Controls.RGB(88,55,79);
-            readonly Image border,header,button;
+            readonly Image border,face,header,button;
             readonly TextMeshProUGUI title;
             readonly RectTransform arrow;
             internal bool IsOpen { get { return header.enabled; } }
             internal FoldStyle(Image face,int height,Image button,TextMeshProUGUI title,RectTransform arrow) {
+                this.face=face;
                 this.button=button;
                 this.title=title;
                 this.arrow=arrow;
@@ -515,6 +424,8 @@ namespace OxygenOptional {
                 Controls.SettingsCorners(header,2);
             }
             internal void SetOpen(bool open) {
+                // A folded group has the same surface as a standalone setting.
+                face.color=open?Controls.Tile:Controls.Card;
                 header.enabled=open;
                 border.color=open?OpenEdge:Controls.Black;
                 title.color=open?Controls.White:Controls.Title;
@@ -523,25 +434,29 @@ namespace OxygenOptional {
             }
         }
 
+        static string ChangeCaption(int adjusted) {
+            return adjusted==0?"未修改":"已修改 "+adjusted+" 项";
+        }
+
         sealed class BuildingCard {
             internal readonly RectTransform Root;
             internal int Count { get; private set; }
             readonly RectTransform fold;
             readonly FoldStyle style;
-            readonly TextMeshProUGUI summary;
+            readonly TextMeshProUGUI summary,title;
             IList<int> items;
-            int start, lastAdjusted;
+            int start, lastAdjusted, lastValue;
 
             internal BuildingCard(OptionsWindow owner,Transform parent,Option o) {
                 var ui=owner.ui;
                 var background=Controls.Panel(parent,"Building-"+o.GroupId,0,0,712,OptionLayout.BuildingHeader,Controls.Tile);
                 Root=(RectTransform)background.transform.parent;
                 int textX=Row.Icon(Root,o.Icon,16,7,38)?66:18;
-                var title=ui.Text(Root,o.BuildingTitle,textX,1,375,50,20,Controls.Title,true);
+                title=FitLabel(ui.Text(Root,o.BuildingTitle,textX,1,300,50,19,Controls.Title,true),14);
                 if(o.ExpansionOnly && !DlcManager.IsExpansion1Active())
                     ui.Text(Root,"需启用「眼冒金星！」扩展包",370,1,276,50,15,Controls.Secondary,false,TextAlignmentOptions.Right);
                 else if(!o.IsQuality)
-                    summary=ui.Text(Root,"",450,1,196,50,15,Controls.Secondary,false,TextAlignmentOptions.Right);
+                    summary=FitLabel(ui.Text(Root,"",368,1,278,50,15,Controls.Secondary,false,TextAlignmentOptions.Right));
                 if(o.IsQuality) return;
 
                 // Make the whole title easy to hit. Only the small arrow gets a button face.
@@ -550,37 +465,48 @@ namespace OxygenOptional {
                 var face=Controls.Panel(fold,"ArrowButton",660,9,36,34,Controls.Neutral);
                 var arrow=Controls.Rect(fold,"Chevron",678,26,0,0);
                 style=new FoldStyle(background,OptionLayout.BuildingHeader,face,title,arrow);
-                Controls.Line(arrow,-3.5f,0,11,2,-45,Controls.Label);
-                Controls.Line(arrow, 3.5f,0,11,2, 45,Controls.Label);
+                MenuGlyphs.Chevron(arrow);
                 var button=fold.gameObject.AddComponent<Button>();
                 Controls.FocusStyle(button,face);
                 NativeUI.Click(button);
-                button.onClick.AddListener(delegate { owner.ToggleCard(o.GroupId); });
+                button.onClick.AddListener(delegate { owner.ToggleFold(o.GroupId); });
             }
-            internal int Show(IList<int> ordered,int slot,int count,CardFolds folds) {
+            internal int Show(IList<int> ordered,int slot,int count,bool open,bool results) {
                 Count=count;
+                var o=Option.All[ordered[slot]];
+                title.text=(results?o.Category+" · ":"")+o.BuildingTitle;
                 if(fold==null) return count;
-                fold.gameObject.SetActive(folds!=null);
-                if(summary!=null) summary.gameObject.SetActive(folds!=null);
-                // In search and filtered views rows are always visible and
-                // the heading no longer acts as a fold button.
-                bool open=folds!=null && !folds.Closed(GroupId(ordered[slot]));
                 style.SetOpen(open);
-                if(folds==null) return count;
                 items=ordered;
                 start=slot;
                 lastAdjusted=-1;
                 return open?Count:0;
             }
-            internal void UpdateCount(Settings settings) {
+            internal void UpdateCount(Settings settings,bool reviewing) {
                 if(summary==null || !summary.gameObject.activeSelf || !Root.gameObject.activeSelf) return;
                 int adjusted=0;
                 for(int i=start;i<start+Count;i++)
                     if(settings.Changed(Option.All[items[i]])) adjusted++;
-                if(adjusted==lastAdjusted) return;
+                var o=Option.All[items[start]];
+                int value=settings.GetOrStock(o);
+                if(adjusted==lastAdjusted && (Count!=1 || value==lastValue)) return;
+                lastValue=value;
                 lastAdjusted=adjusted;
+                if(reviewing) {
+                    summary.color=Controls.Tip;
+                    if(style.IsOpen && Count==1 && !o.IsToggle && o.Children==null) {
+                        int before=Store.Saved.GetOrStock(o);
+                        summary.text=o.Display(before)+"  →  "+o.Display(value);
+                    } else summary.text=Count+" 项未保存";
+                    return;
+                }
                 summary.color=adjusted>0?Controls.Success:style.IsOpen?Controls.Label:Controls.Secondary;
-                summary.text=adjusted>0?"已调整 "+adjusted+" / "+Count+" 项":Count+" 项";
+                if(!style.IsOpen) summary.text=ChangeCaption(adjusted);
+                else if(Count==1 && !o.IsToggle && o.Children==null) {
+                    var stock=o.Display(o.Stock);
+                    summary.text=adjusted>0?stock+"  →  "+o.Display(value):o.Parameter+"   "+stock;
+                } else summary.text=adjusted>0?"已调整 "+adjusted+" / "+Count+" 项":
+                    Count>1?o.Parameter+" · "+Option.All[items[start+1]].Parameter+(Count>2?" 等 "+Count+" 项":""):o.Parameter;
             }
         }
 
@@ -597,7 +523,9 @@ namespace OxygenOptional {
             readonly int[] rememberedChildren;
             readonly RectTransform tick;
             readonly TMP_InputField input;
-            readonly TextMeshProUGUI left,right,stock,help;
+            readonly TextMeshProUGUI left,right,stock,help,fixedUnit;
+            Image restoreIcon;
+            ToolTip restoreTip;
             readonly OptionSlider slider;
             Coroutine glide;
             readonly Image fill;
@@ -620,7 +548,12 @@ namespace OxygenOptional {
                 Controls.Line(card,210,center,1,height-38,0,Controls.Divider);
                 check=ui.Button(card,"Toggle","",24,center-13,26,26,Controls.Rose,Toggle,tone:ButtonTone.Toggle);
                 tick=Controls.Rect(check.transform,"Tick",0,0,26,26);
-                Controls.Line(tick,10,15,9,3,-51,Controls.Label); Controls.Line(tick,16,13,15,3,57,Controls.Label);
+                var sprite=Assets.GetSprite("iconCheckmark01") ?? Assets.GetSprite("check");
+                if(sprite!=null) {
+                    var mark=Controls.Paint(Controls.Rect(tick,"Checkmark",4,4,18,18),Controls.Label);
+                    mark.sprite=sprite;
+                    mark.preserveAspect=true;
+                } else ui.Text(tick,"✓",0,0,26,26,18,Controls.Label,true,TextAlignmentOptions.Center);
                 var name=ui.Text(card,o.Parameter,62,center-29,141,31,18,Controls.Title,true);
                 name.enableAutoSizing=true; name.fontSizeMin=14; name.fontSizeMax=18;
                 name.overflowMode=TextOverflowModes.Ellipsis;
@@ -640,8 +573,7 @@ namespace OxygenOptional {
                         gasChoice=ui.Button(card,"ChooseGas"," ",279,9,181,36,Controls.Neutral,ChooseGas);
                         gasLabel=gasChoice.GetComponentInChildren<TextMeshProUGUI>(true);
                         gasLabel.margin=new Vector4(4,0,24,0);
-                        Controls.Line(gasChoice.transform,158,18,10,2,-45,Controls.Label);
-                        Controls.Line(gasChoice.transform,165,18,10,2,45,Controls.Label);
+                        MenuGlyphs.Chevron(Controls.Rect(gasChoice.transform,"Chevron",161,18,0,0));
                     } else ui.Text(card,"启动需要 25 本",279,9,181,36,16,Controls.Light,true,TextAlignmentOptions.Center);
                     card=Controls.Rect(card,"Amount",0,height-OptionLayout.BuildingRow,712,OptionLayout.BuildingRow);
                     amount=card.gameObject.AddComponent<CanvasGroup>();
@@ -652,20 +584,17 @@ namespace OxygenOptional {
                     const int start=279, width=348, top=6, track=43;
                     const int fieldWidth=145, plusX=start+48+fieldWidth;
                     const int unitWidth=start+width-(plusX+42);
-                    var minus=ui.Button(card,"Minus","",start,top,36,36,Controls.Neutral,delegate{ Step(-1); });
-                    Controls.Line(minus.transform,18,18,14,2,0,Controls.Label);
+                    var minus=ui.Button(card,"Minus","−",start,top,36,36,Controls.Neutral,delegate{ Step(-1); },22);
                     input=ui.Number(card,start+42,top,fieldWidth);
                     input.onValueChanged.AddListener(delegate(string value) {
                         if(!updating && owner.save!=null) owner.save.interactable=true;
                     });
                     input.onEndEdit.AddListener(delegate(string value){ if(!updating) Submit(value); });
-                    var plus=ui.Button(card,"Plus","",plusX,top,36,36,Controls.Neutral,delegate{ Step(1); });
-                    Controls.Line(plus.transform,18,18,14,2,0,Controls.Label);
-                    Controls.Line(plus.transform,18,18,2,14,0,Controls.Label);
+                    var plus=ui.Button(card,"Plus","+",plusX,top,36,36,Controls.Neutral,delegate{ Step(1); },22);
                     if(o.Alt!=null) {
-                        unit=ui.Button(card,"Unit",o.Unit,plusX+42,top,unitWidth,36,Controls.Rose,
+                        unit=ui.Button(card,"Unit",o.Unit,plusX+42,top,unitWidth,36,Controls.Neutral,
                             delegate { alt=!alt; Refresh(false); },15);
-                    } else ui.Text(card,o.Unit,plusX+42,top,unitWidth,36,16,Controls.Light,true,TextAlignmentOptions.Center);
+                    } else fixedUnit=ui.Text(card,o.Unit,plusX+42,top,unitWidth,36,16,Controls.Light,true,TextAlignmentOptions.Center);
                     slider=Controls.Track(card,start,track,width,out fill,grayWhenDisabled:bypass!=null);
                     slider.onValueChanged.AddListener(delegate(float f) {
                         if(updating || inactive) return;
@@ -685,6 +614,9 @@ namespace OxygenOptional {
             }
             internal static bool Icon(Transform card,string id,int x,int y,int size) {
                 if(string.IsNullOrEmpty(id)) return false;
+                if(id=="SpringGas") id="GasVent";
+                if(id=="SpringLiquid") id="LiquidVent";
+                if(id=="SpringVolcano") id="Magma";
                 var tile=Controls.Panel(card,"Tile",x,y,size,size,Controls.Tile).transform.parent;
                 if(QualityIcons.Place(tile,id,0,0,size)) return true;
                 tile.gameObject.SetActive(false);
@@ -723,12 +655,13 @@ namespace OxygenOptional {
                 NativeUI.PlayToggle(o.Stock==1?!enable:enable);
             }
             void Step(int delta) {
-                int n=o.Clamp(Value+delta*o.Step);
+                int n=o.StepValue(Value,delta);
                 if(n==Value) return;
                 Set(n,false);
             }
             void Set(int n,bool sliding) {
                 if(inactive) return;
+                owner.ClearInvalid(o);
                 owner.draft.Set(index,n);
                 if(Enabled) {
                     remembered=n;
@@ -736,7 +669,7 @@ namespace OxygenOptional {
                         rememberedChildren[i]=owner.draft.Get(o.Children[i]);
                 }
                 Refresh(false,sliding); owner.Info();
-                if(owner.adjustedOnly && !owner.draft.Changed(o)) owner.refilter=true;
+                if(owner.Filtering && !owner.Included(o)) owner.refilter=true;
             }
             internal void Commit() { if(input!=null) input.DeactivateInputField(); }
             internal void Restore(bool defaults) {
@@ -761,7 +694,22 @@ namespace OxygenOptional {
                 int n;
                 if(o.Parse(value,alt,out n)) { Set(n,false); return; }
                 Refresh(false);
-                owner.Info("请输入 "+o.Format(o.Min,alt)+" 到 "+o.Format(o.Max,alt)+" "+(alt?o.Alt:o.Unit)+" 之间的数值，已保留原值。");
+                owner.ReportInvalid(o,"请输入 "+o.Format(o.Min,alt)+" 到 "+o.Format(o.NumericMax,alt)+" "+(alt?o.Alt:o.Unit)+" 之间的数值，已保留原值。");
+            }
+            void ShowRestore(bool show) {
+                // The label remains one click target, including the icon's area.
+                const int size=14;
+                if(!stock.raycastTarget) return;
+                if(restoreIcon==null) {
+                    if(!show) return;
+                    restoreIcon=MenuGlyphs.Icon(stock.transform,"RestoreStock",0,(stock.rectTransform.sizeDelta.y-size)*.5f,size);
+                    restoreIcon.color=Controls.Success;
+                    restoreTip=stock.gameObject.AddComponent<ToolTip>();
+                    restoreTip.SetSimpleTooltip("还原此项");
+                }
+                restoreIcon.gameObject.SetActive(show);
+                restoreTip.enabled=show;
+                stock.margin=show?new Vector4(size+4,0,0,0):Vector4.zero;
             }
             internal void Refresh(bool reset,bool sliding=false) {
                 if(glide!=null) { owner.StopCoroutine(glide); glide=null; }
@@ -776,15 +724,17 @@ namespace OxygenOptional {
                     tick.gameObject.SetActive(enabled);
                     check.image.color=enabled?Controls.Rose:Controls.Inset;
                     check.GetComponent<Image>().color=enabled?Controls.Black:Controls.Edge;
+                    ShowRestore(enabled);
                     if(o.IsToggle) {
-                        stock.text="原版   关闭";
+                        stock.text="原版关闭";
                         unit.targetGraphic.color=enabled?Controls.Mint:Controls.Neutral;
                         unit.GetComponentInChildren<TextMeshProUGUI>(true).text=enabled?"已开启":"已关闭";
                         return;
                     }
                     string suffix=alt?o.Alt:o.Unit;
                     bool modDefault=o.Key=="MutantSeedChancePercent" || o.Key=="SuitReturnSeconds";
-                    stock.text=(o.Key=="JoyPercent"?"原版约   ":modDefault?"默认   ":"原版   ")+o.Format(o.Stock,alt)+" "+suffix;
+                    stock.color=enabled?Controls.Success:Controls.Secondary;
+                    stock.text=(o.Key=="JoyPercent"?"原版约":modDefault?"默认":"原版")+o.Format(o.Stock,alt)+" "+suffix;
                     if(bypass!=null) {
                         bool off=Bypassed;
                         bypass.Set(off);
@@ -792,7 +742,7 @@ namespace OxygenOptional {
                         help.color=off?Controls.Success:Controls.Light;
                         help.text=off?"已保留日志，运行期间不再扣除":o.Help;
                         if(gasChoice!=null) {
-                            stock.text="原版   氧气 "+o.Format(o.Stock,alt)+" "+suffix;
+                            stock.text="原版氧气 "+o.Format(o.Stock,alt)+" "+suffix;
                             gasChoice.interactable=!off;
                             gasLabel.text=Option.GasName(SelectedGas);
                             gasLabel.color=off?Controls.Secondary:Controls.Label;
@@ -804,7 +754,14 @@ namespace OxygenOptional {
                         }
                     }
                     if(!inactive) {
-
+                        if(o.Field==MachineField.VentPressure) {
+                            bool unlimited=o.Unlimited(n);
+                            fixedUnit.enabled=!unlimited;
+                            help.text=!unlimited?o.Help:o.BuildingId=="LiquidVent"?
+                                "出口格质量不再限制排液。液压过高可能损坏砖块":
+                                "出口格质量不再限制排气。气压过高可能导致复制人耳膜破裂";
+                            help.color=unlimited?Controls.Tip:Controls.Light;
+                        }
                         if(o.Key=="MiningPercent") help.text=Option.MiningHint(n);
                         if(o.Key=="CoolingKDTU") help.text="总制冷量包含自身 64 kDTU/s，另为环境制冷 "+(n-64)+" kDTU/s";
                         if(o.Key=="WheelW") help.text="持续跑动 1 周期可发电 "+(n*.6m).ToString("0.#")+" kJ";

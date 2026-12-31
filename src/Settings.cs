@@ -106,9 +106,10 @@ namespace OxygenOptional {
         internal const string Graphics="画面", General="通用";
         internal const string Power="电力", Temperature="温控", Resources="储存",
             Duplicants="复制人", Space="航天", Text=Graphics, Seeds="耕牧",
-            Oxygen="制氧", Plumbing="气液输送", Shipping="固体运输", Farming="种植";
+            Oxygen="制氧", Plumbing="气液输送", Shipping="固体运输", Signals="信号", Farming="种植";
+        internal const string Springs="间歇泉";
         internal static readonly string[] DataOrder={Power,Temperature,Resources,Duplicants,Space,
-            Oxygen,Plumbing,Shipping,Farming};
+            Oxygen,Plumbing,Shipping,Signals,Farming,"生产",Springs};
         internal static readonly string[] QualityOrder={General,Graphics,"生产",Seeds,Duplicants,"概览",Space};
     }
 
@@ -126,7 +127,7 @@ namespace OxygenOptional {
     // A typed target lets multiple parameters share one startup hook per building.
     internal enum MachineField {
         None, Watts, TransformerHeat, CoolingDelta, OxygenPressure, OxygenRate, MinGasTemperature,
-        DiffuserHeat, PumpRate, VentPressure, SaverWatts, LaunchCost, TubeCharge, ArmRange
+        DiffuserHeat, PumpRate, VentPressure, SaverWatts, LaunchCost, TubeCharge, ArmRange, SensorRange
     }
     internal sealed class Option {
         internal MachineField Field { get; private set; }
@@ -142,6 +143,12 @@ namespace OxygenOptional {
         internal readonly bool IsToggle, ExpansionOnly, IsQuality;
         internal string SectionTitle { get { return IsQuality ? QualityTitle : DataTitle; } }
         internal readonly int Min, Max, Stock, Example, Step, Off, Scale, AltScale, JsonScale;
+        // Vent sliders have one extra, non-numeric stop after ten times stock.
+        // Never interpret a mistyped mass as a request to disable the limit.
+        internal const string UnlimitedLabel="永不超压";
+        internal int NumericMax { get { return Field==MachineField.VentPressure?Max-1:Max; } }
+        internal bool Unlimited(int n) { return Field==MachineField.VentPressure && n==Max; }
+        const float VentLimitPosition=.90f;
         readonly int[] stops;
         readonly Func<int,int> dragStep;
         readonly int stockSnap;
@@ -228,6 +235,8 @@ namespace OxygenOptional {
         static readonly Building GasVent=new Building("GasVent","排气口",Categories.Plumbing);
         static readonly Building HighVent=new Building("GasVentHighPressure","高压排气口",Categories.Plumbing);
         static readonly Building LiquidVent=new Building("LiquidVent","排液口",Categories.Plumbing);
+        static readonly Building GasSensor=new Building("LogicPressureSensorGas","气压传感器",Categories.Signals);
+        static readonly Building LiquidSensor=new Building("LogicPressureSensorLiquid","液压传感器",Categories.Signals);
         static readonly Building GasFilter=new Building("GasFilter","气体筛选器",Categories.Plumbing);
         static readonly Building LiquidFilter=new Building("LiquidFilter","液体筛选器",Categories.Plumbing);
         static readonly Building Arm=new Building("SolidTransferArm","自动清扫器",Categories.Shipping);
@@ -310,6 +319,31 @@ namespace OxygenOptional {
         static Option Pump(Building b,int stock,int min,int max,int example,int step) {
             return new Option(b.Id+"RateG",b,"抽取速率","同步调整泵内缓冲量，实际流量受管道和供给限制",
                 min,max,stock,example,step,"kg/s",1000,"g/s",1).For(MachineField.PumpRate);
+        }
+        static Option VentLimit(string key,Building b,int min,int stock,int example,int step) {
+            int limit=stock*10;
+            string action=b==LiquidVent?"排液":"排气";
+            return new Option(key,b,"超压阈值","出口格达到阈值时停止"+action+"。最高 "+limit+" kg，再右拉为"+UnlimitedLabel,
+                min,limit+1,stock,example,step,"kg",stops:new[]{min,stock,stock*2,stock*5,limit})
+                .For(MachineField.VentPressure);
+        }
+        static readonly Building SpringGas=new Building("SpringGas","气体喷孔",Categories.Springs);
+        static readonly Building SpringLiquid=new Building("SpringLiquid","液体泉与裂缝",Categories.Springs);
+        static readonly Building SpringVolcano=new Building("SpringVolcano","火山与金属火山",Categories.Springs);
+        internal const string SpringPrefix="GeyserKg_";
+        static Option Spring(Building group,string type,string name,int stock) {
+            // Store tenths for fine control of low-pressure vents. Defaults never override a save.
+            int n=stock*10;
+            return new Option(SpringPrefix+type,group,name,"基础停喷阈值，实际值含实例修正。分析后可在详情中查看。",
+                n/10,n*10,n,n*2,Math.Max(1,n/50),"kg/格",scale:10,jsonScale:10,
+                stops:new[]{n/10,n/2,n,n*2,n*5,n*10});
+        }
+        static Option SensorLimit(string key,Building b,int stock) {
+            int step=stock/20;
+            return new Option(key,b,"量程上限","调低量程或停用前，请先把已有传感器的阈值调回新上限以内",
+                stock,stock*50,stock,stock*50,step,"kg",
+                stops:new[]{stock,stock*5/2,stock*5,stock*10,stock*25,stock*50},
+                dragStep:n=>step*(n<stock*5?1:n<stock*25?5:10)).For(MachineField.SensorRange);
         }
 
         // Plant IDs select the icon and group the two independent controls.
@@ -450,12 +484,11 @@ namespace OxygenOptional {
             Pump(GasMiniPump,50,10,500,100,10), PowerDraw(GasMiniPump,60),
             Pump(LiquidPump,10000,500,10000,5000,500), PowerDraw(LiquidPump,240),
             Pump(LiquidMiniPump,1000,100,10000,2000,100), PowerDraw(LiquidMiniPump,60),
-            new Option("GasVentKg",GasVent,"超压阈值","出口气压达到此值时停止排气，注意复制人的耳膜",
-                1,20,2,4,1,"kg").For(MachineField.VentPressure),
-            new Option("HighVentKg",HighVent,"超压阈值","高压排气口停止排气时的单格质量",
-                2,100,20,40,1,"kg").For(MachineField.VentPressure),
-            new Option("LiquidVentKg",LiquidVent,"超压阈值","出口液体达到此质量时停止排液，注意液压破坏",
-                100,2000,1000,1500,50,"kg").For(MachineField.VentPressure),
+            VentLimit("GasVentKg",GasVent,1,2,4,1),
+            VentLimit("HighVentKg",HighVent,2,20,40,1),
+            VentLimit("LiquidVentKg",LiquidVent,100,1000,1500,50),
+            SensorLimit("GasSensorMaxKg",GasSensor,20),
+            SensorLimit("LiquidSensorMaxKg",LiquidSensor,2000),
             PowerDraw(GasFilter,120), PowerDraw(LiquidFilter,120),
 
             PowerDraw(SolidConduitInbox,120),
@@ -536,13 +569,12 @@ namespace OxygenOptional {
             Feature("FastHome",Categories.Graphics,"快速返回打印舱","按返回打印舱快捷键时，使用书签跳转的镜头速度。"),
             new Option("ReturnSeconds",Categories.Graphics,"icon_category_base","镜头返回按钮","原版自动定位后的返回按钮保留时长。不会添加手动书签返回。",1,60,10,30,1,"秒",isQuality:true,parameter:"保留时间"),
             Feature("CritterHunger","概览","关闭小动物饥饿提醒","仅关闭小动物即将饿死的通知，保留复制人警报和动物状态。"),
-            Feature("NearIdle","复制人","空闲时就近走动","优先在附近舒适的位置走动。紧急归还气压服和避险照常。"),
+            Feature("NearIdle","复制人","空闲时就近走动","优先在附近舒适的位置走动，紧急归还气压服和避险照常。"),
             new Option("SuitReturnSeconds","复制人","SuitLocker","空闲时归还气压服","开启「空闲时就近走动」后按游戏时间计时。设为 0 秒可取消等待。",
                 0,60,6,15,1,"秒",isQuality:true,parameter:"空闲等待时间"),
             Feature("PillAnimation","复制人","修正服药动画","服用药丸时使用一次连续的服药动作。"),
             Feature("PodGoals",Categories.General,"打印舱目标列表","固定目标列表高度，滚动查看全部目标和进度。"),
             Feature("RenameWorld","航天","星球改名","为已发现的星球设置名称，随当前存档保存。"),
-            Feature("PixelPalette",Categories.General,"扩展像素屏配色","为像素屏的亮、灭两种状态增加可选颜色。"),
             Feature("DietScroll","复制人","饮食表保持滚动位置","刷新饮食表后尽量保持原来的食物列。"),
             Feature("StaffSize","复制人","状态和饮食面板自适应","按名单调整面板高度，名单过长时可上下滚动。"),
             Feature("RoomReasons","概览","房间类型变化原因","在房间概览查看房型条件与优先关系。"),
@@ -552,7 +584,6 @@ namespace OxygenOptional {
             Feature("RailDirection","概览","轨道实际运输方向","在运输概览中选择「管道流向」，用原版绿色箭头显示运输轨道上货物的行进方向。"),
             Feature("ParticleInjury","概览","高能粒子击伤提醒","复制人受伤时可点击定位，短时间内合并同一人的提醒。"),
 
-            Feature("HighPressure",Categories.General,"气压传感器高压量程","上限提高至 1,000 千克。停用前请手动调回 20 千克以内。"),
             new Option("LiquidAppearance",Categories.Graphics,"","液体外观","只列出 U58 已有且材质发生变化的液体，无需旧版文件。",
                 0,1,0,1,1,"",isToggle:true,isQuality:true),
             new Option("NightLightPercent",Categories.Graphics,"icon_category_base","夜间画面亮度","减轻夜间色调，不改变实际照度。100% 时沿用白天色调。",
@@ -565,7 +596,61 @@ namespace OxygenOptional {
             Feature("BlockedLaunch","航天","定位发射阻挡","点击受阻提示查看本体火箭发射通道中的阻挡格。"),
             Feature("UnloadArtifacts","航天","返航集中卸工艺品","落地后确认并批量下达卸载工艺品的命令。"),
             new Option("NoDreamGas",BrainTank,"不消耗气体","无需连接进气管，也不再消耗气体",
-                0,1,0,1,1,"",isToggle:true)
+                0,1,0,1,1,"",isToggle:true),
+
+            new Option("DragKeepVisible",Categories.General,"","框选尺寸留在屏内","拖动选框时，宽、高和格数始终显示在屏幕内。",
+                0,1,1,0,1,"",isToggle:true,isQuality:true),
+            Feature("DragRoomArea",Categories.General,"显示可用房间面积","在鼠标旁的工具提示中显示框内可用格数。"),
+            new Option("DragFontPercent",Categories.General,"","框选辅助","以原版字号为基准",
+                75,200,100,125,5,"%",isQuality:true,parameter:"尺寸字号"),
+            Feature("DragTextContrast",Categories.General,"锁定文字颜色","关闭时，尺寸和总格数跟随选框变色。开启后默认白色。"),
+            // Reserve zero for each tool's original tint. Black is 1 and white is 0x1000000.
+            new Option("DragTextRGB",Categories.General,"","框选辅助","点选色块或输入六位色码",
+                1,0x1000000,0x1000000,0xFFCE54+1,1,"",isQuality:true,parameter:"文字颜色"),
+            new Option("DragTintRGB",Categories.General,"","框选辅助","点选色块或输入六位色码",
+                0,0x1000000,0,0x58D4FF+1,1,"",isQuality:true,parameter:"选框颜色"),
+            Feature("DragEdgePan",Categories.General,"贴边自动移镜","拖动选框时，将鼠标移到屏幕边缘可继续向外框选。"),
+            new Option("DragEdgeRange",Categories.General,"","框选辅助","按屏幕宽高分别计算边缘范围",
+                1,10,3,5,1,"%",isQuality:true,parameter:"贴边触发范围"),
+            new Option("DragEdgeSpeed",Categories.General,"","框选辅助","以键盘移镜速度为基准",
+                25,200,100,150,5,"%",isQuality:true,parameter:"贴边移镜速度"),
+            Feature("BuildFavorites",Categories.General,"常用建筑收藏","在建造菜单固定常用建筑，跨存档保留。"),
+            Feature("RememberToolFilters",Categories.General,"记住工具筛选","分别记住挖掘和拆除筛选，重启后保留。"),
+            Feature("WireLocator","概览","定位电路薄弱处","选中混接电路上的线或桥，逐处定位额定功率最低的部件。"),
+            Feature("FilterOutlets","概览","筛选器出口标注","在通风或水管概览中选中筛选器，查看两个出口的物质。"),
+            Feature("HighGasOverlay","概览","高压气体概览","在氧气概览勾选「高压气体」，金色斜纹表示每格超过 4 千克。"),
+            Feature("CritterSpecies",Categories.Seeds,"小动物传感器物种筛选","在传感器侧栏分别勾选成体、幼体和蛋。默认全选。"),
+            Feature("LoaderRedStop","生产","运输装载器红灯停止收货","红色信号时停止接收新物料，保留仓内物料。"),
+            Feature("RefineryForecast","生产","精炼器出液预估","在金属精炼器配方中估算冷却液出液温度和相变风险。"),
+            Feature("RailGunReturn",Categories.Space,"星际发射器退料","确认后取回发射器中尚未发射的物料。"),
+            Feature("CargoReasons",Categories.Space,"火箭装卸诊断","查看端口和货舱的筛选、余量与装卸限制。"),
+            Spring(SpringGas,"steam","低温蒸汽喷孔",5),
+            Spring(SpringGas,"hot_steam","蒸汽喷孔",5),
+            Spring(SpringGas,"hot_hydrogen","氢气喷孔",5),
+            Spring(SpringGas,"methane","天然气喷孔",5),
+            Spring(SpringGas,"hot_co2","二氧化碳喷孔",5),
+            Spring(SpringGas,"chlorine_gas","氯气喷孔",5),
+            Spring(SpringGas,"chlorine_gas_cool","低温氯气喷孔",5),
+            Spring(SpringGas,"hot_po2","高温污氧喷孔",5),
+            Spring(SpringGas,"slimy_po2","含菌污氧喷孔",5),
+            Spring(SpringLiquid,"hot_water","清水泉",500),
+            Spring(SpringLiquid,"salt_water","盐水泉",500),
+            Spring(SpringLiquid,"filthy_water","污水泉",500),
+            Spring(SpringLiquid,"slush_water","低温泥浆泉",500),
+            Spring(SpringLiquid,"slush_salt_water","低温盐泥泉",500),
+            Spring(SpringLiquid,"murky_brine","污染浓盐泉",500),
+            Spring(SpringLiquid,"liquid_sulfur","液硫泉",500),
+            Spring(SpringLiquid,"liquid_co2","二氧化碳泉",50),
+            Spring(SpringLiquid,"oil_drip","渗油裂缝",50),
+            Spring(SpringVolcano,"big_volcano","火山",150),
+            Spring(SpringVolcano,"small_volcano","小型火山",150),
+            Spring(SpringVolcano,"molten_gold","金火山",150),
+            Spring(SpringVolcano,"molten_iron","铁火山",150),
+            Spring(SpringVolcano,"molten_copper","铜火山",150),
+            Spring(SpringVolcano,"molten_aluminum","铝火山",150),
+            Spring(SpringVolcano,"molten_tungsten","钨火山",150),
+            Spring(SpringVolcano,"molten_niobium","铌火山",150),
+            Spring(SpringVolcano,"molten_cobalt","钴火山",150)
         );
         static Option Feature(string key,string category,string title,string help) {
             return new Option(key,category,"",title,help,0,1,0,1,1,"",isToggle:true,isQuality:true);
@@ -602,6 +687,12 @@ namespace OxygenOptional {
         internal int At(float f) {
             if (f<=0) return Min;
             if (f>=1) return Max;
+            if(Field==MachineField.VentPressure) {
+                // Leave a landing area for the numeric maximum before the last stop.
+                if(f>=(1f+VentLimitPosition)*.5f) return Max;
+                if(f>=VentLimitPosition) return NumericMax;
+                f/=VentLimitPosition;
+            }
             double t = Math.Min(1,Math.Max(0,f)) * (stops.Length-1);
             int i = Math.Min(stops.Length-2,(int)t);
             int n = (int)Math.Round(stops[i]+(stops[i+1]-stops[i])*(t-i));
@@ -611,21 +702,45 @@ namespace OxygenOptional {
             return Math.Abs(result-Stock)<=stockSnap ? Stock : result;
         }
         internal float Position(int n) {
+            if(Unlimited(n)) return 1f;
             int i=0; while(i<stops.Length-2 && n>stops[i+1]) i++;
-            return (i+(n-stops[i])/(float)(stops[i+1]-stops[i]))/(stops.Length-1);
+            float f=(i+(n-stops[i])/(float)(stops[i+1]-stops[i]))/(stops.Length-1);
+            return Field==MachineField.VentPressure?f*VentLimitPosition:f;
+        }
+        internal int StepValue(int n,int direction) {
+            if(Unlimited(n)) return direction<0?NumericMax:Max;
+            if(n==NumericMax && direction>0) return Max;
+            return Math.Min(NumericMax,Clamp(n+direction*Step));
         }
         internal int Clamp(int n) { return Math.Max(Min,Math.Min(Max,n)); }
+        internal string Display(int n) {
+            return Unlimited(n)?UnlimitedLabel:Format(n,false)+" "+Unit;
+        }
         internal string Format(int n,bool alt) {
+            if(Unlimited(n)) return UnlimitedLabel;
             if(Key=="DreamGasType") return GasName(n);
+            if(Key=="DragTintRGB" || Key=="DragTextRGB") return n==0?"原版":"#"+(n-1).ToString("X6",CultureInfo.InvariantCulture);
             return (n/(decimal)(alt?AltScale:Scale)).ToString("0.####",CultureInfo.InvariantCulture);
         }
         internal bool Parse(string text,bool alt,out int n) {
+            if(Field==MachineField.VentPressure && text==UnlimitedLabel) { n=Max; return true; }
             if(Key=="DreamGasType") for(int i=Min;i<=Max;i++) if(text==GasName(i)) { n=i; return true; }
             n=0; decimal d;
+            if(Key=="DragTintRGB" || Key=="DragTextRGB") {
+                if(Key=="DragTintRGB" && text=="原版") return true;
+                if(text==null) return false;
+                string hex=text.Trim();
+                if(hex.StartsWith("#",StringComparison.Ordinal)) hex=hex.Substring(1);
+                int rgb;
+                if(hex.Length!=6 || !Int32.TryParse(hex,NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out rgb))
+                    return false;
+                n=rgb+1;
+                return true;
+            }
             if (text==null || !decimal.TryParse(text.Trim().Replace(',','.'),NumberStyles.AllowDecimalPoint,
-                CultureInfo.InvariantCulture,out d) || d>Max) return false;
+                CultureInfo.InvariantCulture,out d) || d>NumericMax) return false;
             decimal units = Math.Round(d*(alt?AltScale:Scale),MidpointRounding.AwayFromZero);
-            if (units<Min || units>Max) return false;
+            if (units<Min || units>NumericMax) return false;
             n=(int)units; return true;
         }
     }
@@ -667,10 +782,17 @@ namespace OxygenOptional {
                     if((int)p.Value==1) s.LiquidStyles.Add(p.Name,1);
                 }
             }
+            // Up to 1.5.2 this was a fixed 1,000 kg quality-of-life switch.
+            if(j["GasSensorMaxKg"]==null && j["HighPressure"]!=null && Flag(j["HighPressure"]))
+                s.Set("GasSensorMaxKg",1000);
             foreach(Option o in Option.All) {
                 JToken t=j[o.Key]; if(t==null) continue;
+                if(o.Field==MachineField.VentPressure && t.Type==JTokenType.String && (string)t==Option.UnlimitedLabel) {
+                    s.Set(o,o.Max);
+                    continue;
+                }
                 decimal d=o.IsToggle?(Flag(t)?1:0):Number(t)*o.JsonScale;
-                if (d<o.Min || d>o.Max || decimal.Truncate(d)!=d) throw new InvalidDataException("Invalid value: "+o.Key);
+                if (d<o.Min || d>o.NumericMax || decimal.Truncate(d)!=d) throw new InvalidDataException("Invalid value: "+o.Key);
                 s.Set(o,(int)d);
             }
             return s;
@@ -685,6 +807,7 @@ namespace OxygenOptional {
             foreach(Option o in Option.All) {
                 int n=s.Get(o); if(n==o.Off) continue;
                 if(o.IsToggle) j[o.Key]=n!=0;
+                else if(o.Unlimited(n)) j[o.Key]=Option.UnlimitedLabel;
                 else if(o.JsonScale==1) j[o.Key]=n;
                 else j[o.Key]=n/(decimal)o.JsonScale;
             }

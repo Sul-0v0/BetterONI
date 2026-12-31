@@ -66,12 +66,15 @@ namespace OxygenOptional {
             return OrderedHeight(groupId==null?items:Order(items,groupId),compact,groupId);
         }
         internal static int OrderedHeight(IList<int> items,Func<int,bool> compact,Func<int,string> groupId,CardFolds folds=null) {
+            return VisibleHeight(items,compact,groupId,folds==null?null:(Func<string,bool>)folds.Closed);
+        }
+        internal static int VisibleHeight(IList<int> items,Func<int,bool> compact,Func<int,string> groupId,Func<string,bool> closed) {
             int height=0;
             for(int i=0;i<items.Count;i++) {
                 bool small=compact(items[i]);
                 int count=BuildingCount(items,i,groupId);
                 height+=count==0?Height(small):BuildingHeight(
-                    folds!=null && folds.Closed(groupId(items[i]))?0:count,groupId(items[i]));
+                    closed!=null && closed(groupId(items[i]))?0:count,groupId(items[i]));
                 if(count>0) i+=count-1;
                 if(i+1<items.Count) height+=Gap(small);
             }

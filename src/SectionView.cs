@@ -36,19 +36,24 @@ namespace OxygenOptional {
             ui.Text(panel,Entry.DisplayName,53,1,124,52,19.5f,Controls.Title,true);
         }
 
+        internal static void SectionIcon(Transform parent,bool quality,int x,int y,int size) {
+            if(quality) Glyph(parent,"QualityIcon",ref qualityIcon,x,y,size);
+            else Glyph(parent,"DataIcon",ref dataIcon,x,y,size);
+        }
+
         internal static Button Tab(Controls ui,Transform parent,bool quality,System.Action click) {
-            var b=ui.Button(parent,quality?"QualitySection":"DataSection","",quality?201:335,8,130,40,Controls.Unselected,click,tone:ButtonTone.Section);
+            var b=ui.Button(parent,quality?"QualitySection":"DataSection","",quality?16:171,67,148,42,Controls.Unselected,click,tone:ButtonTone.Section);
             var p=b.transform;
-            if(quality) Glyph(p,"QualityIcon",ref qualityIcon,12,8,24);
-            else Glyph(p,"DataIcon",ref dataIcon,12,8,24);
-            ui.Text(p,quality?Option.QualityTitle:Option.DataTitle,42,0,84,40,17,Controls.Label,true);
+            SectionIcon(p,quality,16,9,24);
+            ui.Text(p,quality?Option.QualityTitle:Option.DataTitle,49,0,92,42,18,Controls.Label,true);
             return b;
         }
 
         // One tinted disk keeps the black rim concentric at fractional UI scales.
         // At 1x: 9 units of green, a 1.5-unit rim, and 1 transparent unit on each side.
-        static Sprite OutlinedDot() {
-            if(adjustmentDot!=null) return adjustmentDot;
+        static Sprite hollow;
+        static Sprite OutlinedDot(bool ring=false) {
+            if(ring?hollow!=null:adjustmentDot!=null) return ring?hollow:adjustmentDot;
             const int size=56;
             var tex=new Texture2D(size,size,TextureFormat.RGBA32,true);
             tex.name="OO adjustment dot";
@@ -59,12 +64,17 @@ namespace OxygenOptional {
                 float dx=x+.5f-size/2, dy=y+.5f-size/2;
                 float distance=Mathf.Sqrt(dx*dx+dy*dy);
                 float fill=Mathf.Clamp01(18.5f-distance);
-                tex.SetPixel(x,y,new Color(fill,fill,fill,Mathf.Clamp01(24.5f-distance)));
+                tex.SetPixel(x,y,new Color(fill,fill,fill,Mathf.Clamp01(24.5f-distance)*(ring?Mathf.Clamp01(distance-9.5f):1)));
             }
             tex.Apply(true,true);
-            adjustmentDot=Sprite.Create(tex,new Rect(0,0,size,size),Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
-            adjustmentDot.hideFlags=HideFlags.HideAndDontSave;
-            return adjustmentDot;
+            var sprite=Sprite.Create(tex,new Rect(0,0,size,size),Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
+            sprite.hideFlags=HideFlags.HideAndDontSave;
+            if(ring) hollow=sprite; else adjustmentDot=sprite;
+            return sprite;
+        }
+        internal static void Mark(Image image,bool original) {
+            image.sprite=OutlinedDot(original);
+            image.color=original?Controls.RGB(156,199,252):Controls.Adjusted;
         }
         internal static GameObject AdjustmentMark(Button button) {
             var dot=Controls.Box(button.transform,"AdjustmentMark",-18,-4,14,14,Controls.Adjusted);
@@ -96,16 +106,20 @@ namespace OxygenOptional {
             readonly TextMeshProUGUI label;
             readonly Image track;
             readonly RectTransform knob;
+            readonly float knobLeft;
             readonly string caption;
-            internal FeatureSwitch(Controls ui,Transform parent,System.Action toggle,bool inactive,string caption=null,float centerY=35) {
+            internal FeatureSwitch(Controls ui,Transform parent,System.Action toggle,bool inactive,string caption=null,float centerY=35,int labelLeft=550) {
                 this.caption=caption;
-                var hit=caption==null?Controls.Rect(parent,"Toggle",550,centerY-27,146,54):
+                float half=caption==null?Mathf.Min(27,centerY):27;
+                var hit=caption==null?Controls.Rect(parent,"Toggle",labelLeft,centerY-half,696-labelLeft,half*2):
                     Controls.Rect(parent,"Bypass",465,0,166,54);
                 Controls.Paint(hit,Color.clear,false,true).raycastTarget=true;
-                int extra=caption==null?0:20;
-                label=ui.Text(hit,"",0,0,73+extra,54,16,Controls.Light,true,TextAlignmentOptions.Right);
-                track=Controls.Panel(hit,"Switch",84+extra,11,58,32,Controls.Neutral);
-                var handle=Controls.Box(hit,"Knob",89+extra,16,22,22,Controls.White);
+                // Anchor the switch to the right edge independently of label width.
+                int trackLeft=caption==null?634-labelLeft:104;
+                label=ui.Text(hit,"",0,0,trackLeft-11,half*2,16,Controls.Light,true,TextAlignmentOptions.Right);
+                track=Controls.Panel(hit,"Switch",trackLeft,half-16,58,32,Controls.Neutral);
+                knobLeft=trackLeft+5;
+                var handle=Controls.Box(hit,"Knob",knobLeft,half-11,22,22,Controls.White);
                 Controls.SettingsCorners(handle,4);
                 knob=handle.rectTransform;
                 var button=hit.gameObject.AddComponent<Button>();
@@ -114,15 +128,19 @@ namespace OxygenOptional {
                 button.onClick.AddListener(delegate { toggle(); });
             }
             internal void Set(bool on) {
-                label.text=caption??(on?"已开启":"已关闭");
-                label.color=on?Controls.Success:Controls.Secondary;
-                knob.anchoredPosition=new Vector2((on?115:89)+(caption==null?0:20),-16);
+                Set(on,on?Controls.Success:Controls.Secondary);
+            }
+            // The track represents on/off. Label color represents a change from the default.
+            internal void Set(bool on,Color ink,string text=null) {
+                label.text=text??caption??(on?"已开启":"已关闭");
+                label.color=ink;
+                knob.anchoredPosition=new Vector2(knobLeft+(on?26:0),knob.anchoredPosition.y);
                 track.color=on?Controls.Mint:Controls.Neutral;
             }
-            internal void Mixed(string text) {
+            internal void Mixed(string text,Color ink) {
                 label.text=text;
-                label.color=Controls.Tip;
-                knob.anchoredPosition=new Vector2(102,-16);
+                label.color=ink;
+                knob.anchoredPosition=new Vector2(knobLeft+13,knob.anchoredPosition.y);
                 track.color=Controls.Neutral;
             }
         }

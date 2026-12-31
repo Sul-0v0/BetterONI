@@ -7,6 +7,33 @@ namespace OxygenOptional {
         // game strings have loaded, so keep the canonical English titles here.
         // tests/search/Check-Names.ps1 checks them against the installed PO.
         static readonly Dictionary<string,string> buildingAliases = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
+            { "GeyserGeneric_big_volcano", "Volcano" },
+            { "GeyserGeneric_chlorine_gas", "Chlorine Gas Vent" },
+            { "GeyserGeneric_chlorine_gas_cool", "Cool Chlorine Gas Vent" },
+            { "GeyserGeneric_filthy_water", "Polluted Water Vent" },
+            { "GeyserGeneric_hot_co2", "Carbon Dioxide Vent" },
+            { "GeyserGeneric_hot_hydrogen", "Hydrogen Vent" },
+            { "GeyserGeneric_hot_po2", "Hot Polluted Oxygen Vent" },
+            { "GeyserGeneric_hot_steam", "Steam Vent" },
+            { "GeyserGeneric_hot_water", "Water Geyser" },
+            { "GeyserGeneric_liquid_co2", "Carbon Dioxide Geyser" },
+            { "GeyserGeneric_liquid_sulfur", "Liquid Sulfur Geyser" },
+            { "GeyserGeneric_methane", "Natural Gas Geyser" },
+            { "GeyserGeneric_molten_aluminum", "Aluminum Volcano" },
+            { "GeyserGeneric_molten_cobalt", "Cobalt Volcano" },
+            { "GeyserGeneric_molten_copper", "Copper Volcano" },
+            { "GeyserGeneric_molten_gold", "Gold Volcano" },
+            { "GeyserGeneric_molten_iron", "Iron Volcano" },
+            { "GeyserGeneric_molten_niobium", "Niobium Volcano" },
+            { "GeyserGeneric_molten_tungsten", "Tungsten Volcano" },
+            { "GeyserGeneric_murky_brine", "Polluted Brine Vent" },
+            { "GeyserGeneric_oil_drip", "Leaky Oil Fissure" },
+            { "GeyserGeneric_salt_water", "Salt Water Geyser" },
+            { "GeyserGeneric_slimy_po2", "Infectious Polluted Oxygen Vent" },
+            { "GeyserGeneric_slush_salt_water", "Cool Salt Slush Geyser" },
+            { "GeyserGeneric_slush_water", "Cool Slush Geyser" },
+            { "GeyserGeneric_small_volcano", "Minor Volcano" },
+            { "GeyserGeneric_steam", "Cool Steam Vent" },
             { "AirConditioner", "Thermo Regulator 气冷机 气温调节器" },
             { "BasicFabricPlant", "Thimble Reed" },
             { "BasicSingleHarvestPlant", "Mealwood" },
@@ -43,6 +70,8 @@ namespace OxygenOptional {
             { "LiquidPump", "Liquid Pump 水泵" },
             { "LiquidReservoir", "Liquid Reservoir" },
             { "LiquidVent", "Liquid Vent 排水口" },
+            { "LogicPressureSensorGas", "Atmo Sensor Gas Pressure Sensor" },
+            { "LogicPressureSensorLiquid", "Hydro Sensor Liquid Pressure Sensor" },
             { "ManualGenerator", "Manual Generator 人力 跑轮 仓鼠轮" },
             { "MassiveHeatSink", "Anti Entropy Thermo-Nullifier 冰萝卜 反熵机 AETN" },
             { "MegaBrainTank", "Somnium Synthesizer 脑缸 梦境合成仪 梦境日志 Dream Journals" },
@@ -86,6 +115,7 @@ namespace OxygenOptional {
         };
         // Old category words belong to the moved settings, not every future General item.
         const string BuildAliases="建造 建筑 ";
+        const string DragAliases="框选辅助 框选尺寸 智能拖动 拖拽 Smart Drag Tool ";
         static readonly Dictionary<string,string> aliases = new Dictionary<string,string>(StringComparer.Ordinal) {
             { "NaturalSeeds", "自然种子 自然种植 野生植物 野生种植 Wild Planting" },
             { "FallingSand", BuildAliases+"落沙 沙子 浮土 自动补挖 塌方 Falling Sand" },
@@ -97,8 +127,27 @@ namespace OxygenOptional {
             { "LampGlarePercent", "光线修改 物品光 物品光晕 台灯 流明石英" },
             { "FastHome", "镜头返回" },
             { "ReturnSeconds","书签 定位 返回 时间 镜头返回 返回按钮时长" },
+            { "DragKeepVisible", DragAliases+"跨屏 测量 读数 宽高 格数" },
+            { "DragRoomArea", DragAliases+"房间可用面积 房间面积 房间大小 净面积 可用格数 畜舍 农场 Room Area" },
+            { "DragFontPercent", DragAliases+"字体大小 文字缩放" },
+            { "DragTextContrast", DragAliases+"白字 对比度 跟随选框 锁色" },
+            { "DragTextRGB", DragAliases+"字色 字体颜色 色卡 RGB 十六进制" },
+            { "DragTintRGB", DragAliases+"选区颜色 色卡 RGB 十六进制" },
+            { "DragEdgePan", DragAliases+"贴边移镜 边缘滚屏 移动镜头" },
+            { "DragEdgeRange", DragAliases+"屏幕边缘 触发距离" },
+            { "DragEdgeSpeed", DragAliases+"镜头移动速度 滚屏速度" },
             { "FacadeDefaults", BuildAliases+"建造偏好" },
             { "LockMaterials", BuildAliases+"建造偏好" },
+            { "BuildFavorites", BuildAliases+"建造偏好 收藏栏 固定 常用建筑 Favorites" },
+            { "RememberToolFilters", "挖掘 拆除 拆解 筛选偏好 背景墙 植物" },
+            { "WireLocator", "电力 电线 导线 电线桥 接合板 额定功率 过载 定位" },
+            { "HighGasOverlay", "氧气概览 气体概览 气压 金色斜纹 白框 耳膜破裂" },
+            { "FilterOutlets", "气体筛选器 液体筛选器 排出口 管道 筛选输出" },
+            { "CritterSpecies", "计数 混养 蛋 动物 自动化 信号 成体 幼体 成年 幼年 全选" },
+            { "LoaderRedStop", "自动化 固体运输 信号 红色 停收 机械臂" },
+            { "RefineryForecast", "金属精炼器 冷却液 出口 温度 炼钢 相变 炸管" },
+            { "RailGunReturn", "航天物流 星际发射器 清空 尾料 退货" },
+            { "CargoReasons", "航天物流 火箭端口 货舱 装载 卸载 卡料" },
             { "CopyRebuild", BuildAliases+"复制设置 重建 Reconstruct Rebuild Copy Settings" },
             { "CopyFacade", BuildAliases+"复制设置 Copy Settings Building Skin" },
             { "StationOrders", "微芯片与微肥 可用库存 已预留 Microchips Micronutrient Fertilizer Power Control Station Farm Station" },
@@ -111,9 +160,9 @@ namespace OxygenOptional {
             { "PodGoals", "复制人" },
             { "LocateHijack", "复制人 打印舱" },
             { "EmptyBottles", "生产 清瓶" },
-            { "HighPressure", "概览" },
-            { "PixelPalette", BuildAliases },
-            { "BuildPinyin", BuildAliases+"建造工具 "+Alias("GlassTile")+" "+Alias("ExteriorWall") },
+            { "GasSensorMaxKg", "自动化 逻辑 气压传感器高压量程 高压量程 HighPressure" },
+            { "LiquidSensorMaxKg", "自动化 逻辑 水压传感器 液压传感器高压量程" },
+            { "BuildPinyin", BuildAliases+"建造工具 乳化器 超冷 黏胶 "+Alias("GlassTile")+" "+Alias("ExteriorWall") },
             { "BulkHideIcons", BuildAliases+"建造工具" },
             { "CritterHunger", "通知与警报" },
             { "ParticleInjury", "通知与警报" },
@@ -136,7 +185,7 @@ namespace OxygenOptional {
             { "SmartBatteryKJ", "储能 储电量" },
             { "MiningPercent", "采矿 挖矿 资源 按原方块质量计算 100% 即无损开采 原质量" },
             { "JoyPercent", "士气" },
-            { "TranslationFix", "显示与文字 翻译修正 汉化 简体中文修正 译文 小纸箱 Move This Here" }
+            { "TranslationFix", "显示与文字 翻译修正 汉化 简体中文修正 译文 小纸箱 Move This Here 地质调谐仪 食盐 公用餐桌" }
         };
 
         internal static string Alias(string id) {
@@ -160,6 +209,10 @@ namespace OxygenOptional {
                 Option o=catalog[i];
                 string extra,building=Alias(o.BuildingId);
                 aliases.TryGetValue(o.Key,out extra);
+                if(o.Category==Categories.Springs) {
+                    extra="超压阈值 停喷 喷发压力 "+(o.BuildingId=="SpringGas"?"喷口":"");
+                    building=Alias("GeyserGeneric_"+o.Key.Substring(Option.SpringPrefix.Length));
+                }
                 bool matches=true;
                 foreach(string term in terms) {
                     if(term=="文字与重量" && o.Key=="TranslationFix") continue;
@@ -314,7 +367,7 @@ namespace OxygenOptional {
             "che 车",
             "chen 陈尘沉",
             "cheng 成称撑程",
-            "chi 池吃持齿",
+            "chi 池吃持齿尺",
             "chong 冲充",
             "chou 抽",
             "chu 储出础触除初橱",
@@ -325,7 +378,7 @@ namespace OxygenOptional {
             "ci 次此刺瓷",
             "cong 从",
             "cu 粗",
-            "cun 存",
+            "cun 存寸",
             "da 大达打",
             "dai 待",
             "dan 单蛋",
@@ -352,7 +405,7 @@ namespace OxygenOptional {
             "fei 肥飞啡非废",
             "fen 分份粉",
             "feng 风封蜂丰锋",
-            "fu 复负副服辐孵富浮",
+            "fu 复负副服辐孵富浮辅",
             "gai 改概盖",
             "gan 感干杆",
             "gang 缸岗钢",
@@ -584,7 +637,8 @@ namespace OxygenOptional {
             "zhi 制植质值智置致脂志只止指支知至直纸织汁枝",
             "zhong 种中重终钟",
             "zhou 周",
-            "zhu 主注株筑住逐烛朱珠",
+            "zhu 主注株筑住逐烛朱珠助",
+            "zhuai 拽",
             "zhuan 转砖",
             "zhuang 装状庄撞",
             "zhui 锥",

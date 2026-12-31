@@ -23,7 +23,8 @@ namespace OxygenOptional {
             int index,remembered;
             int[] rememberedChildren;
             Option o;
-            bool inactive,Editing,refilter,adjustedOnly=true;
+            bool inactive,Editing,refilter;
+            Option invalidInput;
             static class NativeUI {
                 internal static int sounds;
                 internal static void PlayToggle(bool on) { sounds++; }
@@ -31,7 +32,90 @@ namespace OxygenOptional {
             void Commit() { Editing=false; Set(o.Example,false); }
             void Refresh(bool reset,bool sliding) {}
             void Info() {}
+            // MENU HANDLERS
             // ROW HANDLERS
+            void CheckFilters(Option option,bool adjusted,bool pending) {
+                filter=0; Check(!Filtering && !Reviewing && Included(option) && ChangedInView(option)==adjusted,"all "+option.Key);
+                filter=1; Check(Filtering && !Reviewing && Included(option)==adjusted,"adjusted "+option.Key);
+                filter=2; Check(Filtering && Reviewing && Included(option)==pending,"pending "+option.Key);
+            }
+            internal void FilterAndUndo(string dir) {
+                Store.Init(dir);
+                var live=new Settings { Wheel=800 };
+                live.Set("StationInventory",1);
+                live.Set("NoDreamGas",1);
+                live.LiquidStyles["CrudeOil"]=1;
+                Store.Save(live);
+                var session=new OptionsSession(live);
+                draft=session.Draft;
+                var wheel=Option.ByKey("WheelW");
+                var station=Option.ByKey("StationOrders");
+                var inventory=Option.ByKey("StationInventory");
+                var liquid=Option.ByKey("LiquidAppearance");
+                var gas=Option.ByKey("DreamGasRateG");
+                Check(PendingCount()==0,"loaded custom values are not pending changes");
+                CheckFilters(wheel,true,false);
+                CheckFilters(station,true,false);
+                CheckFilters(inventory,true,false);
+                CheckFilters(liquid,true,false); // inactive master with retained liquid choices
+                CheckFilters(gas,true,false);    // child alone changes the grouped row
+                // A switch can start on, display the inverse of its stored value or keep a dormant preset.
+                foreach(string key in new[]{"CopyFacade","DragKeepVisible","CritterHunger","ParticleInjury","DragEdgeRange","RailDirection"}) {
+                    var setting=Option.ByKey(key);
+                    CheckFilters(setting,false,false);
+                    draft.Set(setting,setting.Example);
+                    CheckFilters(setting,true,true);
+                    draft.Set(setting,setting.Stock);
+                    CheckFilters(setting,false,false);
+                }
+                draft.Wheel=900;
+                Check(PendingCount()==1 && Adjusted(wheel),"custom to custom counts as a pending edit");
+                CheckFilters(wheel,true,true);
+                draft.Set("StationOrders",1);
+                CheckFilters(station,true,true);
+                CheckFilters(inventory,true,true); // searches can find either half of the same switch
+                draft.Set("StationOrders",0);
+                draft.Set("StationInventory",0);
+                Check(PendingCount()==2 && !Adjusted(station),"inventory-only change belongs to station");
+                CheckFilters(station,false,true);
+                CheckFilters(inventory,false,true);
+                draft.Set("StationOrders",1);
+                Check(PendingCount()==2 && Adjusted(station),"both station keys count once");
+                CheckFilters(station,true,true);
+                CheckFilters(inventory,true,true);
+                draft.Set("LiquidAppearance",1);
+                CheckFilters(liquid,true,true);
+                draft.Set("LiquidAppearance",0);
+                CheckFilters(liquid,true,false);
+                draft.LiquidStyles.Clear();
+                draft.LiquidStyles["SaltWater"]=1;
+                Check(PendingCount()==3 && Differs(liquid),"same-size liquid selection replacement");
+                CheckFilters(liquid,true,true);
+                draft.Set("NoDreamGas",0);
+                CheckFilters(gas,false,true);
+                draft.Set("DreamGasType",3);
+                Check(PendingCount()==4 && Differs(gas),"two gas child edits share one pending row");
+                CheckFilters(gas,true,true);
+                session.Reset(null);
+                Check(PendingCount()==4 && !Adjusted(wheel) && !Adjusted(liquid),"pending restore to defaults");
+                foreach(var option in new[]{wheel,station,inventory,liquid,gas}) CheckFilters(option,false,true);
+                session.Revert();
+                draft=session.Draft;
+                Check(PendingCount()==0 && draft.Same(live) && Store.Read(Store.FilePath).Same(live) &&
+                      !session.Dirty && !session.NeedsRestartPrompt,"undo grouped edits including hidden rows");
+                foreach(var option in new[]{wheel,station,inventory,liquid,gas}) CheckFilters(option,true,false);
+                draft.Set("CopyFacade",0);
+                draft.Set("StationOrders",1);
+                draft.LiquidStyles["SaltWater"]=1;
+                draft.Set("DreamGasType",3);
+                Check(PendingCount()==4,"mixed cross-section edits");
+                session.Save();
+                Check(PendingCount()==0 && !session.Dirty && session.NeedsRestartPrompt,
+                    "saved changes leave pending view even before restart");
+                foreach(var option in new[]{Option.ByKey("CopyFacade"),station,inventory,liquid,gas})
+                    CheckFilters(option,true,false);
+                Console.WriteLine("PASS adjusted vs pending, grouped rows, dormant liquids, mixed save and undo");
+            }
             internal void Run(string dir) {
                 Store.Init(dir);
                 var session=new OptionsSession(Store.Saved.Copy());
@@ -49,6 +133,7 @@ namespace OxygenOptional {
                         foreach(var child in o.Children) draft.Set(child,child.Example);
                     }
                     int custom=o.Example==o.Stock?(o.Min==o.Stock?o.Max:o.Min):o.Example;
+                    filter=1;
                     Set(custom,false);
                     Check(Enabled,"setup "+o.Key);
                     var saved=draft.Copy();
@@ -61,17 +146,51 @@ namespace OxygenOptional {
                     RestoreStock();
                     Check(!Enabled && Value==o.Stock && refilter && NativeUI.sounds==sounds+1 &&
                           draft.Same(Store.Saved),"one-way reset and filter "+o.Key);
+                    CheckFilters(o,false,false);
+                    refilter=false;
+                    invalidInput=o;
                     Toggle();
+                    Check(!refilter && invalidInput==null && Included(o),"new edit enters pending "+o.Key);
                     Check(draft.Same(saved),"recheck "+o.Key);
+                    CheckFilters(o,true,true);
+                    Check(PendingCount()==1,"one visible edit "+o.Key);
+                    refilter=false;
                     RestoreStock();
+                    Check(refilter && !Included(o) && PendingCount()==0,"leave pending when matching save "+o.Key);
                     if(o.Children!=null) {
                         draft.Set(o.Children[0],1);
                         Set(o.Stock,false);
                         Check(Enabled,"child only "+o.Key);
+                        CheckFilters(o,true,true);
                         RestoreStock();
                         Check(!Enabled && draft.Same(Store.Saved),"reset bypass "+o.Key);
                     }
                 }
+                // A return to stock is itself pending when the saved value is custom.
+                // Commit all numeric rows together, then exercise the real one-way reset.
+                foreach(var item in Option.All) if(!item.IsQuality)
+                    draft.Set(item,item.Example==item.Stock?(item.Min==item.Stock?item.Max:item.Min):item.Example);
+                Check(PendingCount()==rows,"one pending entry per data row");
+                session.Save();
+                Check(PendingCount()==0,"all custom data rows saved");
+                for(index=0;index<Option.All.Length;index++) {
+                    o=Option.All[index];
+                    if(o.IsQuality || o.Parent!=null) continue;
+                    CheckFilters(o,true,false);
+                    refilter=false;
+                    RestoreStock();
+                    Check(!refilter && Included(o),"unsaved return to stock stays visible "+o.Key);
+                    CheckFilters(o,false,true);
+                }
+                Check(PendingCount()==rows,"all saved overrides now pending removal");
+                session.Revert();
+                draft=session.Draft;
+                Check(PendingCount()==0 && !session.Dirty,"undo all stock clicks");
+                foreach(var item in Option.All) if(!item.IsQuality && item.Parent==null)
+                    CheckFilters(item,true,false);
+                session.Reset(false);
+                session.Save();
+                Check(PendingCount()==0 && !session.Dirty,"saved resets leave pending view");
                 o=Option.ByKey("WheelW");
                 index=Array.IndexOf(Option.All,o);
                 Editing=true;
@@ -80,16 +199,101 @@ namespace OxygenOptional {
                 Toggle();
                 Check(Value==o.Example,"remember pending input");
                 session.Save();
+                CheckFilters(o,true,false);
                 RestoreStock();
+                CheckFilters(o,false,true);
                 Check(session.Dirty && Store.Read(Store.FilePath).Wheel==o.Example,"draft only");
                 session.Revert();
                 Check(!session.Dirty && session.Draft.Wheel==o.Example,"cancel stock click");
                 draft=session.Draft;
+                CheckFilters(o,true,false);
                 RestoreStock();
                 session.Save();
+                CheckFilters(o,false,false);
                 Check(Store.Read(Store.FilePath).Wheel==0,"explicit save");
                 Console.WriteLine("PASS stock label on {0} data rows, repeat click, inactive DLC, recheck, bypass, filter, commit, cancel and save",rows);
             }
+        }
+        static void RegisterMenu(MenuFolds view,bool qualityFirst,bool dataFirst,bool search=false,
+            bool singleQuality=false,bool singleData=false) {
+            view.Begin();
+            view.Register("Q:Build",qualityFirst,search,singleQuality);
+            view.Register("Q:Copy",qualityFirst,search,singleQuality);
+            view.Register("Generator",dataFirst,search,singleData);
+            view.Register("Wire",dataFirst,search,singleData);
+        }
+        static void FoldChoices() {
+            foreach(bool singleQuality in new[]{false,true}) foreach(bool singleData in new[]{false,true}) {
+                var bulk=new MenuFolds();
+                RegisterMenu(bulk,singleQuality,singleData,false,singleQuality,singleData);
+                Check(bulk.CanToggleAll==(!singleQuality || !singleData) && !bulk.AnyBulkOpen,
+                    "bulk controls ignore opened single groups");
+                bulk.ToggleAll();
+                Check(bulk.IsOpen("Q:Build") && bulk.IsOpen("Generator") &&
+                    bulk.IsOpen("Q:Copy")==!singleQuality && bulk.IsOpen("Wire")==!singleData,
+                    "bulk expansion protects single selections");
+                RegisterMenu(bulk,false,false,false,singleQuality,singleData);
+                Check(bulk.CanToggleAll==bulk.AnyBulkOpen,"collapse action only for multi-open sections");
+                bulk.ToggleAll();
+                Check(bulk.IsOpen("Q:Build")==singleQuality && bulk.IsOpen("Generator")==singleData &&
+                    !bulk.IsOpen("Q:Copy") && !bulk.IsOpen("Wire"),"collapse leaves the single groups alone");
+            }
+            var one=new MenuFolds();
+            one.Begin();
+            one.Register("Q:Build",false,false,true);
+            Check(!one.CanToggleAll && !one.AnyBulkOpen,"no expand all in single-open category");
+            one.ToggleAll();
+            Check(!one.IsOpen("Q:Build"),"blocked bulk action cannot expand closed single section");
+            foreach(bool qualityFirst in new[]{false,true}) foreach(bool dataFirst in new[]{false,true}) {
+                var view=new MenuFolds();
+                RegisterMenu(view,qualityFirst,dataFirst);
+                Check(view.CanToggleAll && view.AnyBulkOpen==(qualityFirst || dataFirst) &&
+                      view.IsOpen("Q:Build")==qualityFirst && view.IsOpen("Generator")==dataFirst &&
+                      !view.IsOpen("Q:Copy") && !view.IsOpen("Wire"),"separate first-group defaults");
+                view.Toggle("Q:Build",false);
+                RegisterMenu(view,qualityFirst,dataFirst);
+                Check(view.IsOpen("Q:Build")!=qualityFirst,"repaint retains manual choice");
+            }
+            var mixed=new MenuFolds { Scroll=120 };
+            RegisterMenu(mixed,true,true);
+            mixed.Toggle("Q:Copy",true);
+            Check(!mixed.IsOpen("Q:Build") && mixed.IsOpen("Q:Copy") && mixed.IsOpen("Generator"),
+                "quality accordion leaves data open");
+            mixed.Toggle("Wire",false);
+            Check(mixed.IsOpen("Generator") && mixed.IsOpen("Wire"),"multiple data groups");
+            mixed.Toggle("Q:Build",false);
+            Check(mixed.IsOpen("Q:Build") && mixed.IsOpen("Q:Copy"),"multiple quality groups");
+            mixed.Forget(false);
+            RegisterMenu(mixed,false,false);
+            Check(mixed.IsOpen("Q:Build") && mixed.IsOpen("Q:Copy") &&
+                  !mixed.IsOpen("Generator") && !mixed.IsOpen("Wire"),"change only data preferences");
+            mixed.Toggle("Generator",true);
+            mixed.Toggle("Wire",true);
+            Check(!mixed.IsOpen("Generator") && mixed.IsOpen("Wire") && mixed.IsOpen("Q:Copy"),
+                "data accordion leaves quality open");
+            mixed.Begin();
+            mixed.Register("Q:Copy",false,false,false);
+            mixed.Register("Wire",false,false,false);
+            mixed.ToggleAll();
+            Check(mixed.IsOpen("Q:Build") && !mixed.IsOpen("Q:Copy") && !mixed.IsOpen("Wire"),
+                "collapse only visible groups");
+            RegisterMenu(mixed,false,false);
+            mixed.ToggleAll();
+            RegisterMenu(mixed,false,false);
+            Check(!mixed.AnyBulkOpen,"collapse all");
+            mixed.ToggleAll();
+            RegisterMenu(mixed,false,false);
+            Check(mixed.IsOpen("Q:Build") && mixed.IsOpen("Q:Copy") &&
+                  mixed.IsOpen("Generator") && mixed.IsOpen("Wire"),"explicit expand all across both sections");
+            var search=new MenuFolds();
+            RegisterMenu(search,false,false,true);
+            Check(search.IsOpen("Q:Build") && search.IsOpen("Generator") &&
+                  !search.IsOpen("Q:Copy") && !search.IsOpen("Wire"),"first matches open independently");
+            search.Toggle("Q:Build",true);
+            RegisterMenu(search,false,false,true);
+            Check(!search.IsOpen("Q:Build") && mixed.IsOpen("Q:Build") && search.Scroll==0 && mixed.Scroll==120,
+                "search folds and scroll positions are independent");
+            Console.WriteLine("PASS independent defaults, single / multiple folds, search, and visible-list expand / collapse");
         }
         static void FirstOpen(string dir) {
             Store.Init(dir);
@@ -173,9 +377,12 @@ namespace OxygenOptional {
         }
         static void GeneralRestore(string dir) {
             Store.Init(dir);
-            var moved=new[]{"EmptyBottles","HighPressure","PodGoals","LocateHijack"};
+            var moved=new[]{"EmptyBottles","PodGoals","LocateHijack"};
             var live=new Settings();
             foreach(string key in moved) live.Set(key,1);
+            live.Set("GasSensorMaxKg",80);
+            live.Set("LiquidSensorMaxKg",10000);
+            live.Set("LiquidVentKg",Option.ByKey("LiquidVentKg").Max);
             live.Set("PillAnimation",1);
             live.Set("StationOrders",1);
             live.Set("ParticleInjury",1);
@@ -188,12 +395,21 @@ namespace OxygenOptional {
             }
             session.Reset(true,"通用");
             foreach(string key in moved) Check(session.Draft.Get(key)==0,"general restores "+key);
+            Check(session.Draft.Get("GasSensorMaxKg")==80 && session.Draft.Get("LiquidSensorMaxKg")==10000 && session.Draft.Get("LiquidVentKg")!=0,
+                "general reset leaves pressure settings alone");
+            session.Reset(false,"气液输送");
+            Check(session.Draft.Get("GasSensorMaxKg")==80 && session.Draft.Get("LiquidSensorMaxKg")==10000 && session.Draft.Get("LiquidVentKg")==0,
+                "plumbing reset only restores vent limits");
+            session.Revert();
+            session.Reset(false,"信号");
+            Check(session.Draft.Get("GasSensorMaxKg")==0 && session.Draft.Get("LiquidSensorMaxKg")==0 && session.Draft.Get("LiquidVentKg")!=0,
+                "signal reset only restores sensor limits");
             Check(session.Draft.Get("PillAnimation")==1 && session.Draft.Get("ParticleInjury")==1 &&
                 session.Draft.Get("StationOrders")==1 && Store.Read(Store.FilePath).Same(live),
                 "general reset keeps unrelated items and saved values");
             session.Revert();
             Check(session.Draft.Same(live),"cancel restores moved options");
-            Console.WriteLine("PASS general category restore and former categories after moving four settings");
+            Console.WriteLine("PASS independent general and plumbing category restore");
         }
         static void RestoreCategory(string dir,bool quality) {
             Store.Init(dir);
@@ -393,6 +609,8 @@ namespace OxygenOptional {
             Console.WriteLine("PASS style copy, save, reread, cancel, off and independent resets");
         }
         public static void Run(string root) {
+            FoldChoices();
+            new TestRow().FilterAndUndo(Path.Combine(root,"menu-filter"));
             new TestRow().Run(Path.Combine(root,"stock-click"));
             LiquidChoices(Path.Combine(root,"liquid"));
             FirstOpen(Path.Combine(root, "fresh"));
@@ -416,11 +634,26 @@ $window = [IO.File]::ReadAllText("$root\src\OptionsWindow.cs")
 if (!$window.Contains('stock.raycastTarget=true;') -or !$window.Contains('reset.onClick.AddListener(RestoreStock);')) {
     throw 'Stock label click is disconnected'
 }
+if ($window.Contains('还原 · ') -or !$window.Contains('MenuGlyphs.Icon(stock.transform,"RestoreStock"') -or
+    !$window.Contains('ShowRestore(enabled);')) {
+    throw 'Modified rows should show a restore arrow on the original value'
+}
 $start = $window.IndexOf('int Value { get { return owner.draft.GetOrStock(o);')
 $click = $window.IndexOf('void RestoreStock()', $start)
 $handlers = $window.Substring($start,$window.IndexOf('void ChooseGas()', $start)-$start) +
     $window.Substring($click,$window.IndexOf('internal void Commit()', $click)-$click)
 $checks = $checks.Replace('// ROW HANDLERS',$handlers)
+
+# Use the window's real filter and pending-count rules, including parent/child
+# rows, paired station switches and retained liquid styles. No Unity views.
+$menu = [IO.File]::ReadAllText("$root\src\MenuNavigation.cs")
+$state = $menu.IndexOf('int filter;')
+$adjusted = $menu.IndexOf('bool Adjusted(Option o)')
+$clear = $window.IndexOf('void ClearInvalid(Option option)')
+$menuHandlers = $menu.Substring($state,$menu.IndexOf('bool InResults', $state)-$state) +
+    $menu.Substring($adjusted,$menu.IndexOf('void UpdateCounts()', $adjusted)-$adjusted) +
+    $window.Substring($clear,$window.IndexOf('void Info(', $clear)-$clear)
+$checks = $checks.Replace('// MENU HANDLERS',$menuHandlers)
 
 $run = Join-Path $root ('work\interaction-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($run)
@@ -429,7 +662,7 @@ try {
     $source = Join-Path $run 'Checks.cs'
     $dll = Join-Path $run 'InteractionTests.dll'
     [IO.File]::WriteAllText($source, $checks)
-    & $compiler /nologo /noconfig /nostdlib /target:library /define:LIQUID_LAB /langversion:5 /codepage:65001 /utf8output /optimize+ @refs "/out:$dll" "$root\src\Settings.cs" "$root\src\OptionsSession.cs" $source
+    & $compiler /nologo /noconfig /nostdlib /target:library /define:LIQUID_LAB /langversion:5 /codepage:65001 /utf8output /optimize+ @refs "/out:$dll" "$root\src\Settings.cs" "$root\src\OptionsSession.cs" "$root\src\MenuFolds.cs" $source
     if ($LASTEXITCODE) { throw 'Interaction test compilation failed' }
     [void]$context.LoadFromAssemblyPath("$managed\Newtonsoft.Json.dll")
     $stream = [IO.File]::OpenRead($dll)

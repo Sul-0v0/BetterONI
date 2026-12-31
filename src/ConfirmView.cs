@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 
 namespace OxygenOptional {
@@ -6,12 +7,13 @@ namespace OxygenOptional {
     // search, scroll offset and pending edits all survive a safe dismissal.
     internal sealed class ConfirmView {
         readonly GameObject overlay;
-        readonly TextMeshProUGUI title, body, detail, stay, accept;
-        readonly UnityEngine.UI.Button[] choices=new UnityEngine.UI.Button[3];
-        readonly UnityEngine.UI.Button acceptButton;
-        bool choosing,armed;
-        int selected;
+        readonly TextMeshProUGUI title, body, detail, note, stay, accept;
+        readonly Button[] choices=new Button[4];
+        readonly Button stayButton, acceptButton;
         System.Action action;
+        System.Action<bool?,string> resetScope;
+        string currentCategory;
+        bool currentQuality;
         internal bool Visible { get { return overlay.activeSelf; } }
 
         internal ConfirmView(Controls ui, Transform panel) {
@@ -19,7 +21,7 @@ namespace OxygenOptional {
             overlay=shade.gameObject;
             Controls.Stretch(shade);
             Controls.Paint(shade,new Color(.032f,.047f,.098f,.72f),false,true).raycastTarget=true;
-            const int width=466, height=218;
+            const int width=520, height=258;
             var frame=Controls.Rect(shade,"Dialog",0,0,width,height);
             frame.anchorMin=frame.anchorMax=frame.pivot=Vector2.one*.5f;
             frame.anchoredPosition=Vector2.zero;
@@ -32,76 +34,105 @@ namespace OxygenOptional {
             Controls.Box(frame,"Center",21,17,18,18,Controls.Heading,true);
             Controls.Line(frame,30,24,2,8,0,gold);
             Controls.Box(frame,"Dot",28.5f,30,3,3,gold,true);
-            title=ui.Text(frame,"",53,2,396,46,19,Controls.Title,true);
-            body=ui.Text(frame,"",24,60,418,54,17,Controls.Title);
-            detail=ui.Text(frame,"",24,113,418,29,14,Controls.Secondary);
-            Controls.Box(frame,"Footer",3,151,width-6,64,Controls.Footer);
-            Controls.Line(frame,width/2,151,width-6,2,0,Controls.Black);
-            stay=ui.Button(frame,"Stay"," ",94,164,133,38,Controls.Neutral,Dismiss)
-                .GetComponentInChildren<TextMeshProUGUI>(true);
-            accept=ui.Button(frame,"Accept"," ",239,164,133,38,Controls.Rose,Accept)
-                .GetComponentInChildren<TextMeshProUGUI>(true);
-            acceptButton=accept.transform.GetComponentInParent<UnityEngine.UI.Button>();
-            ui.Button(frame,"Close","×",415,9,38,34,Controls.Neutral,Dismiss,21);
-            string[] names={Option.QualityTitle,Option.DataTitle,"所有设置恢复默认"};
+            title=ui.Text(frame,"",53,2,width-118,46,19,Controls.Title,true);
+            body=ui.Text(frame,"",22,56,width-44,37,17,Controls.Title);
+            body.enableAutoSizing=true; body.fontSizeMin=14; body.fontSizeMax=17;
+            detail=ui.Text(frame,"",22,98,width-44,35,15,Controls.Light);
+            note=ui.Text(frame,"",22,141,width-44,35,15,Controls.Tip);
+            Controls.Box(frame,"Footer",3,191,width-6,64,Controls.Footer);
+            Controls.Line(frame,width/2,191,width-6,2,0,Controls.Black);
+            stayButton=ui.Button(frame,"Stay"," ",218,204,133,38,Controls.Neutral,Back);
+            stay=stayButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            acceptButton=ui.Button(frame,"Accept"," ",363,204,137,38,Controls.Rose,Accept);
+            accept=acceptButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            ui.Button(frame,"Close","×",width-51,9,38,34,Controls.Neutral,Dismiss,21);
+            string[] names={" ",Option.QualityTitle,Option.DataTitle,"所有设置"};
             for(int i=0;i<choices.Length;i++) {
                 int index=i;
-                choices[i]=ui.Button(frame,"Scope"+i,names[i],17+i*136,83,i==2?160:128,42,Controls.Neutral,delegate{ Select(index); },15);
+                // The scope ID is also used by Select. Lay the two sections
+                // out underneath the current category and the global action.
+                int x=i==2 || i==3?266:20;
+                bool section=i==1 || i==2;
+                choices[i]=ui.Button(frame,"Scope"+i,names[i],x,section?142:96,234,39,Controls.Neutral,delegate{ Select(index); });
+                if(section) SectionView.SectionIcon(choices[i].transform,i==1,54,9,21);
                 choices[i].gameObject.SetActive(false);
             }
             overlay.SetActive(false);
         }
-        internal void ShowReset(string category,System.Action apply) {
-            title.text="还原此分类";
-            body.text="确认后将「"+category+"」分类中所有设置恢复成默认设置。";
-            body.enableAutoSizing=true; body.fontSizeMin=13; body.fontSizeMax=17;
-            detail.text="还原后需点「保存设置」。「取消」会撤销所有未保存的修改。";
-            stay.text="取消"; accept.text="确认还原";
-            Show(apply);
+        internal void Choose(string category,bool quality,System.Action<bool?,string> reset) {
+            currentCategory=category;
+            currentQuality=quality;
+            resetScope=reset;
+            ShowChoices();
         }
-        internal void Choose(System.Action<bool?> reset) {
-            title.text="你准备重置哪一项？";
-            stay.text="取消"; body.text=detail.text="";
-            choosing=true;
-            Select(-1);
-            Show(delegate { reset(selected==2?(bool?)null:selected==0); });
+        void ShowChoices() {
+            title.text="恢复默认设置";
+            body.text="请选择还原范围，下一步确认后才会修改。";
+            detail.text=note.text="";
+            stay.text="继续编辑";
+            bool hasCategory=currentCategory!=null;
+            if(hasCategory) {
+                var label=choices[0].GetComponentInChildren<TextMeshProUGUI>(true);
+                label.richText=true;
+                label.text="当前分类：<color=#72E399>"+currentCategory+"</color>";
+            }
+            for(int i=0;i<choices.Length;i++) choices[i].gameObject.SetActive(i!=0 || hasCategory);
+            var all=(RectTransform)choices[3].transform;
+            all.sizeDelta=new Vector2(hasCategory?234:480,39);
+            all.anchoredPosition=new Vector2(hasCategory?266:20,-96);
+            Show(null);
         }
         void Select(int index) {
-            selected=index; armed=false; accept.text="▶";
-            acceptButton.interactable=index>=0;
-            for(int i=0;i<choices.Length;i++) {
-                choices[i].gameObject.SetActive(true);
-                choices[i].targetGraphic.color=i==index?Controls.Mint:Controls.Neutral;
-            }
+            bool? section=index==3?(bool?)null:index==0?currentQuality:index==1;
+            string category=index==0?currentCategory:null;
+            var apply=resetScope;
+            string scope=section.HasValue?"「"+(section.Value?Option.QualityTitle:Option.DataTitle)+"」":"两个板块";
+            if(category!=null) scope+="下的「"+category+"」分类";
+            title.text="确认恢复默认设置？";
+            body.text="将"+scope+"中的设置恢复为默认值。";
+            detail.text="仅修改本次草稿，点击「保存设置」后才会保存。";
+            note.text="所选范围内如有隐藏的扩展包设置，也会一并还原。";
+            stay.text="返回选择";
+            accept.text="确认还原";
+            Show(delegate { apply(section,category); });
+        }
+        internal void ShowUndo(int count,System.Action undo) {
+            title.text="撤销本次修改？";
+            body.text=count>0?"将放弃 "+count+" 项未保存的修改，恢复到上次保存的设置。":
+                "将放弃未保存的输入，恢复到上次保存的设置。";
+            detail.text="此操作同时影响生活质量和数值更改两个板块。";
+            note.text="切换分类或使用筛选时，未显示的修改也会撤销。";
+            stay.text="继续编辑";
+            accept.text="确认撤销";
+            Show(undo);
         }
         internal void ShowClose(System.Action discard) {
             title.text="尚未保存";
-            body.text="还有未保存的修改。仍然关闭将放弃这些修改。";
-            detail.text="选择「继续」可返回设置，保留当前调整。";
-            stay.text="继续";
-            accept.text="仍然关闭";
+            body.text="确定要放弃所有未保存的修改并关闭设置吗？";
+            detail.text="选择「继续编辑」可返回设置，保留本次修改。";
+            note.text="已保存的设置不受影响。";
+            stay.text="继续编辑";
+            accept.text="放弃并关闭";
             Show(discard);
         }
         void Show(System.Action apply) {
             action=apply;
-            // Separate the reset action from Cancel, aligned with the scope buttons.
-            var left=(RectTransform)stay.transform.parent;
-            var right=(RectTransform)acceptButton.transform;
-            left.sizeDelta=right.sizeDelta=new Vector2(choosing?116:133,38);
-            left.anchoredPosition=new Vector2(choosing?17:94,-164);
-            right.anchoredPosition=new Vector2(choosing?333:239,-164);
+            if(apply!=null) foreach(var b in choices) b.gameObject.SetActive(false);
+            acceptButton.gameObject.SetActive(apply!=null);
+            ((RectTransform)stayButton.transform).anchoredPosition=new Vector2(apply==null?367:218,-204);
             overlay.transform.SetAsLastSibling();
             overlay.SetActive(true);
         }
+        void Back() {
+            if(action!=null && resetScope!=null) ShowChoices();
+            else Dismiss();
+        }
         internal void Dismiss() {
-            action=null; choosing=armed=false;
-            foreach(var b in choices) b.gameObject.SetActive(false);
-            acceptButton.interactable=true;
+            action=null;
+            resetScope=null;
             overlay.SetActive(false);
         }
         void Accept() {
-            if(choosing && selected<0) return;
-            if(choosing && !armed) { armed=true; accept.text="确定修改"; return; }
             var callback=action;
             Dismiss();
             if(callback!=null) callback();

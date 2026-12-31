@@ -10,10 +10,6 @@ namespace OxygenOptional {
     internal static partial class ViewQuality {
         static HarmonyMethod Hook(string name){return new HarmonyMethod(typeof(ViewQuality),name);}
         internal static void Install(Harmony h,Settings s) {
-            if(s.Get("HighPressure")==1) Entry.Attempt("high pressure",delegate{
-                h.Patch(AccessTools.Method(typeof(LogicPressureSensorGasConfig),"DoPostConfigureComplete"),postfix:Hook("Pressure"));
-                h.Patch(AccessTools.PropertyGetter(typeof(LogicPressureSensor),"GetRanges"),postfix:Hook("Ranges"));
-            });
             if(s.Get("ParticleInjury")==1)Entry.Attempt("particle injuries",delegate{
                 h.Patch(AccessTools.Method(typeof(HighEnergyParticle),"Collide"),prefix:Hook("ParticleImpact"));
                 h.Patch(AccessTools.Method(typeof(Health),"Damage",new[]{typeof(float)}),prefix:Hook("BeforeDamage"));
@@ -29,17 +25,6 @@ namespace OxygenOptional {
             RegisterViews(h,s);
         }
 
-        // The gas side screen operates in grams. Keep the original conversion
-        // and fine adjustments, and reserve the first 70% for its old range.
-        static void Pressure(GameObject __0) {
-            var sensor=__0.GetComponent<LogicPressureSensor>();
-            if(sensor!=null && sensor.desiredState==Element.State.Gas && sensor.rangeMax==20f)sensor.rangeMax=1000f;
-        }
-        static void Ranges(LogicPressureSensor __instance,ref NonLinearSlider.Range[] __result){
-            if(__instance.desiredState==Element.State.Gas && __instance.rangeMax==1000f && __instance.rangeMin==0f &&
-                __instance.GetComponent<KPrefabID>().PrefabTag==LogicPressureSensorGasConfig.ID)
-                __result=new[]{new NonLinearSlider.Range(70f,20f),new NonLinearSlider.Range(15f,100f),new NonLinearSlider.Range(15f,1000f)};
-        }
         static IEnumerable<CodeInstruction> ReplaceCalls(IEnumerable<CodeInstruction> source,MethodInfo original,string replacement,int expected){
             var list=new List<CodeInstruction>(source);
             if(original==null || list.FindAll(i=>i.Calls(original)).Count!=expected)

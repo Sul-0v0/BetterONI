@@ -48,6 +48,38 @@ namespace OxygenOptional {
             if(assign==null) return;
             h.Patch(AccessTools.DeclaredMethod(typeof(SearchUtil.NameDescSearchTermsCache),"Bind"),
                 postfix:new HarmonyMethod(typeof(BuildInitials),"Score"));
+            h.Patch(AccessTools.DeclaredMethod(typeof(SearchUtil),"MakeBuildingDefCache"),
+                postfix:new HarmonyMethod(typeof(BuildInitials),"RecipeAliases"));
+        }
+        // Use the same recipe source as the plan screen. In particular, a DLC
+        // can move these products to a different building. Never edit the def,
+        // another mod's term list or the list of recipes available for building.
+        static void RecipeAliases(BuildingDef __0,SearchUtil.BuildingDefCache __result) {
+            if(__0==null || __0.PrefabID!=ChemicalRefineryConfig.ID ||
+               Localization.GetCurrentLanguageCode()!="zh_klei" ||
+               __result==null || __result.nameDescSearchTerms==null ||
+               __result.recipes==null || __result.recipes.Count==0) return;
+            var recipes=new List<ComplexRecipe>();
+            BuildingDef.CollectFabricationRecipes(__0.PrefabID,recipes);
+            bool coolant=false,gel=false;
+            var coolantTag=SimHashes.SuperCoolant.CreateTag();
+            var gelTag=SimHashes.ViscoGel.CreateTag();
+            foreach(var recipe in recipes) {
+                if(recipe.results==null) continue;
+                foreach(var result in recipe.results) {
+                    if(result.material==coolantTag) coolant=true;
+                    if(result.material==gelTag) gel=true;
+                }
+            }
+            if(!coolant && !gel) return;
+            var cache=__result.nameDescSearchTerms;
+            var terms=cache.searchTerms==null?new List<string>():new List<string>(cache.searchTerms);
+            if(coolant) AddTerms(terms,"超冷 超冷液 超冷剂 CJLQY CJLQJ SUPERCOOLANT");
+            if(gel) AddTerms(terms,"黏胶 粘胶 黏性凝胶 粘性凝胶 黏性凝胶流体 VISCOGEL");
+            cache.searchTerms=terms;
+        }
+        static void AddTerms(List<string> terms,string words) {
+            foreach(string word in words.Split(' ')) if(!terms.Contains(word)) terms.Add(word);
         }
         // The installed bilingual catalog supplies names for the player's build and DLC.
         static Dictionary<string,string> ReadNames() {

@@ -86,8 +86,9 @@ namespace OxygenOptional {
             var b=(RectTransform)right.transform;
             a.anchorMin=Vector2.zero; a.anchorMax=new Vector2(.5f,1);
             b.anchorMin=new Vector2(.5f,0); b.anchorMax=Vector2.one;
-            a.offsetMin=new Vector2(7,1); a.offsetMax=new Vector2(-3,-1);
-            b.offsetMin=new Vector2(3,1); b.offsetMax=new Vector2(-7,-1);
+            // The native panel already provides the margins for the whole row.
+            a.offsetMin=new Vector2(0,1); a.offsetMax=new Vector2(-3,-1);
+            b.offsetMin=new Vector2(3,1); b.offsetMax=new Vector2(0,-1);
         }
         static void Update(FacadeSelectionPanel panel,bool reset) {
             var key=panel.SelectedBuildingDefID;

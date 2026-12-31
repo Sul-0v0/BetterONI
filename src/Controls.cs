@@ -147,14 +147,15 @@ namespace OxygenOptional {
             };
             return input;
         }
-        internal TMP_InputField Search(Transform p,float x,float y,float w) {
-            var input=Field(p,"Search",x,y,w,OptionLayout.SearchHeight,30,15,false);
+        internal TMP_InputField Search(Transform p,float x,float y,float w,float height=OptionLayout.SearchHeight) {
+            var input=Field(p,"Search",x,y,w,height,30,15,false);
             input.characterLimit=64;
             var rt=input.transform;
-            Box(rt,"Lens",9,8,13,13,Secondary,true);
-            Box(rt,"Center",11,10,9,9,Inset,true);
-            Line(rt,22,21,8,2,-45,Secondary);
-            input.placeholder=Text(input.textViewport,"搜索全部设置",0,0,w-60,28,15,Secondary);
+            float mid=height*.5f;
+            Box(rt,"Lens",9,mid-8,13,13,Secondary,true);
+            Box(rt,"Center",11,mid-6,9,9,Inset,true);
+            Line(rt,22,mid+5,8,2,-45,Secondary);
+            input.placeholder=Text(input.textViewport,"搜索全部设置",0,0,w-60,height-4,15,Secondary);
             input.ForceLabelUpdate();
             return input;
         }
