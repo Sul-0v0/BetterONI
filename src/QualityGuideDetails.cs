@@ -37,11 +37,11 @@ namespace OxygenOptional {
         // The slider below only simulates a dose rate at normal difficulty.
         void RadiationExample(Settings draft) {
             var o=Option.ByKey("RadiationThreshold");
-            int[] thresholds={o.Stock,draft.GetOrStock(o),o.Example};
-            var titles=new[]{"原版阈值","当前设置","推荐阈值"};
-            var root=Dialog("辐射接触反应",463,"按普通难度演示。实际阈值受难度倍率影响，反应仍遵循游戏原有计时。");
+            int[] thresholds={o.Stock,draft.GetOrStock(o)};
+            var titles=new[]{"原版阈值","当前设置"};
+            var root=Dialog("辐射接触反应",407,"按普通难度演示。实际阈值受难度倍率影响，反应仍遵循游戏原有计时。");
             QualityIcons.Tile(root,"Radiation",18,68,55);
-            Caption(root,"拖动吸收速率，比较三种设置下的反应条件。",89,62,533,32,17,Controls.Title,true);
+            Caption(root,"拖动吸收速率，对比原版和当前设置。",89,62,533,32,17,Controls.Title,true);
             Caption(root,"只调整不适动作的触发阈值，辐射剂量与辐射病照常计算。",89,95,533,30,15,Controls.Light);
             Controls.Box(root,"Rate",18,139,618,77,Controls.Inset);
             Caption(root,"模拟吸收速率",31,147,210,27,15,Controls.Light);
@@ -49,8 +49,8 @@ namespace OxygenOptional {
             Image fill;
             var slider=Controls.Track(root,24,174,604,out fill);
             fill.color=Controls.Adjusted;
-            var status=new TMP_Text[3];
-            for(int i=0;i<3;i++) {
+            var status=new TMP_Text[thresholds.Length];
+            for(int i=0;i<thresholds.Length;i++) {
                 int y=226+56*i;
                 Controls.Box(root,"Threshold",18,y,618,49,i==1?Controls.Selected:Controls.Card);
                 Caption(root,titles[i],33,y,157,49,16,Controls.Title,i==1);
@@ -60,7 +60,7 @@ namespace OxygenOptional {
             System.Action<float> refresh=delegate(float fraction) {
                 int rate=Mathf.RoundToInt(fraction*o.Max);
                 value.text=Rads(rate);
-                for(int i=0;i<3;i++) {
+                for(int i=0;i<thresholds.Length;i++) {
                     bool reached=rate>=thresholds[i];
                     status[i].text=MenuText.T(reached?"达到触发阈值":"未达到阈值");
                     status[i].color=reached?Controls.Tip:Controls.Success;

@@ -19,11 +19,10 @@ namespace OxygenOptional {
         MaterialSelectionPanel panel;
         MaterialSelector selector;
         TMP_InputField input;
-        TMP_Text title;
         OptionSlider slider;
         Image fill;
         Button reset;
-        bool wall,zh,editing;
+        bool wall,editing;
 
         static HarmonyMethod Hook(string name) {
             return new HarmonyMethod(typeof(TerrainMassUI),name){priority=Priority.Last};
@@ -109,20 +108,38 @@ namespace OxygenOptional {
         void Build(MaterialSelectionPanel target,TMP_FontAsset font) {
             panel=target;
             var lang=Localization.GetCurrentLanguageCode();
-            zh=lang!=null && lang.StartsWith("zh",System.StringComparison.OrdinalIgnoreCase);
+            bool zh=lang!=null && lang.StartsWith("zh",System.StringComparison.OrdinalIgnoreCase);
             var ui=new Controls(font);
+            const int pad=6,top=4,width=78,height=28,size=15,unit=26;
+            const int row=top+height,total=row+32;
             var layout=GetComponent<LayoutElement>();
-            layout.minHeight=layout.preferredHeight=69;
+            layout.minHeight=layout.preferredHeight=total;
             var bar=(RectTransform)transform;
-            bar.sizeDelta=new Vector2(0,69);
+            bar.sizeDelta=new Vector2(0,total);
             Controls.Stretch(Controls.Box(bar,"Background",0,0,0,0,Controls.Slate).rectTransform);
-            title=ui.Text(bar,"",9,0,160,31,15,Controls.Title,true);
-            title.enableAutoSizing=true;title.fontSizeMin=11;title.fontSizeMax=15;
-            StretchWidth(title.rectTransform,9,90);
-            reset=ui.Button(bar,"Reset",zh?"恢复默认":"Reset",0,3,78,26,Controls.Neutral,ResetAmount,14);
-            Right(reset.transform,5);
-            slider=Controls.Track(bar,0,32,160,out fill);
-            StretchWidth((RectTransform)slider.transform,6,104);
+            var title=ui.Text(bar,zh?"每格用量":"Mass per cell",0,top,0,height,size,Controls.Title,true);
+            title.enableAutoSizing=true;title.fontSizeMin=12;title.fontSizeMax=size;
+            StretchWidth(title.rectTransform,pad,2*width+3*pad);
+            reset=ui.Button(bar,"Reset",zh?"恢复默认":"Reset",0,top,width,height,Controls.Neutral,ResetAmount,size);
+            Right(reset.transform,pad);
+            reset.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(zh?
+                "恢复模组设置中的用量。已放置的蓝图不变。":"Restore the mass from mod settings. Existing plans keep their mass.");
+
+            // Keep the unit inside the field, outside the editable viewport.
+            input=ui.Number(bar,0,top,width);
+            ((RectTransform)input.transform).sizeDelta=new Vector2(width,height);
+            Right(input.transform,width+2*pad);
+            input.pointSize=size;
+            input.textViewport.sizeDelta=input.textComponent.rectTransform.sizeDelta=new Vector2(width-unit-4,height-4);
+            ui.Text(input.transform,"kg",width-unit,0,unit,height,size,Controls.Light);
+            input.characterLimit=6;
+            input.onValidateInput=delegate(string s,int pos,char c){return c>='0' && c<='9'?c:'\0';};
+            input.onSelect.AddListener(delegate {Edit(true);});
+            input.onDeselect.AddListener(delegate {Edit(false);});
+            input.onEndEdit.AddListener(Commit);
+
+            slider=Controls.Track(bar,0,row,160,out fill);
+            StretchWidth((RectTransform)slider.transform,pad,pad);
             foreach(RectTransform rt in slider.transform) {
                 float margin=rt.anchoredPosition.x;
                 StretchWidth(rt,margin,margin);
@@ -130,14 +147,6 @@ namespace OxygenOptional {
             slider.minValue=NaturalTerrainMass.Minimum;slider.maxValue=NaturalTerrainMass.Maximum;
             slider.wholeNumbers=true;
             slider.onValueChanged.AddListener(delegate(float v){Change(Mathf.RoundToInt(v));});
-            input=ui.Number(bar,0,30,65);
-            Right(input.transform,34);
-            input.characterLimit=6;
-            input.onValidateInput=delegate(string s,int pos,char c){return c>='0' && c<='9'?c:'\0';};
-            input.onSelect.AddListener(delegate {Edit(true);});
-            input.onDeselect.AddListener(delegate {Edit(false);});
-            input.onEndEdit.AddListener(Commit);
-            Right(ui.Text(bar,"kg",0,30,24,36,15,Controls.Label).transform,6);
         }
         void Edit(bool value) {
             if(editing==value)return;
@@ -168,8 +177,6 @@ namespace OxygenOptional {
         void Display() {
             bool manual=NaturalTerrainMass.IsManual(wall);
             int kg=NaturalTerrainMass.Get(wall);
-            title.text=zh?(manual?"每格用量 · 本次游戏":"每格用量 · 默认"):
-                (manual?"Mass per cell · Session":"Mass per cell · Default");
             fill.color=manual?Controls.Adjusted:Controls.Original;
             reset.interactable=manual;
             slider.SetValueWithoutNotify(kg);

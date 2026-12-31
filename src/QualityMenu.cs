@@ -214,7 +214,7 @@ namespace OxygenOptional {
                 NativeUI.Click(button);
                 button.onClick.AddListener(delegate{owner.ToggleFold(FoldId);});
                 QualityIcons.Tile(fold,Spec.Id,14,center-23,46);
-                int labelWidth=Spec.Id=="Radiation"?221:Spec.Id=="Drag"?366:Spec.Guide?423:468;
+                int labelWidth=Spec.Id=="Drag"?366:Spec.Guide?423:468;
                 locked=selected[0].ExpansionOnly && !DlcManager.IsExpansion1Active();
                 bool deferred=Spec.Id=="Drag" && DragAssist.Deferred;
                 title=FitLabel(owner.ui.Text(fold,"",74,locked || deferred?3:center-13.5f,labelWidth,27,19,Controls.Title,true),15);
@@ -223,28 +223,11 @@ namespace OxygenOptional {
                     FitLabel(owner.ui.Text(fold,locked?"需启用「眼冒金星！」扩展包":"由 Smart Drag Tool 接管。停用它并重启后，本组设置生效。",
                         74,29,labelWidth,23,14,locked?Controls.Secondary:Controls.Tip));
                 status=FitLabel(owner.ui.Text(fold,"",StatusLeft,0,650-StatusLeft,QHeader,15,Controls.Secondary,true));
-                if(Spec.Id=="Radiation" && !locked) {
-                    var o=Option.ByKey("RadiationThreshold");
-                    owner.ui.Button(root,"StockRate","原版 133",302,11,99,34,Controls.Neutral,
-                        delegate{ApplyRate(o,o.Stock);},14);
-                    owner.ui.Button(root,"SuggestedRate","推荐 480",409,11,109,34,Controls.Neutral,
-                        delegate{ApplyRate(o,o.Example);},14);
-                }
                 if(Spec.Guide) owner.GuideButton(root,Spec.Id,center);
-            }
-            void ApplyRate(Option o,int value) {
-                owner.Commit();
-                owner.ClearInvalid(o);
-                owner.draft.Set(o,value);
-                QualityRow row;
-                if(owner.qualityRows.TryGetValue(o.Key,out row)) row.Refresh(false);
-                UpdateHeader();
-                owner.Info();
-                if(owner.Filtering) owner.refilter=true;
             }
             internal void UpdateHeader() {
                 if(status==null || selected.Count==0) return;
-                title.text=MenuText.T(MenuText.English && Spec.Id=="Radiation"?Spec.Title:owner.QualityTitle(Spec.Title,selected[0]));
+                title.text=MenuText.T(owner.QualityTitle(Spec.Title,selected[0]));
                 int adjusted=0;
                 if(!locked) foreach(var option in selected)
                     if(owner.qualityMatches.Contains(option.Key) && owner.ChangedInView(option)) adjusted++;
@@ -319,7 +302,8 @@ namespace OxygenOptional {
                     Controls.Line(Root,362,h-.5f,654,1,0,Controls.Divider);
                 }
                 int edge=spec.Single?14:33,size=spec.Single?46:42;
-                if(o.Key=="TranslationFix" || o.Key=="ItemWeights")
+                if(o.Key=="TranslationFix" || o.Key=="ItemWeights" ||
+                   o.Key=="NaturalTileKg" || o.Key=="NaturalWallKg")
                     SectionView.TextTile(ui,Root,edge,(h-size)*.5f,size,o.Key=="TranslationFix");
                 else QualityIcons.Tile(Root,o.Key,edge,(h-size)*.5f,size);
                 bool liquid=o.Key=="LiquidAppearance";

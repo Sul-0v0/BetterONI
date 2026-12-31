@@ -230,10 +230,9 @@ namespace OxygenOptional {
             d["金色为待建，白色为可放置的预览，红色表示无法放置。"]="Gold marks a plan, white a valid placement and red a blocked placement.";
             d["原版阈值"]="Original";
             d["当前设置"]="Current setting";
-            d["推荐阈值"]="Recommended";
             d["辐射接触反应"]="Radiation Reaction";
             d["按普通难度演示。实际阈值受难度倍率影响，反应仍遵循游戏原有计时。"]="This example uses normal difficulty. Difficulty scales the threshold. The original reaction timer still applies.";
-            d["拖动吸收速率，比较三种设置下的反应条件。"]="Drag the rate to compare all three thresholds.";
+            d["拖动吸收速率，对比原版和当前设置。"]="Drag the slider to compare your setting with the default.";
             d["只调整不适动作的触发阈值，辐射剂量与辐射病照常计算。"]="Only the reaction changes. Radiation dose and sickness still work as usual.";
             d["模拟吸收速率"]="Simulated absorption";
             d["达到触发阈值"]="Threshold reached";
