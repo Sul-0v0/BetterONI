@@ -11,13 +11,14 @@ namespace OxygenOptional {
     // research, material selection, tool activation, copying and search order.
     internal sealed class FavoriteBuildings {
         const string FileName="building-favorites.json";
-        const int PageSize=4;
+        const int PageSize=5, Capacity=2*PageSize;
         static List<string> favorites;
         static FavoriteBuildings tray;
         readonly PlanScreen screen;
         readonly RectTransform root;
         readonly Button edit,previous,next;
         readonly TextMeshProUGUI caption,editLabel;
+        readonly ToolTip editTip;
         readonly Button[] slots=new Button[PageSize];
         readonly Image[] icons=new Image[PageSize];
         readonly ToolTip[] tips=new ToolTip[PageSize];
@@ -55,25 +56,29 @@ namespace OxygenOptional {
         FavoriteBuildings(PlanScreen plan) {
             screen=plan;
             var ui=new Controls(plan.PlanCategoryLabel.font);
-            var bar=Controls.Box(plan.buildingGroupsRoot,"OO-Favorites",0,-44,264,44,Controls.Slate);
+            // The root stays full height during the reveal. The title moves
+            // with the viewport, including the last frame of a collapse.
+            Transform frame=plan.PlanCategoryLabel.transform.parent;
+            if(frame==null || !frame.IsChildOf(plan.buildingGroupsRoot)) frame=plan.buildingGroupsRoot;
+            var bar=Controls.Box(frame,"OO-Favorites",0,0,264,40,Controls.Slate);
             bar.raycastTarget=true;
             root=bar.rectTransform;
             root.anchorMin=root.anchorMax=new Vector2(.5f,1);
-            root.pivot=new Vector2(.5f,1);
+            root.pivot=new Vector2(.5f,0);
             root.gameObject.AddComponent<LayoutElement>().ignoreLayout=true;
-            edit=ui.Button(root,"ToggleFavorite","收藏",4,4,52,36,Controls.Rose,Toggle,14);
+            edit=ui.Button(root,"ToggleFavorite","收藏",3,3,47,34,Controls.Rose,Toggle,14);
             editLabel=edit.GetComponentInChildren<TextMeshProUGUI>();
-            edit.gameObject.AddComponent<ToolTip>().SetSimpleTooltip("选中一种建筑即可收藏。再次选中后可将它移出收藏栏。");
-            caption=ui.Text(root,"选中建筑后点「收藏」",60,4,198,36,14,Controls.Light,false,TextAlignmentOptions.Center);
-            previous=ui.Button(root,"Previous","<",59,4,21,36,Controls.Neutral,delegate { Turn(-1); });
-            next=ui.Button(root,"Next",">",239,4,21,36,Controls.Neutral,delegate { Turn(1); });
+            editTip=edit.gameObject.AddComponent<ToolTip>();
+            caption=ui.Text(root,"选中建筑后点「收藏」",53,3,207,34,14,Controls.Light,false,TextAlignmentOptions.Center);
+            previous=ui.Button(root,"Previous","<",52,3,21,34,Controls.Neutral,delegate { Turn(-1); });
+            next=ui.Button(root,"Next",">",240,3,21,34,Controls.Neutral,delegate { Turn(1); });
             for(int i=0;i<PageSize;i++) {
                 int slot=i;
-                var button=ui.Button(root,"Favorite"+i,"",82+i*39,4,37,36,Controls.Neutral,
+                var button=ui.Button(root,"Favorite"+i,"",75+i*33,3,31,34,Controls.Neutral,
                     delegate { Select(slot); },16,ButtonTone.Toggle);
                 slots[i]=button;
                 tips[i]=button.gameObject.AddComponent<ToolTip>();
-                icons[i]=Controls.Box(button.transform,"Building",3,3,31,30,Controls.White);
+                icons[i]=Controls.Box(button.transform,"Building",2,3,27,28,Controls.White);
                 icons[i].preserveAspect=true;
             }
         }
@@ -96,17 +101,23 @@ namespace OxygenOptional {
                 }
             }
             visible.Clear();
+            // Preserve lists from versions without a cap. Removing an entry
+            // reveals the next available favorite without truncating the file.
             foreach(string id in favorites) {
                 BuildingDef def;
                 if(catalog.TryGetValue(id,out def) && Available(def)) visible.Add(def);
+                if(visible.Count==Capacity) break;
             }
             page=Mathf.Clamp(page,0,Math.Max(0,visible.Count-1)/PageSize);
-            edit.interactable=selected!=null;
             bool pinned=selected!=null && favorites.Contains(selected.PrefabID);
-            editLabel.text=pinned?"移除":"收藏";
+            bool full=favorites.Count>=Capacity;
+            edit.interactable=selected!=null && (pinned || !full);
+            editLabel.text=pinned?"移除":full?"已满":"收藏";
+            editTip.SetSimpleTooltip(pinned?"将选中的建筑移出收藏栏。":full?
+                "收藏上限为 10 个。请先移除已有收藏。":"选中一种建筑即可收藏，每页 5 个，最多 2 页。");
             edit.targetGraphic.color=pinned?Controls.Selected:Controls.Rose;
             caption.gameObject.SetActive(visible.Count==0);
-            caption.text=selected==null?"选中建筑后点「收藏」":"收藏当前建筑，方便下次建造";
+            caption.text=full?"当前存档没有可用的收藏":selected==null?"选中建筑后点「收藏」":"收藏当前建筑，方便下次建造";
             previous.gameObject.SetActive(visible.Count>PageSize);
             next.gameObject.SetActive(visible.Count>PageSize);
             for(int i=0;i<PageSize;i++) {
@@ -116,7 +127,7 @@ namespace OxygenOptional {
                 if(index>=visible.Count) continue;
                 var def=visible[index];
                 button.targetGraphic.color=selected==def?Controls.Rose:Controls.Neutral;
-                icons[i].sprite=def.GetUISprite();
+                NaturalTerrainArt.FavoriteIcon(icons[i],def);
                 tips[i].SetSimpleTooltip(STRINGS.UI.StripLinkFormatting(def.Name)+"\n选中建筑后可点「移除」取消收藏。");
             }
         }
@@ -131,7 +142,10 @@ namespace OxygenOptional {
                 return;
             var update=new List<string>(favorites);
             bool add=!update.Remove(selected.PrefabID);
-            if(add) update.Add(selected.PrefabID);
+            if(add) {
+                if(update.Count>=Capacity) return;
+                update.Add(selected.PrefabID);
+            }
             if(!BuildPreferences.Write(FileName,update)) return;
             favorites=update;
             if(add) page=visible.Count/PageSize;

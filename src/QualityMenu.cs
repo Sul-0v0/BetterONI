@@ -23,7 +23,7 @@ namespace OxygenOptional {
             new QualityGroup("Copy","复制设置",true,"CopyFacade","CopyRebuild"),
             new QualityGroup("Terrain","自然建造",true,"NaturalTile","NaturalTileKg","NaturalWall","NaturalWallKg"),
             Item("BuildPinyin"),Item("BulkHideIcons"),Item("EmptyBottles"),
-            Item("FallingSand"),Item("RememberToolFilters",false),
+            Item("FallingSand"),Item("RememberToolFilters"),
             new QualityGroup("Pod","打印舱",false,"PodGoals","LocateHijack"),
             new QualityGroup("Drag","框选辅助",true,"DragKeepVisible","DragRoomArea","DragFontPercent","DragTextContrast",
                 "DragTextRGB","DragTintRGB","DragEdgePan","DragEdgeRange","DragEdgeSpeed"),
@@ -159,8 +159,9 @@ namespace OxygenOptional {
             t.overflowMode=TextOverflowModes.Ellipsis;
             return t;
         }
+        static bool HasDetailButton(string key) { return key=="Drag" || key=="Light"; }
         void GuideButton(Transform p,string key,float centerY) {
-            if(key=="Drag") {
+            if(HasDetailButton(key)) {
                 ui.Button(p,"Guide","查看详细",StatusLeft-13-92,centerY-17,92,34,Controls.Neutral,delegate{ViewGuide(key);},15);
                 return;
             }
@@ -214,7 +215,7 @@ namespace OxygenOptional {
                 NativeUI.Click(button);
                 button.onClick.AddListener(delegate{owner.ToggleFold(FoldId);});
                 QualityIcons.Tile(fold,Spec.Id,14,center-23,46);
-                int labelWidth=Spec.Id=="Drag"?366:Spec.Guide?423:468;
+                int labelWidth=HasDetailButton(Spec.Id)?366:Spec.Guide?423:468;
                 locked=selected[0].ExpansionOnly && !DlcManager.IsExpansion1Active();
                 bool deferred=Spec.Id=="Drag" && DragAssist.Deferred;
                 title=FitLabel(owner.ui.Text(fold,"",74,locked || deferred?3:center-13.5f,labelWidth,27,19,Controls.Title,true),15);
@@ -407,7 +408,6 @@ namespace OxygenOptional {
                     case "ReturnSeconds": return "返回按钮时长";
                     case "SuitReturnSeconds": return "空闲时归还气压服";
                     case "MutantSeedChancePercent": return "基础收获几率";
-                    case "CritterHunger": return "小动物饥饿提醒";
                     case "RailDirection": return "轨道允许的运输方向";
                     default: return o.Name;
                 }
@@ -431,7 +431,6 @@ namespace OxygenOptional {
                         return "每次收获时单独判定";
                     case "MutantSeedAgriculture":
                         return s.Get("MutantSeedHarvest")==0?"可提前设置，开启「变异种子可收获」后生效。":o.Help;
-                    case "CritterHunger": return "可只保留小动物的饥饿状态，复制人的饥饿警报照常显示。";
                     case "StationOrders":
                         if(s.Get("StationOrders")!=s.Get("StationInventory")) return "沿用旧设置。点击开关可同时启用订单和库存核对。";
                         return "手动下单生产，可用库存会扣除已预留数量。";
@@ -469,7 +468,7 @@ namespace OxygenOptional {
                 bool on=Value!=1 || (pair && owner.draft.Get("StationInventory")==0);
                 if(pair) owner.draft.Set("StationInventory",on?1:0);
                 Set(on?1:0,false);
-                NativeUI.PlayToggle(o.Key=="CritterHunger"?!on:on);
+                NativeUI.PlayToggle(on);
             }
             void Set(int value,bool sliding) {
                 if(inactive)return;
@@ -503,7 +502,6 @@ namespace OxygenOptional {
                         var ink=changed?owner.QualityAccent:Controls.Secondary;
                         if(o.Key=="StationOrders" && v!=owner.draft.Get("StationInventory"))
                             toggle.Mixed(v==1?"仅订单":"仅库存",ink);
-                        else if(o.Key=="CritterHunger") toggle.Set(v==0,ink,v==0?"显示通知":"仅留状态");
                         else if(waiting && !inactive) toggle.Set(v==1,ink,v==1?"预设开启":"预设关闭");
                         else toggle.Set(v==1,ink);
                     } else if(tintReset!=null) {

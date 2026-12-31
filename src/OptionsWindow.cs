@@ -110,7 +110,10 @@ namespace OxygenOptional {
             if(previous==null) {
                 session=new OptionsSession(Entry.Running);
                 data=CategoryNavigation.ForSection(false,Entry.Available);
-                OrderPowerMenu();
+                OrderGroups(Categories.Power,"ManualGenerator","Wire","WireRefined","WireRubber","HighWattageWire",
+                    "WireRefinedHighWattage","Battery","BatteryMedium","BatterySmart","BatteryModule",
+                    "PowerTransformerSmall","PowerTransformer");
+                OrderGroups(Categories.Resources,"MiningPercent");
                 quality=CategoryNavigation.ForSection(true,Entry.Available);
                 nav=quality;
             } else {
@@ -514,11 +517,13 @@ namespace OxygenOptional {
                     ratios=Controls.Rect(Root,"MaterialRatios",244,0,296,52);
                     ui.Text(ratios,pair==null?(MenuText.English?"Scale":"原配比"):(MenuText.English?"Both sizes":"大小舱同步"),
                         0,0,pair==null?44:86,52,14,Controls.Light);
-                    int column=0;
+                    int x=pair==null?48:86;
                     foreach(int pct in pair==null?new[]{50,100,150,200,300,400}:new[]{50,100,200,500,1000}) {
                         int n=pct;
-                        string text=(n/100m).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+"×";
-                        ui.Button(ratios,"Ratio"+n,text,(pair==null?47:89)+41*column++,9,38,34,Controls.Neutral,delegate{owner.SetRatios(n,pair);},13);
+                        string text=(n/100m).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+"x";
+                        int width=text.Length>2?46:34;
+                        ui.Button(ratios,"Ratio"+n,text,x,9,width,34,Controls.Neutral,delegate{owner.SetRatios(n,pair);},13);
+                        x+=width+4;
                     }
                 }
             }
@@ -564,6 +569,8 @@ namespace OxygenOptional {
                     summary.text=MenuText.T(adjusted>0?stock+"  →  "+o.Display(value):ratios!=null && style.IsOpen?stock:o.Parameter+"   "+stock);
                 } else if(MenuText.English && Count>1) {
                     summary.text=adjusted>0?adjusted+" / "+Count+" changed":Count+" settings";
+                } else if(ratios!=null && Count>1) {
+                    summary.text=adjusted>0?"已调 "+adjusted+" / "+Count+" 项":"共 "+Count+" 项";
                 } else summary.text=MenuText.T(adjusted>0?"已调整 "+adjusted+" / "+Count+" 项":
                     Count>1?o.Parameter+" · "+Option.All[items[start+1]].Parameter+(Count>2?" 等 "+Count+" 项":""):o.Parameter);
             }
@@ -600,11 +607,12 @@ namespace OxygenOptional {
                 int height=OptionLayout.RowHeight(o.GroupId);
                 Transform card=Controls.Rect(parent,"Row"+i,0,0,712,height);
                 Card=card.gameObject;
-                // Use the same two columns for a single parameter and every child
-                // of a multi-parameter card. Titles and icons live in the header.
                 int center=(height-8)/2;
                 Controls.Box(card,"Parameter",8,0,696,height-8,Controls.Card);
-                Controls.Line(card,210,center,1,height-38,0,Controls.Divider);
+                // Only geyser rows have their own picture. Keep the full label width
+                // and the original layout when there is no sprite to display.
+                int inset=Icon(card,o.ParameterIcon,60,center-22,44)?52:0;
+                Controls.Line(card,210+inset,center,1,height-38,0,Controls.Divider);
                 check=ui.Button(card,"Toggle","",24,center-13,26,26,Controls.Rose,Toggle,tone:ButtonTone.Toggle);
                 tick=Controls.Rect(check.transform,"Tick",0,0,26,26);
                 var sprite=Assets.GetSprite("iconCheckmark01") ?? Assets.GetSprite("check");
@@ -613,14 +621,14 @@ namespace OxygenOptional {
                     mark.sprite=sprite;
                     mark.preserveAspect=true;
                 } else ui.Text(tick,"✓",0,0,26,26,18,Controls.Label,true,TextAlignmentOptions.Center);
-                var name=ui.Text(card,o.Parameter,62,center-29,141,31,18,Controls.Title,true);
+                var name=ui.Text(card,o.Parameter,62+inset,center-29,141,31,18,Controls.Title,true);
                 name.enableAutoSizing=true; name.fontSizeMin=MenuText.English?11:14; name.fontSizeMax=18;
                 if(MenuText.English && name.text.Length>22) {
                     name.textWrappingMode=TextWrappingModes.Normal;
                     name.fontSizeMax=13;
                 }
                 name.overflowMode=TextOverflowModes.Ellipsis;
-                stock=ui.Text(card,"",62,center+2,141,24,14,Controls.Secondary);
+                stock=ui.Text(card,"",62+inset,center+2,141,24,14,Controls.Secondary);
                 stock.enableAutoSizing=true; stock.fontSizeMin=11; stock.fontSizeMax=14;
                 stock.overflowMode=TextOverflowModes.Ellipsis;
                 if(!o.IsQuality && !inactive) {
@@ -644,9 +652,10 @@ namespace OxygenOptional {
                 if(o.IsToggle) {
                     unit=ui.Button(card,"State","开关",326,14,254,38,Controls.Rose,Toggle,tone:ButtonTone.Toggle);
                 } else {
-                    const int start=279, width=348, top=6, track=43;
-                    const int fieldWidth=145, plusX=start+48+fieldWidth;
-                    const int unitWidth=start+width-(plusX+42);
+                    const int top=6, track=43;
+                    int start=279+inset, width=348-inset;
+                    int fieldWidth=145-inset/2, plusX=start+48+fieldWidth;
+                    int unitWidth=start+width-(plusX+42);
                     var minus=ui.Button(card,"Minus","−",start,top,36,36,Controls.Neutral,delegate{ Step(-1); },22);
                     input=ui.Number(card,start+42,top,fieldWidth);
                     input.onValueChanged.AddListener(delegate(string value) {
@@ -664,11 +673,11 @@ namespace OxygenOptional {
                         Set(o.At(f),true);
                     });
                     slider.Released=delegate { slider.SetValueWithoutNotify(o.Position(Value)); };
-                    left=ui.Text(card,"",214,track-2,64,36,14,Controls.Secondary,true,TextAlignmentOptions.Center);
+                    left=ui.Text(card,"",214+inset,track-2,64,36,14,Controls.Secondary,true,TextAlignmentOptions.Center);
                     right=ui.Text(card,"",631,track-2,64,36,14,Controls.Secondary,true,TextAlignmentOptions.Center);
                     if(inactive) { minus.interactable=plus.interactable=slider.interactable=input.interactable=false; }
                 }
-                help=ui.Text(Card.transform,o.Help,218,height-OptionLayout.BuildingRow+(o.IsToggle?56:70),474,22,14,Controls.Light,false,TextAlignmentOptions.Center);
+                help=ui.Text(Card.transform,o.Help,218+inset,height-OptionLayout.BuildingRow+(o.IsToggle?56:70),474-inset,22,14,Controls.Light,false,TextAlignmentOptions.Center);
                 help.enableAutoSizing=true; help.fontSizeMin=12; help.fontSizeMax=14;
                 help.overflowMode=TextOverflowModes.Ellipsis;
                 if(inactive) check.interactable=false;
@@ -677,9 +686,6 @@ namespace OxygenOptional {
             }
             internal static bool Icon(Transform card,string id,int x,int y,int size) {
                 if(string.IsNullOrEmpty(id)) return false;
-                if(id=="SpringGas") id="GasVent";
-                if(id=="SpringLiquid") id="LiquidVent";
-                if(id=="SpringVolcano") id="Magma";
                 var tile=Controls.Panel(card,"Tile",x,y,size,size,Controls.Tile).transform.parent;
                 if(QualityIcons.Place(tile,id,0,0,size)) return true;
                 tile.gameObject.SetActive(false);

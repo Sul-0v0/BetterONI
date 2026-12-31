@@ -152,7 +152,7 @@ namespace OxygenOptional {
             { "BuildFavorites", BuildAliases+"建造偏好 收藏栏 固定 常用建筑 Favorites" },
             { "RememberToolFilters", "挖掘 拆除 拆解 筛选偏好 背景墙 植物" },
             { "WireLocator", "电力 电线 导线 电线桥 接合板 额定功率 过载 定位" },
-            { "HighGasOverlay", "氧气概览 气体概览 气压 金色斜纹 白框 耳膜破裂" },
+            { "HighGasOverlay", "氧气概览 气体概览 气压 淡红色虚线 范围框 金色斜纹 白框 耳膜破裂" },
             { "FilterOutlets", "气体筛选器 液体筛选器 排出口 管道 筛选输出" },
             { "CritterSpecies", "计数 混养 蛋 动物 自动化 信号 成体 幼体 成年 幼年 全选" },
             { "LoaderRedStop", "自动化 固体运输 信号 红色 停收 机械臂" },
@@ -175,7 +175,7 @@ namespace OxygenOptional {
             { "LiquidSensorMaxKg", "自动化 逻辑 水压传感器 液压传感器高压量程" },
             { "BuildPinyin", BuildAliases+"建造工具 乳化器 超冷 黏胶 "+Alias("GlassTile")+" "+Alias("ExteriorWall") },
             { "BulkHideIcons", BuildAliases+"建造工具" },
-            { "CritterHunger", "通知与警报" },
+            { "CritterHunger", "通知与警报 关闭小动物饥饿提醒 仅留状态" },
             { "ParticleInjury", "通知与警报" },
             { "RenameWorld", "星图显示" },
             { "EngineIcons", "星图显示" },
@@ -230,7 +230,7 @@ namespace OxygenOptional {
                 if(o.Key.EndsWith("RecipeTimePercent",StringComparison.Ordinal)) extra="制作时间 工时 倍率";
                 if(o.Category==Categories.Springs) {
                     extra="超压阈值 停喷 喷发压力 "+(o.BuildingId=="SpringGas"?"喷口":"");
-                    building=Alias("GeyserGeneric_"+o.Key.Substring(Option.SpringPrefix.Length));
+                    building=Alias(o.ParameterIcon);
                 }
                 bool matches=true;
                 foreach(string term in terms) {

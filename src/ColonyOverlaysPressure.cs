@@ -4,16 +4,15 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace OxygenOptional {
-    internal sealed class GasHatching {
+    internal sealed class GasRange {
         readonly GasCoverage coverage=new GasCoverage();
-        readonly List<GasHatchGraphic> batches=new List<GasHatchGraphic>();
+        readonly List<GasRangeGraphic> batches=new List<GasRangeGraphic>();
         RectTransform root;
-        int world=-1,left,right,bottom,top;
+        int world=-1,left,right,bottom,top,revision;
         float nextCheck;
         Vector2 lastOrigin;
         float lastZoom;
-        int density;
-        Texture2D hatch;
+        readonly Texture2D[] tiles=new Texture2D[GasCoverage.MaskCount];
         internal void Hide() {
             if(world==-1) return;
             world=-1;
@@ -21,7 +20,7 @@ namespace OxygenOptional {
         }
         internal void Dispose() {
             if(root!=null) UnityEngine.Object.Destroy(root.gameObject);
-            if(hatch!=null) UnityEngine.Object.Destroy(hatch);
+            foreach(var tile in tiles) if(tile!=null) UnityEngine.Object.Destroy(tile);
         }
 
         // PressureMonitor tests strictly greater than four kilograms of *gas*.
@@ -34,8 +33,11 @@ namespace OxygenOptional {
             bool moved=id!=world || l<=left && left>0 || r>=right && right<width ||
                 b<=bottom && bottom>0 || t>=top && top<height ||
                 right-left>r-l+16 || top-bottom>t-b+16;
-            if(!moved && Time.unscaledTime<nextCheck) return false;
-            nextCheck=Time.unscaledTime+.125f;
+            // Never wait for a timer after a simulation step. The fallback
+            // also covers visibility changes and edits while paused.
+            if(!moved && revision==ColonyOverlays.GridRevision && Time.unscaledTime<nextCheck) return false;
+            revision=ColonyOverlays.GridRevision;
+            nextCheck=Time.unscaledTime+.25f;
             if(moved) {
                 world=id;
                 left=Math.Max(0,l-4); right=Math.Min(width,r+4);
@@ -66,7 +68,7 @@ namespace OxygenOptional {
                 Grid.WidthInCells<=0 || Grid.HeightInCells<=0) { Hide(); return; }
             bool changed=Scan(ClusterManager.Instance.activeWorldId,Grid.WidthInCells,Grid.HeightInCells);
             if(world<0) return;
-            if(coverage.spans.Count==0) {
+            if(coverage.Empty) {
                 if(changed && root!=null && root.gameObject.activeSelf) root.gameObject.SetActive(false);
                 return;
             }
@@ -96,38 +98,50 @@ namespace OxygenOptional {
                 root.localScale=new Vector3(zoom,zoom,1);
                 lastZoom=zoom;
             }
-            // Whole periods per cell prevent the pattern sliding as we zoom.
-            int repeats=zoom>96?4:zoom>48?2:1;
-            if(!changed && density==repeats) return;
-            density=repeats;
-            if(hatch==null) hatch=MakeHatch();
+            if(!changed) return;
             int n=0;
-            for(int i=0;i<coverage.spans.Count;i+=GasHatchGraphic.Limit,n++) {
-                if(n==batches.Count) {
-                    var rt=Controls.Rect(root,"Pressure",0,0,Grid.WidthInCells,Grid.HeightInCells);
-                    rt.pivot=rt.anchorMin=rt.anchorMax=Vector2.zero;
-                    rt.anchoredPosition=Vector2.zero;
-                    batches.Add(rt.gameObject.AddComponent<GasHatchGraphic>());
+            for(int mask=0;mask<tiles.Length;mask++) {
+                var runs=coverage.spans[mask];
+                if(runs.Count==0) continue;
+                if(tiles[mask]==null) tiles[mask]=MakeTile(mask);
+                for(int i=0;i<runs.Count;i+=GasRangeGraphic.Limit,n++) {
+                    if(n==batches.Count) {
+                        var rt=Controls.Rect(root,"Pressure",0,0,Grid.WidthInCells,Grid.HeightInCells);
+                        rt.pivot=rt.anchorMin=rt.anchorMax=Vector2.zero;
+                        rt.anchoredPosition=Vector2.zero;
+                        batches.Add(rt.gameObject.AddComponent<GasRangeGraphic>());
+                    }
+                    batches[n].Show(runs,i,tiles[mask],mask);
                 }
-                batches[n].Show(coverage.spans,i,hatch,repeats);
             }
             for(;n<batches.Count;n++) batches[n].gameObject.SetActive(false);
         }
 
-        // A narrow amber stripe with a soft shadow stays visible over both
-        // cyan and red breathing bands. Keep the rest of each period clear.
-        static Texture2D MakeHatch() {
-            var pixels=new Color32[64];
-            for(int i=0;i<pixels.Length;i++) {
-                float d=Mathf.Abs(i-31.5f);
-                float stripe=Mathf.Clamp01((5.5f-d)/2.5f);
-                float shadow=Mathf.Clamp01((8.5f-d)/3f);
-                pixels[i]=Color.Lerp(new Color(.19f,.11f,.09f,.21f*shadow),
-                    new Color(1f,.82f,.37f,.48f),stripe);
+        // Two dashes per tile. Use the strongest coverage at a corner so
+        // intersecting borders and grid dots never compound their opacity.
+        static float Dash(float d) {
+            return Mathf.Clamp01((.134f-Math.Min(d,.5f-d))*70f);
+        }
+        static float Fade(float d) {
+            return d>=.125f?0f:(float)Math.Pow(1-8*d,1.32);
+        }
+        static Texture2D MakeTile(int mask) {
+            const int size=64;
+            var pixels=new Color32[size*size];
+            for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
+                float u=(x+.5f)/size, v=(y+.5f)/size;
+                float dx=Math.Min(u,1-u), dy=Math.Min(v,1-v);
+                float vertical=(mask & (u<.5f?GasCoverage.Left:GasCoverage.Right))!=0?Fade(dx)*Dash(dy):0;
+                float horizontal=(mask & (v<.5f?GasCoverage.Bottom:GasCoverage.Top))!=0?Fade(dy)*Dash(dx):0;
+                float dot=.5f*Mathf.Clamp01((.064f-(float)Math.Sqrt(dx*dx+dy*dy))*60f);
+                float a=Math.Max(dot,Math.Max(vertical,horizontal));
+                pixels[y*size+x]=new Color(1f,(153+19*a)/255f,(159+14*a)/255f,.10f+.90f*a);
             }
-            var texture=new Texture2D(pixels.Length,1,TextureFormat.RGBA32,true);
-            texture.name="OO-PressureHatch";
-            texture.wrapMode=TextureWrapMode.Repeat;
+            var texture=new Texture2D(size,size,TextureFormat.RGBA32,true);
+            texture.name="OO-PressureRange-"+mask;
+            // A span can repeat only along an axis without exposed ends.
+            // Mirror prevents the opposite edge bleeding in at other scales.
+            texture.wrapMode=TextureWrapMode.Mirror;
             texture.filterMode=FilterMode.Trilinear;
             texture.SetPixels32(pixels);
             texture.Apply(true,true);
@@ -136,16 +150,16 @@ namespace OxygenOptional {
     }
 
     // Stay below Unity UI's 65,000 vertex ceiling even in a checkerboard.
-    internal sealed class GasHatchGraphic : Graphic {
+    internal sealed class GasRangeGraphic : Graphic {
         internal const int Limit=15000;
         List<GasCoverage.Span> spans;
-        Texture hatch;
-        int start,density;
-        public override Texture mainTexture { get { return hatch!=null?hatch:base.mainTexture; } }
-        internal void Show(List<GasCoverage.Span> runs,int offset,Texture texture,int repeats) {
+        Texture tile;
+        int start,mask=-1;
+        public override Texture mainTexture { get { return tile!=null?tile:base.mainTexture; } }
+        internal void Show(List<GasCoverage.Span> runs,int offset,Texture texture,int edges) {
             raycastTarget=false;
-            spans=runs; start=offset; density=repeats;
-            if(hatch!=texture) { hatch=texture; SetMaterialDirty(); }
+            spans=runs; start=offset;
+            if(mask!=edges || tile!=texture) { mask=edges; tile=texture; SetMaterialDirty(); }
             if(!gameObject.activeSelf) gameObject.SetActive(true);
             SetVerticesDirty();
         }
@@ -157,12 +171,11 @@ namespace OxygenOptional {
             for(int i=start;i<end;i++) {
                 var s=spans[i];
                 int v=mesh.currentVertCount;
-                float u=(s.right-s.x)*density;
-                float rise=(s.top-s.y)*density;
-                mesh.AddVert(new Vector3(s.x,s.y),tint,new Vector2(0,.5f));
-                mesh.AddVert(new Vector3(s.x,s.top),tint,new Vector2(-rise,.5f));
-                mesh.AddVert(new Vector3(s.right,s.top),tint,new Vector2(u-rise,.5f));
-                mesh.AddVert(new Vector3(s.right,s.y),tint,new Vector2(u,.5f));
+                float w=s.right-s.x,h=s.top-s.y;
+                mesh.AddVert(new Vector3(s.x,s.y),tint,Vector2.zero);
+                mesh.AddVert(new Vector3(s.x,s.top),tint,new Vector2(0,h));
+                mesh.AddVert(new Vector3(s.right,s.top),tint,new Vector2(w,h));
+                mesh.AddVert(new Vector3(s.right,s.y),tint,new Vector2(w,0));
                 mesh.AddTriangle(v,v+1,v+2);
                 mesh.AddTriangle(v,v+2,v+3);
             }

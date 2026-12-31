@@ -4,6 +4,8 @@ using TMPro;
 
 namespace OxygenOptional {
     internal static class SectionView {
+        // Steam's public version is independent of the internal build number.
+        const string SteamVersion="v0.10";
         static Sprite brand,qualityIcon,dataIcon,adjustmentDot;
 
         // Cache the small embedded images across window opens. The button under
@@ -33,7 +35,8 @@ namespace OxygenOptional {
         }
         internal static void Brand(Controls ui,Transform panel) {
             Glyph(panel,"BrandIcon",ref brand,17,13,30);
-            ui.Text(panel,Entry.DisplayName,53,1,124,52,19.5f,Controls.Title,true);
+            string title=MenuText.T(Entry.DisplayName)+" | "+SteamVersion+(MenuText.English?" Beta":" 测试版");
+            ui.Text(panel,title,53,1,360,52,19.5f,Controls.Title,true);
         }
 
         internal static void SectionIcon(Transform parent,bool quality,int x,int y,int size) {

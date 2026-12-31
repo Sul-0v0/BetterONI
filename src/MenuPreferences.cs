@@ -12,7 +12,7 @@ namespace OxygenOptional {
         internal sealed class Mode {
             public bool Single;
             public bool First;
-            public bool Animate=true;
+            public bool Animate;
             internal Mode Copy() { return (Mode)MemberwiseClone(); }
         }
         public Mode Quality=new Mode();

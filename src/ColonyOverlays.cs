@@ -27,6 +27,16 @@ namespace OxygenOptional {
                     new[]{typeof(OverlayModes.Mode),typeof(bool)}),
                     prefix:new HarmonyMethod(typeof(ColonyOverlays),"OxygenLegend"){priority=Priority.Last});
             });
+            // The simulation can publish several grid updates in one render
+            // frame. Only flag the change here and read the latest grid once.
+            if(pressure) Entry.Attempt("pressure grid updates",delegate {
+                h.Patch(AccessTools.DeclaredMethod(typeof(World),"UpdateCellInfo"),
+                    postfix:new HarmonyMethod(typeof(ColonyOverlays),"CellsUpdated"));
+            });
+        }
+        internal static int GridRevision { get; private set; }
+        static void CellsUpdated(bool __runOriginal) {
+            if(__runOriginal) unchecked { GridRevision++; }
         }
 
         static FieldInfo circuits,bridges,wires;
@@ -136,9 +146,11 @@ namespace OxygenOptional {
             view.oxygen=__0;
             var filters=__0.legendFilters;
             if(filters!=null) foreach(var item in filters) if(item!=null && item.name==GasKey) return;
-            Strings.Add("STRINGS.UI.TOOLS.FILTERLAYERS."+GasKey+".NAME","高压气体");
+            bool zh=Localization.GetCurrentLanguageCode()=="zh_klei";
+            Strings.Add("STRINGS.UI.TOOLS.FILTERLAYERS."+GasKey+".NAME",zh?"高压气体":"High Pressure");
             Strings.Add("STRINGS.UI.TOOLS.FILTERLAYERS."+GasKey+".TOOLTIP",
-                "金色斜纹表示该格气体超过 4 千克。复制人是否受伤还取决于暴露时间和防护。");
+                zh?"淡红虚线圈出每格气体超过 4 千克的区域。复制人是否受伤还取决于暴露时间和防护。":
+                   "Pink dashes outline gas above 4 kg per tile. Injury risk also depends on protection and exposure time.");
             Array.Resize(ref filters,filters==null?1:filters.Length+1);
             filters[filters.Length-1]=new ToolParameterMenu.ToggleData(GasKey,ToolParameterMenu.ToggleState.Off,true);
             __0.legendFilters=filters;
@@ -157,7 +169,7 @@ namespace OxygenOptional {
         internal OverlayModes.Mode oxygen;
         FilterOutletLabels outlets;
         bool showPressure;
-        GasHatching pressure;
+        GasRange pressure;
         internal void Initialize(OverlayScreen owner,bool labels,bool gas) {
             screen=owner;
             showPressure=gas;
@@ -178,7 +190,7 @@ namespace OxygenOptional {
             var mode=screen.GetMode();
             if(outlets!=null && mode!=OverlayModes.Oxygen.ID) outlets.Update(mode);
             if(mode==OverlayModes.Oxygen.ID && ColonyOverlays.PressureOn(oxygen)) {
-                if(pressure==null) pressure=new GasHatching();
+                if(pressure==null) pressure=new GasRange();
                 pressure.Update();
             } else if(pressure!=null) pressure.Hide();
         }

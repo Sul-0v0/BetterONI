@@ -81,7 +81,10 @@ namespace OxygenOptional {
                 CheckFilters(inventory,true,false);
                 CheckFilters(liquid,true,false); // inactive master with retained liquid choices
                 CheckFilters(gas,true,false);    // child alone changes the grouped row
-                // A switch can start on, display the inverse of its stored value or keep a dormant preset.
+                var hunger=Option.ByKey("CritterHunger");
+                Check(hunger.Stock==0 && hunger.Example==1 && draft.GetOrStock(hunger)==0,
+                    "critter notification removal is opt-in");
+                // Include default-on switches and dormant presets in the same filter checks.
                 foreach(string key in new[]{"CopyFacade","DragKeepVisible","CritterHunger","ParticleInjury","DragEdgeRange","RailDirection"}) {
                     var setting=Option.ByKey(key);
                     CheckFilters(setting,false,false);

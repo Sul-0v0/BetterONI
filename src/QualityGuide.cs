@@ -123,7 +123,7 @@ namespace OxygenOptional {
                 night=Option.ByKey("NightLightPercent").Example;
                 glare=Option.ByKey("LampGlarePercent").Example;
             }
-            var root=Dialog("光线修改",460,"滑块在同一房间的实机截图之间渐变。照明范围和勒克斯值不变。",true);
+            var root=Dialog("光线修改",460,"滑块在同一房间的实机截图之间渐变。照明范围和勒克斯值不变。",apply:true,details:true);
             ui.Text(root,"原版夜晚",14,51,308,38,15,Controls.Light,true,Center);
             ui.Text(root,"调整后",332,51,308,38,15,Controls.Success,true,Center);
             var original=Lamp(root,"Night");
@@ -291,7 +291,7 @@ namespace OxygenOptional {
             var keys=new[]{"Facade","Material","Favorites"};
             var titles=new[]{"记住默认外观","记住默认建材","收藏常用建筑"};
             var actions=new[]{"选外观，点「设为默认」","选材后点「设为默认建材」","选中砖块，点左上角「收藏」"};
-            var results=new[]{"再造干板墙时沿用外观","再造梯子时沿用建材","点收藏栏图标即可建造"};
+            var results=new[]{"再造干板墙时沿用外观","再造梯子时沿用建材","每页 5 个，最多 2 页"};
             for(int i=0;i<keys.Length;i++) {
                 int x=18+210*i;
                 Caption(root,titles[i],x,59,198,32,17,Controls.Title,true,Center);
@@ -324,14 +324,15 @@ namespace OxygenOptional {
             Caption(root,"白色箭头指向当前选中的部件。继续点击可循环查看。",18,532,618,30,15,Controls.Light,false,Center);
         }
         void PressureExample() {
-            var root=Dialog("高压气体概览",461,"底色仍表示能否呼吸。受伤风险还与防护和暴露时间有关。",details:true);
+            var root=Dialog("高压气体概览",461,"在氧气概览勾选「高压气体」即可显示。",details:true);
             Photo(root,"GasKey",18,63,268,52);
-            Caption(root,"在氧气概览勾选「高压气体」",306,62,330,27,17,Controls.Title,true);
-            Caption(root,"每格超过 4 千克才显示金色斜纹。",306,89,330,27,16,Controls.Tip,true);
+            var pink=Controls.RGB(255,170,174);
+            Caption(root,"淡红虚线圈出每格超过 4 千克的气体",302,59,337,30,18,pink,true);
+            Caption(root,"气体流动时，虚线跟着高压区域移动。",302,90,337,28,16,Controls.Label);
             Photo(root,"HighGas",18,130,618,204);
-            Caption(root,"氢气  6 千克/格",18,343,206,36,16,Controls.Tip,true,Center);
+            Caption(root,"氢气  6 千克/格",18,343,206,36,16,pink,true,Center);
             Caption(root,"氧气  4 千克/格",224,343,206,36,16,Controls.Label,true,Center);
-            Caption(root,"氧气  4.01 千克/格",430,343,206,36,16,Controls.Tip,true,Center);
+            Caption(root,"氧气  局部 4.01 千克/格",430,343,206,36,16,pink,true,Center);
         }
         void SpeciesExample() {
             var root=Dialog("小动物传感器物种筛选",657,"默认全选，按原版规则计数。全部取消后计 0，勾选最上方一项可恢复全选。",details:true);
@@ -341,11 +342,25 @@ namespace OxygenOptional {
             Photo(root,"Species",34,131,271,455);
             Photo(root,"Counts",350,131,271,455);
         }
+        void ToolFilterExample() {
+            var root=Dialog("记住工具筛选",489,"概览中的临时筛选不会覆盖已保存的选择。",details:true);
+            string suffix=MenuText.English?"En":"";
+            Caption(root,"挖掘和拆除分别记住上次的筛选",18,59,618,35,21,Controls.Title,true,Center);
+            Caption(root,"切换工具或重启游戏后自动恢复，不用重新勾选。",18,94,618,30,17,Controls.Success,true,Center);
+            Controls.Line(root,327,138,616,1,0,Controls.Divider);
+            Caption(root,"重启后 · 挖掘",18,152,303,30,17,Controls.Label,true,Center);
+            Caption(root,"重启后 · 拆除",333,152,303,30,17,Controls.Label,true,Center);
+            Photo(root,"DigFilters"+suffix,59,188,221,226);
+            Photo(root,"DeconstructFilters"+suffix,374,188,221,226);
+        }
         void Examples(string key,Settings draft) {
             RectTransform root;
             switch(key) {
             case "Build":
                 BuildExamples();
+                break;
+            case "RememberToolFilters":
+                ToolFilterExample();
                 break;
             case "FilterOutlets":
                 root=Dialog("筛选器出口标注",422,"清空筛选后，绿色出口会显示「全部气体」或「全部液体」。",details:true);
@@ -394,9 +409,9 @@ namespace OxygenOptional {
                 break;
             case "Notify":
                 bool particle=Entry.Available(Option.ByKey("ParticleInjury"));
-                Steps("通知与警报","关闭小动物饥饿提醒后，复制人的饥饿警报照常显示。",264,
+                Steps("通知与警报","默认保留小动物的饥饿提醒。开启后，复制人的饥饿警报仍照常显示。",264,
                     particle?new[]{"Hunger","Notify"}:new[]{"Hunger"},
-                    new Example("CritterHunger","小动物饥饿提醒","选择「仅留状态」","保留饥饿状态，省去左侧通知"),
+                    new Example("CritterHunger",Option.ByKey("CritterHunger").Name,"开启后遇到饥饿的小动物","保留饥饿状态，省去左侧通知"),
                     particle?new Example("ParticleInjury","高能粒子击伤提醒","同一人 8 秒内多次被击伤","合并提醒，点击可定位受伤者"):null);
                 break;
             case "Idle":

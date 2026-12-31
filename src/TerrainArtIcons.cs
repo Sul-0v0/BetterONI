@@ -30,8 +30,8 @@ namespace OxygenOptional {
                 return icons[i]=sprite;
             }
         }
-        // Stock plan buttons and the default facade use different sprite
-        // sources. Only replace the two temporary building IDs at binding time.
+        // Construction menus use live game art. The settings and in-world
+        // blueprints keep their separate sandstone and granite outlines.
         internal static void InstallIcons(Harmony h) {
             h.Patch(AccessTools.DeclaredMethod(typeof(PlanBuildingToggle),"Config"),
                 postfix:new HarmonyMethod(typeof(NaturalTerrainArt),"PlanIcon"){priority=Priority.Last});
@@ -39,29 +39,71 @@ namespace OxygenOptional {
                 postfix:new HarmonyMethod(typeof(NaturalTerrainArt),"FacadeIcon"){priority=Priority.Last});
         }
         static bool Own(string id) {return id==NaturalTerrain.TileID || id==NaturalTerrain.WallID;}
+        static Sprite Sandstone() {
+            var element=ElementLoader.FindElementByHash(SimHashes.SandStone);
+            if(element==null || element.substance==null || element.substance.anim==null)return null;
+            var sprite=Def.GetUISprite(element,"ui",false).first;
+            return sprite==Assets.GetSprite("unknown")?null:sprite;
+        }
+        static void Badge(Image parent,string id,Sprite pooledBase=null) {
+            if(parent==null)return;
+            const string name="OO-TerrainBadge";
+            var child=parent.transform.Find(name);
+            var def=Own(id)?Assets.GetBuildingDef(id==NaturalTerrain.WallID?ExteriorWallConfig.ID:TileConfig.ID):null;
+            var sprite=def==null?null:def.GetUISprite("ui",false);
+            if(sprite==null || sprite==Assets.GetSprite("unknown")) {
+                if(child!=null)child.gameObject.SetActive(false);
+                return;
+            }
+            Image image;
+            if(child==null) {
+                var box=Controls.Rect(parent.transform,name,0,0,0,0);
+                box.anchorMin=new Vector2(.52f,.52f);
+                box.anchorMax=Vector2.one;
+                box.offsetMin=box.offsetMax=Vector2.zero;
+                image=box.gameObject.AddComponent<Image>();
+                image.preserveAspect=true;
+                image.raycastTarget=false;
+                // Keep the stock unavailable tint without covering the tech lock.
+                parent.RegisterDirtyMaterialCallback(delegate {
+                    if(image!=null)image.material=parent.material;
+                });
+                // The facade panel recycles its buttons for other buildings.
+                if(pooledBase!=null)parent.RegisterDirtyVerticesCallback(delegate {
+                    if(image!=null && parent.sprite!=pooledBase)image.gameObject.SetActive(false);
+                });
+            } else image=child.GetComponent<Image>();
+            image.sprite=sprite;
+            image.material=parent.material;
+            image.gameObject.SetActive(true);
+        }
+        internal static void FavoriteIcon(Image image,BuildingDef def) {
+            bool own=Own(def.PrefabID);
+            var rock=own?Sandstone():null;
+            image.sprite=rock!=null?rock:def.GetUISprite();
+            if(own || image.transform.childCount!=0)Badge(image,rock!=null?def.PrefabID:null);
+        }
         static void PlanIcon(PlanBuildingToggle __instance,BuildingDef __0,LocText ___text,
-            LocText ___text_listView,ref string ___labelText,ref Sprite ___sprite) {
+            Image ___buildingIcon,Image ___buildingIcon_listView,ref Sprite ___sprite) {
             if(__0==null || !Own(__0.PrefabID))return;
-            var icon=Icon(__0.PrefabID==NaturalTerrain.WallID);
-            if(icon!=null)___sprite=__0.UISprite=icon;
+            var icon=Sandstone();
+            if(icon!=null) {
+                ___sprite=__0.UISprite=icon;
+                // The stock grid uses native sprite pixels divided by four.
+                // Match a regular 48-unit building regardless of the ore's size.
+                if(___buildingIcon!=null) {
+                    float side=Mathf.Max(icon.rect.width,icon.rect.height);
+                    if(side>0)___buildingIcon.rectTransform.localScale=Vector3.one*(1.92f*icon.pixelsPerUnit/side);
+                }
+                Badge(___buildingIcon,__0.PrefabID);
+                Badge(___buildingIcon_listView,__0.PrefabID);
+            }
             if(___text!=null) {
                 ___text.enableAutoSizing=true;
                 ___text.fontSizeMin=9;
                 ___text.fontSizeMax=14;
                 ___text.textWrappingMode=TextWrappingModes.NoWrap;
                 ___text.overflowMode=TextOverflowModes.Ellipsis;
-                // Natural Construction can share this tab. Stock RefreshLabel
-                // reapplies the default size. Fit the extra name in two rows
-                // on the grid only and keep the full name for list and hover.
-                string name=__0.Name;
-                if(name!=null && (name.Contains(" (BetterONI)") || name.Contains("（"+Entry.DisplayName+"）"))) {
-                    ___labelText=name;
-                    if(___text_listView!=null)___text_listView.text=name;
-                    ___text.richText=true;
-                    ___text.text="<size=11>"+name.Replace("Natural Backwall","Backwall").Replace("Natural Tile","Tile")
-                        .Replace(" (BetterONI)","\n(BetterONI)")
-                        .Replace("（"+Entry.DisplayName+"）","\n"+Entry.DisplayName)+"</size>";
-                }
             }
             if(__instance.gameObject.activeSelf)__instance.Refresh(null);
         }
@@ -75,8 +117,11 @@ namespace OxygenOptional {
             var refs=go==null?null:go.GetComponent<HierarchyReferences>();
             var image=refs==null?null:refs.GetReference<Image>("FGImage");
             if(image==null)return;
-            var icon=Icon(id==NaturalTerrain.WallID);
-            if(icon!=null)image.sprite=icon;
+            var icon=Sandstone();
+            if(icon!=null) {
+                image.sprite=icon;
+                Badge(image,id,icon);
+            }
         }
     }
 }

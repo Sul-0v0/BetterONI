@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Newtonsoft.Json;
 using ToggleData=ToolParameterMenu.ToggleData;
@@ -41,6 +42,7 @@ namespace OxygenOptional {
     internal static class ToolFilters {
         const string FileName="tool-filters.json";
         static Dictionary<string,Dictionary<string,bool>> saved;
+        static readonly ConditionalWeakTable<ToggleData,ToolTip> tips=new ConditionalWeakTable<ToggleData,ToolTip>();
         internal static void Install(Harmony h) {
             saved=BuildPreferences.Read<Dictionary<string,Dictionary<string,bool>>>(FileName);
             h.Patch(AccessTools.DeclaredMethod(typeof(FilteredDragTool),"OnPrefabInit"),
@@ -49,6 +51,8 @@ namespace OxygenOptional {
             // Only OnParametersChanged represents an edit in the stock tool menu.
             h.Patch(AccessTools.DeclaredMethod(typeof(FilteredDragTool),"OnParametersChanged"),
                 postfix:new HarmonyMethod(typeof(ToolFilters),"Edited"));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ToolParameterMenu),"CreateToggleGameObject"),
+                postfix:new HarmonyMethod(typeof(ToolFilters),"FilterTip"){priority=Priority.Last});
         }
         static string Key(FilteredDragTool tool) {
             if(tool.GetType()==typeof(DigTool)) return "Dig";
@@ -79,10 +83,40 @@ namespace OxygenOptional {
                 item.state=___userSelectedFilters[i].state=states[item.name]?FilterState.On:FilterState.Off;
             }
         }
-        static void Edited(FilteredDragTool __instance,bool ___isOverlayDriven,ToggleData[] ___userSelectedFilters) {
+        // The same widget factory also serves overlay legends. Only bind the
+        // two tools' own rows, and leave dynamic or more descriptive tips alone.
+        static void FilterTip(ToolParameterMenu __instance,ToggleData __0,UnityEngine.GameObject __result,bool __runOriginal) {
+            if(!__runOriginal || __result==null || __0==null || ToolMenu.Instance==null ||
+               __instance!=ToolMenu.Instance.toolParameterMenu || PlayerController.Instance==null) return;
+            var tool=PlayerController.Instance.ActiveTool as FilteredDragTool;
+            if(tool==null || Key(tool)==null) return;
+            tips.Remove(__0);
+            if(OverlayScreen.Instance==null || OverlayScreen.Instance.GetMode()!=OverlayModes.None.ID) return;
+            var tip=__result.GetComponentInChildren<ToolTip>(true);
+            var label=__result.GetComponentInChildren<LocText>(true);
+            if(tip==null || !tip.enabled || label==null || String.IsNullOrEmpty(label.text) ||
+               !Repeats(tip,label.text)) return;
+            tips.Add(__0,tip);
+            if(__0.IsOn) tip.enabled=false;
+        }
+        static bool Repeats(ToolTip tip,string name) {
+            if(tip.OnToolTip!=null || tip.OnComplexToolTip!=null || tip.multiStringCount!=1) return false;
+            string text=tip.GetMultiString(0);
+            return text==name || text=="全部"+name || text=="仅"+name ||
+                String.Equals(text,"All "+name,StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(text,name+" only",StringComparison.OrdinalIgnoreCase);
+        }
+        static void Edited(FilteredDragTool __instance,bool ___isOverlayDriven,ToggleData[] ___userSelectedFilters,
+                ToggleData[] ___currentFilters) {
             if(___isOverlayDriven || ___userSelectedFilters==null) return;
             string key=Key(__instance);
             if(key==null) return;
+            if(___currentFilters!=null) foreach(var item in ___currentFilters) {
+                ToolTip tip;
+                if(item==null || !tips.TryGetValue(item,out tip) || tip==null || tip.enabled!=item.IsOn) continue;
+                if(item.IsOn && tip.isHovering) tip.OnPointerExit(null);
+                tip.enabled=!item.IsOn;
+            }
             var choices=new Dictionary<string,bool>();
             Dictionary<string,bool> old;
             bool changed=!saved.TryGetValue(key,out old) || old==null || old.Count!=___userSelectedFilters.Length;

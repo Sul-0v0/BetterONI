@@ -47,6 +47,11 @@ namespace OxygenOptional {
             Search("natural backwall","NaturalWallKg");
             Search("radiation reaction","RadiationThreshold");
             Search("Somnium Synthesizer","DreamGasType");
+            Search("Hide Starving Critter Alerts","CritterHunger");
+            Search("Salt Water Geyser","GeyserKg_salt_water");
+            Search("Gold Volcano","GeyserKg_molten_gold");
+            Search("Natural Gas Geyser","GeyserKg_methane");
+            Search("High Gas Pressure","HighGasOverlay");
             foreach(string code in new[]{"en","",null}) {
                 Localization.code=code;
                 MenuText.Configure("auto");

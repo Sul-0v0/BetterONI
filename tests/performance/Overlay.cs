@@ -14,6 +14,55 @@ public static class OverlayTests {
     }
     static T Bind<T>(string name) where T:Delegate =>
         typeof(ColonyOverlays).GetMethod(name,BindingFlags.Static|BindingFlags.NonPublic).CreateDelegate<T>();
+    static int Vertices(int batches) {
+        int active=0,total=0;
+        foreach(var graphic in Graphic.graphics) {
+            if(!graphic.gameObject.activeSelf) continue; // Spare batches remain pooled.
+            var mesh=graphic.Build();
+            int vertices=mesh.currentVertCount;
+            Check(vertices>0 && vertices<=60000,"UI batch limit or empty batch");
+            Check(mesh.triangles*2==vertices && !graphic.raycastTarget,"Triangle count or input");
+#if !BASELINE
+            CheckTile((Texture2D)graphic.mainTexture,(int)mesh.first.x,(int)mesh.first.y);
+#endif
+            active++;
+            total+=vertices;
+        }
+        Check(active==batches,$"Expected {batches} active batches, got {active}");
+        return total;
+    }
+#if !BASELINE
+    static bool Marked(int x,int y) {
+        if(x<0 || y<0 || x>=Grid.WidthInCells || y>=Grid.HeightInCells) return false;
+        int i=y*Grid.WidthInCells+x;
+        return Grid.Visible[i]>20 && Grid.WorldIdx[i]==0 && Grid.Element[i].IsGas && Grid.Mass[i]>4;
+    }
+    // Each batch uses a single repeating texture. Sample its actual pixels at
+    // the centre, corners, dash peaks and gaps against the first cell's neighbours.
+    static void CheckTile(Texture2D tile,int x,int y) {
+        Check(tile.wrapMode==TextureWrapMode.Mirror && tile.filterMode==FilterMode.Trilinear,"Tile filtering");
+        Check(Marked(x,y),"Batch starts outside the visible gas");
+        int n=tile.width;
+        Color32 Sample(int i,int j)=>tile.pixels[j*n+i];
+        var fill=Sample(n/2,n/2);
+        Check(fill.r==255 && fill.g==153 && fill.b==159 && Math.Abs(fill.a-26)<=1,"Pale red fill");
+        void Edge(bool exposed,int column,int row,int dx,int dy) {
+            Color32 At(int inward,int along)=>Sample(column+dx*inward+dy*along,row+dy*inward+dx*along);
+            var peak=At(0,0);
+            Check(At(0,n/4)==fill,"Dash gap");
+            if(!exposed) { Check(peak==fill,"Shared edge marked"); return; }
+            Check(peak.a>210 && peak.r==255 && peak.g>fill.g && peak.b>fill.b,"Missing pale red dash");
+            byte fade=At(n/16,0).a;
+            Check(fade<peak.a && fade>fill.a && At(n/8,0)==fill,"Inward fade");
+        }
+        Edge(!Marked(x-1,y),0,n/2,1,0);
+        Edge(!Marked(x+1,y),n-1,n/2,-1,0);
+        Edge(!Marked(x,y-1),n/2,0,0,1);
+        Edge(!Marked(x,y+1),n/2,n-1,0,-1);
+        if(Marked(x-1,y) && Marked(x,y-1))
+            Check(Math.Abs(Sample(0,0).a-140)<=1 && Sample(n/8,n/8)==fill,"Interior grid dot");
+    }
+#endif
     public static string Run() {
         ColonyOverlays.Install(new HarmonyLib.Harmony(),new Settings());
         var screen=OverlayScreen.Instance;
@@ -37,8 +86,17 @@ public static class OverlayTests {
         var legend=Bind<Action<OverlayModes.Mode,List<OverlayLegend.OverlayInfo>,bool>>("OxygenLegend");
         legend(oxygen,info,false);
         Check(oxygen.legendFilters.Length==1 && !info[0].isProgrammaticallyPopulated,"Foreign legend replacement");
+        const string layer="STRINGS.UI.TOOLS.FILTERLAYERS.OO_HIGH_GAS.";
+        Localization.language="en";
+        legend(oxygen,info,true);
+        Check(Strings.labels[layer+"NAME"]=="High Pressure" && Strings.labels[layer+"TOOLTIP"].Contains("Pink dashes")
+            && Strings.labels[layer+"TOOLTIP"].Contains("4 kg"),"English pressure legend");
+        oxygen.legendFilters=new[]{foreign};
+        Localization.language="zh_klei";
         legend(oxygen,info,true);
         legend(oxygen,info,true);
+        Check(Strings.labels[layer+"NAME"]=="高压气体" && Strings.labels[layer+"TOOLTIP"].Contains("淡红虚线")
+            && Strings.labels[layer+"TOOLTIP"].Contains("4 千克"),"Chinese pressure legend");
         var hook=Bind<Action<GameObject,UserMenuScreen,bool>>("WireMenu");
         Action<GameObject,UserMenuScreen> wire=(o,m)=>hook(o,m,true);
 #endif
@@ -62,9 +120,11 @@ public static class OverlayTests {
         Array.Fill(Grid.Mass,4.01f);
         late();
         var gas=Controls.roots["OO-HighGas"];
-        var mesh=Graphic.graphics[0].Build();
-        int dense=mesh.currentVertCount;
-        Check(mesh.triangles*2==dense && !Graphic.graphics[0].raycastTarget,"Triangle count or input");
+#if BASELINE
+        int dense=Vertices(1);
+#else
+        int dense=Vertices(9);
+#endif
         int dirty=Graphic.dirty;
         // Warm comparison paths and their runtime type initializers.
         for(int i=0;i<1000;i++) late();
@@ -79,8 +139,12 @@ public static class OverlayTests {
         Check(gas.localPosition.x==10 && Graphic.dirty==dirty,"Pan without rebuild");
         Game.MainCamera.orthographicSize=3;
         late();
+#if BASELINE
         Check(Graphic.dirty>dirty && gas.localScale.x==100,"Zoom across stripe threshold");
-        Graphic.graphics[0].Build();
+        Check(Vertices(1)==dense,"Baseline zoom coverage");
+#else
+        Check(Graphic.dirty==dirty && gas.localScale.x==100 && Vertices(9)==dense,"Zoom without rebuilding range");
+#endif
         Array.Fill(Grid.Mass,4f);
         Time.unscaledTime++;
         late();
@@ -94,18 +158,52 @@ public static class OverlayTests {
         Grid.Visible[0]=255;
         Time.unscaledTime++;
         late();
-        Check(gas.gameObject.activeSelf && Graphic.graphics[0].Build().currentVertCount==4,"Reveal");
+        Check(gas.gameObject.activeSelf && Vertices(1)==4,"Reveal");
+#if !BASELINE
+        // A hydrogen bubble moves up two rows before the next frame, well
+        // inside the former 125 ms poll interval. Only the last row is drawn.
+        var publish=Bind<Action<bool>>("CellsUpdated");
+        dirty=Graphic.dirty;
+        Grid.Mass[0]=1.8f;
+        Grid.Mass[256]=6;
+        publish(false);
+        late();
+        Check(Graphic.dirty==dirty,"Skipped simulation callback");
+        publish(true);
+        Grid.Mass[256]=1.8f;
+        Grid.Mass[512]=6;
+        publish(true);
+        late();
+        Check(Graphic.dirty==dirty+1 && Vertices(1)==4,"Bubble should move in the same rendered frame");
+        dirty=Graphic.dirty;
+        publish(true);
+        late();
+        Check(Graphic.dirty==dirty,"Unchanged grid must reuse its mesh");
+        Grid.Mass[512]=4f;
+        publish(true);
+        late();
+        Check(!gas.gameObject.activeSelf,"Bubble at 4 kg leaves no outline");
+        // Sixteen separated crosses, one for each possible set of neighbours.
+        // The 16 centres and 32 arms all differ from adjacent cells.
+        Array.Clear(Grid.Mass);
+        for(int mask=0;mask<16;mask++) {
+            int c=4+(mask%4)*5+(4+(mask/4)*5)*Grid.WidthInCells;
+            Grid.Mass[c]=5;
+            if((mask&1)!=0) Grid.Mass[c-1]=5;
+            if((mask&2)!=0) Grid.Mass[c+1]=5;
+            if((mask&4)!=0) Grid.Mass[c-Grid.WidthInCells]=5;
+            if((mask&8)!=0) Grid.Mass[c+Grid.WidthInCells]=5;
+        }
+        Time.unscaledTime++;
+        late();
+        Check(Vertices(16)==48*4,"All 16 range tile variants");
+#endif
         for(int i=0;i<Grid.Mass.Length;i++) Grid.Mass[i]=(i+i/256)%2==0?5:0;
         Grid.WorldIdx[1]=0; Grid.Element[2]=Grid.Element[0];
         Time.unscaledTime++;
         late();
-        int total=0;
-        foreach(var graphic in Graphic.graphics) {
-            int vertices=graphic.Build().currentVertCount;
-            Check(vertices<=60000,"UI batch limit");
-            total+=vertices;
-        }
-        Check(total==32768*4 && Graphic.graphics.Count==3,"Checkerboard coverage");
+        int total=Vertices(3);
+        Check(total==32768*4,"Checkerboard coverage");
         screen.Set(OverlayModes.GasConduits.ID);
         var selected=SelectTool.Instance.selected=new KSelectable();
         var filter=selected.gameObject.AddComponent<ElementFilter>();
@@ -133,7 +231,7 @@ public static class OverlayTests {
         screen.Set(default);
 #if !BASELINE
         Check(idle==0 && !view.enabled,"Idle polling");
-        Check(dense==4 && gasWrites==0 && labelWrites==0,"Unexpected geometry or transform writes");
+        Check(dense==36 && gasWrites==0 && labelWrites==0,"Unexpected geometry or transform writes");
         Check(wireBytes==0 && gasBytes==0 && labelBytes==0,$"Steady allocation: {wireBytes}/{gasBytes}/{labelBytes}");
         typeof(ColonyOverlayView).GetMethod("OnDestroy",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(view,null);
         Check(screen.OnOverlayChanged.GetInvocationList().Length==1,"Listener removal");
@@ -211,19 +309,22 @@ namespace UnityEngine {
     }
     readonly record struct Color(float r,float g,float b,float a) {
         public static Color Lerp(Color a,Color b,float t)=>a;
-        public static implicit operator Color32(Color c)=>new();
+        static byte Byte(float v)=>(byte)MathF.Round(255*Mathf.Clamp01(v));
+        public static implicit operator Color32(Color c)=>new(Byte(c.r),Byte(c.g),Byte(c.b),Byte(c.a));
     }
-    struct Color32 {}
+    readonly record struct Color32(byte r,byte g,byte b,byte a);
     class Texture {}
     enum TextureFormat { RGBA32 }
-    enum TextureWrapMode { Repeat }
+    enum TextureWrapMode { Repeat,Mirror }
     enum FilterMode { Trilinear }
     class Texture2D:Texture {
-        public Texture2D(int w,int h,TextureFormat f,bool m){}
+        public readonly int width;
+        public Color32[] pixels;
+        public Texture2D(int w,int h,TextureFormat f,bool m){ width=w; }
         public string name;
         public TextureWrapMode wrapMode;
         public FilterMode filterMode;
-        public void SetPixels32(Color32[] pixels){}
+        public void SetPixels32(Color32[] pixels){ this.pixels=pixels; }
         public void Apply(bool m,bool r){}
     }
 }
@@ -246,12 +347,18 @@ namespace UnityEngine.UI {
     }
     class VertexHelper {
         public int currentVertCount,triangles;
+        public Vector3 first;
         Vector3 origin;
         public void Clear(){currentVertCount=triangles=0;}
         public void AddVert(Vector3 p,Color32 c,Vector2 uv) {
+            if(currentVertCount==0) first=p;
             if(currentVertCount++%4==0) origin=p;
+#if BASELINE
             float density=Game.MainCamera.orthographicSize==3?4:1;
             if(uv.x!=(p.x-origin.x-p.y+origin.y)*density || uv.y!=.5f) throw new Exception("Stripe phase");
+#else
+            if(uv.x!=p.x-origin.x || uv.y!=p.y-origin.y) throw new Exception("Range tile phase");
+#endif
         }
         public void AddTriangle(int a,int b,int c)=>triangles++;
     }
@@ -302,7 +409,14 @@ class LocText { public object font=>null; }
 class Settings { public int Get(string key)=>1; }
 static class Entry { public static void Attempt(string name,Action work)=>work(); }
 record struct HashedString(int id);
-static class Strings { public static void Add(string key,string text){} }
+static class Strings {
+    public static readonly Dictionary<string,string> labels=new();
+    public static void Add(string key,string text)=>labels[key]=text;
+}
+static class Localization {
+    public static string language="zh_klei";
+    public static string GetCurrentLanguageCode()=>language;
+}
 class OverlayScreen:Component {
     public static OverlayScreen Instance=new();
     HashedString mode;
@@ -340,6 +454,7 @@ class Game {
     public Game electricalConduitSystem=>this;
     public ElectricalUtilityNetwork GetNetworkByID(ushort id)=>null;
 }
+class World {}
 class GridVisibleArea {
     public static int scans;
     public static (Vector2I Min,Vector2I Max) GetVisibleArea() {

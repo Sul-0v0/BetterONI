@@ -89,6 +89,16 @@ namespace OxygenOptional
             {
                 Check(!String.IsNullOrWhiteSpace(o.Category) && (o.IsQuality || !String.IsNullOrWhiteSpace(o.Icon)),
                     o.Key + " metadata");
+                string representative = o.GroupId == "SpringGas" ? "methane" :
+                    o.GroupId == "SpringLiquid" ? "salt_water" :
+                    o.GroupId == "SpringVolcano" ? "molten_gold" : null;
+                if (representative != null)
+                {
+                    Check(o.Icon == "GeyserGeneric_" + representative, o.Key + " group icon");
+                    Check(o.ParameterIcon == "GeyserGeneric_" + o.Key.Substring(Option.SpringPrefix.Length),
+                        o.Key + " individual geyser icon");
+                }
+                else Check(o.ParameterIcon == null, o.Key + " keeps the standard row layout");
                 Check(Option.ByKey(o.Key) == o, o.Key + " unique key");
                 examples.Set(o.Key, o.Example);
             }

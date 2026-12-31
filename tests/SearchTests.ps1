@@ -306,6 +306,9 @@ Assert-SearchResults '概览 筛选器出口' FilterOutlets
 Assert-SearchResults '筛选器' GasFilterPowerW,LiquidFilterPowerW,SolidFilterPowerW,FilterOutlets
 Assert-SearchResults '概览 白框' HighGasOverlay
 Assert-SearchResults '概览 斜纹' HighGasOverlay
+Assert-SearchResults '概览 淡红虚线' HighGasOverlay
+Assert-SearchResults '去除小动物饥饿提醒' CritterHunger
+Assert-SearchResults '关闭小动物饥饿提醒' CritterHunger
 Assert-SearchResults '高压气体' HighGasOverlay
 Assert-SearchResults '耕牧 物种' CritterSpecies
 Assert-SearchResults '小动物传感器' CritterSpecies

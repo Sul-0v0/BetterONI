@@ -249,14 +249,10 @@ namespace OxygenOptional {
             }
             return items;
         }
-        // Move like cables and batteries together without changing the catalog,
-        // save keys, order of parameters within a building or search ranking.
-        void OrderPowerMenu() {
-            var group=data.Groups.Find(g=>g.Name==Categories.Power);
+        // Pin groups in the category view without changing save keys or search ranking.
+        void OrderGroups(string category,params string[] orderIds) {
+            var group=data.Groups.Find(g=>g.Name==category);
             if(group==null) return;
-            string[] orderIds={"ManualGenerator","Wire","WireRefined","WireRubber","HighWattageWire",
-                "WireRefinedHighWattage","Battery","BatteryMedium","BatterySmart","BatteryModule",
-                "PowerTransformerSmall","PowerTransformer"};
             var ordered=new List<int>(group.Items.Count);
             foreach(var id in orderIds)
                 foreach(int i in group.Items) if(GroupId(i)==id) ordered.Add(i);

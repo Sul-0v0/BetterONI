@@ -116,11 +116,11 @@ namespace OxygenOptional {
     // A building owns its tab, icon and DLC requirement. Sub-options only
     // need to reference the same building, even when registered much later.
     internal sealed class Building {
-        internal readonly string Id, Title, Category;
+        internal readonly string Id, Title, Category, Icon;
         internal readonly bool ExpansionOnly;
-        internal Building(string id,string title,string category,bool expansionOnly=false) {
+        internal Building(string id,string title,string category,bool expansionOnly=false,string icon=null) {
             if(String.IsNullOrEmpty(id)) throw new ArgumentException("Missing building id");
-            Id=id; Title=title; Category=category; ExpansionOnly=expansionOnly;
+            Id=id; Title=title; Category=category; ExpansionOnly=expansionOnly; Icon=icon??id;
         }
     }
 
@@ -134,6 +134,7 @@ namespace OxygenOptional {
         Option For(MachineField field) { Field=field; return this; }
         internal const string QualityTitle="生活质量", DataTitle="规则调整";
         internal readonly string Key, Category, Icon, Parameter, Help, Unit, Alt;
+        internal string ParameterIcon { get; private set; }
         internal readonly string BuildingId, BuildingTitle;
         // Every data item has a titled card, even when it has only one parameter.
         internal string GroupId { get { return BuildingTitle==null?null:BuildingId??Key; } }
@@ -156,7 +157,7 @@ namespace OxygenOptional {
                int min,int max,int stock,int example,int step,string unit,
                int scale=1,string alt=null,int altScale=1,int[] stops=null,
                bool isToggle=false,int jsonScale=1,Func<int,int> dragStep=null,int stockSnap=0)
-            :this(key,building.Category,building.Id,building.Title,help,min,max,stock,example,step,unit,
+            :this(key,building.Category,building.Icon,building.Title,help,min,max,stock,example,step,unit,
                   scale,alt,altScale,stops,isToggle,building.ExpansionOnly,jsonScale,dragStep,stockSnap,parameter:name) {
             BuildingId=building.Id;
         }
@@ -327,16 +328,16 @@ namespace OxygenOptional {
                 min,limit+1,stock,example,step,"kg",stops:new[]{min,stock,stock*2,stock*5,limit})
                 .For(MachineField.VentPressure);
         }
-        static readonly Building SpringGas=new Building("SpringGas","气体喷孔",Categories.Springs);
-        static readonly Building SpringLiquid=new Building("SpringLiquid","液体泉与裂缝",Categories.Springs);
-        static readonly Building SpringVolcano=new Building("SpringVolcano","火山与金属火山",Categories.Springs);
+        static readonly Building SpringGas=new Building("SpringGas","气体喷孔",Categories.Springs,icon:"GeyserGeneric_methane");
+        static readonly Building SpringLiquid=new Building("SpringLiquid","液体泉与裂缝",Categories.Springs,icon:"GeyserGeneric_salt_water");
+        static readonly Building SpringVolcano=new Building("SpringVolcano","火山与金属火山",Categories.Springs,icon:"GeyserGeneric_molten_gold");
         internal const string SpringPrefix="GeyserKg_";
         static Option Spring(Building group,string type,string name,int stock) {
             // Store tenths for fine control of low-pressure vents. Defaults never override a save.
             int n=stock*10;
             return new Option(SpringPrefix+type,group,name,"基础停喷阈值，实际值含实例修正。分析后可在详情中查看。",
                 n/10,n*10,n,n*2,Math.Max(1,n/50),"kg/格",scale:10,jsonScale:10,
-                stops:new[]{n/10,n/2,n,n*2,n*5,n*10});
+                stops:new[]{n/10,n/2,n,n*2,n*5,n*10}) { ParameterIcon="GeyserGeneric_"+type };
         }
         static Option SensorLimit(string key,Building b,int stock) {
             int step=stock/20;
@@ -572,7 +573,7 @@ namespace OxygenOptional {
             Feature("BulkHideIcons",Categories.General,"批量隐藏图标","同时使用批量操作工具和隐藏图标模组时增加隐藏操作。"),
             Feature("FastHome",Categories.Graphics,"快速返回打印舱","按返回打印舱快捷键时，使用书签跳转的镜头速度。"),
             new Option("ReturnSeconds",Categories.Graphics,"icon_category_base","镜头返回按钮","原版自动定位后的返回按钮保留时长。不会添加手动书签返回。",1,60,10,30,1,"秒",isQuality:true,parameter:"保留时间"),
-            Feature("CritterHunger","概览","关闭小动物饥饿提醒","仅关闭小动物即将饿死的通知，保留复制人警报和动物状态。"),
+            Feature("CritterHunger","概览","去除小动物饥饿提醒","仅隐藏左侧通知，保留小动物的饥饿状态和复制人的饥饿警报。"),
             Feature("NearIdle","复制人","空闲时就近走动","优先在附近舒适的位置走动，紧急归还气压服和避险照常。"),
             new Option("SuitReturnSeconds","复制人","SuitLocker","空闲时归还气压服","开启「空闲时就近走动」后按游戏时间计时。设为 0 秒可取消等待。",
                 0,60,6,15,1,"秒",isQuality:true,parameter:"空闲等待时间"),
@@ -620,11 +621,11 @@ namespace OxygenOptional {
                 1,10,3,5,1,"%",isQuality:true,parameter:"贴边触发范围"),
             new Option("DragEdgeSpeed",Categories.General,"","框选辅助","以键盘移镜速度为基准",
                 25,200,100,150,5,"%",isQuality:true,parameter:"贴边移镜速度"),
-            Feature("BuildFavorites",Categories.General,"常用建筑收藏","在建造菜单固定常用建筑，跨存档保留。"),
+            Feature("BuildFavorites",Categories.General,"常用建筑收藏","建造菜单每页可收藏 5 个建筑，最多 2 页，跨存档保留。"),
             Feature("RememberToolFilters",Categories.General,"记住工具筛选","分别记住挖掘和拆除筛选，重启后保留。"),
             Feature("WireLocator","概览","定位电路薄弱处","选中混接电路上的线或桥，逐处定位额定功率最低的部件。"),
             Feature("FilterOutlets","概览","筛选器出口标注","在通风或水管概览中选中筛选器，查看两个出口的物质。"),
-            Feature("HighGasOverlay","概览","高压气体概览","在氧气概览勾选「高压气体」，金色斜纹表示每格超过 4 千克。"),
+            Feature("HighGasOverlay","概览","高压气体概览","在氧气概览勾选「高压气体」，淡红虚线圈出每格超过 4 千克的区域。"),
             Feature("CritterSpecies",Categories.Seeds,"小动物传感器物种筛选","在传感器侧栏分别勾选成体、幼体和蛋。默认全选。"),
             Feature("LoaderRedStop","生产","运输装载器红灯停止收货","红色信号时停止接收新物料，保留仓内物料。"),
             Feature("RefineryForecast","生产","精炼器出液预估","在金属精炼器配方中估算冷却液出液温度和相变风险。"),

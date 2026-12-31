@@ -32,7 +32,7 @@ namespace OxygenOptional {
         static int prefabCount=-1,elementCount=-1;
         static System.Action<Constructable> unmark;
         internal static bool Registered;
-        static bool tileEnabled,wallEnabled,sharedMenu;
+        static bool tileEnabled,wallEnabled;
         static bool Own(string id){ return id==TileID || id==WallID; }
         static bool Enabled(bool wall){ return wall?wallEnabled:tileEnabled; }
         static bool Chinese(){
@@ -56,8 +56,6 @@ namespace OxygenOptional {
             h.Patch(AccessTools.DeclaredMethod(typeof(BuildingDef),"IsValidPlaceLocation",new[]{typeof(GameObject),typeof(int),
                 typeof(Orientation),typeof(bool),typeof(string).MakeByRefType(),typeof(bool)}),postfix:Hook("Location"));
             h.Patch(AccessTools.DeclaredMethod(typeof(BuildTool),"TryBuild"),prefix:Hook("Instant"));
-            foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
-                if(assembly.GetName().Name=="NaturalConstruction"){ sharedMenu=true; break; }
             tileEnabled=tile;
             wallEnabled=wall;
             Entry.Attempt("terrain material slider",delegate{ TerrainMassUI.Install(h); });
@@ -67,7 +65,6 @@ namespace OxygenOptional {
             string prefix="STRINGS.BUILDINGS.PREFABS."+id.ToUpperInvariant()+".";
             bool zh=Chinese();
             string name=wall?(zh?"自然背景墙":"Natural Backwall"):(zh?"自然土块":"Natural Tile");
-            if(sharedMenu) name+=zh?"（"+Entry.DisplayName+"）":" (BetterONI)";
             Strings.Add(prefix+"NAME","<link=\""+id.ToUpperInvariant()+"\">"+name+"</link>");
             Strings.Add(prefix+"EFFECT",wall?
                 (zh?"用所选材料修复一格天然背景墙。建成后可用挖掘工具移除。":"Fills a gap in the natural backwall with the selected material. Can be removed with the Dig tool."):

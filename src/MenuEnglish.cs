@@ -307,7 +307,7 @@ namespace OxygenOptional {
             d["批量隐藏图标"]="Hide Icons in Bulk";
             d["快速返回打印舱"]="Jump to Printing Pod";
             d["保留时间"]="Button Duration";
-            d["关闭小动物饥饿提醒"]="Mute Starving Critter Alert";
+            d["去除小动物饥饿提醒"]="Hide Starving Critter Alerts";
             d["空闲时就近走动"]="Idle Nearby";
             d["空闲等待时间"]="Idle Delay";
             d["修正服药动画"]="Fix Pill Animation";
@@ -365,7 +365,7 @@ namespace OxygenOptional {
             d["同时使用批量操作工具和隐藏图标模组时增加隐藏操作。"]="Adds a hide action when both the bulk tools and icon hiding mods are present.";
             d["按返回打印舱快捷键时，使用书签跳转的镜头速度。"]="Uses the bookmark camera speed for the Printing Pod hotkey.";
             d["原版自动定位后的返回按钮保留时长。不会添加手动书签返回。"]="How long the return button stays visible after the camera jumps to a target.";
-            d["仅关闭小动物即将饿死的通知，保留复制人警报和动物状态。"]="Keeps Duplicant alerts and critter status icons visible.";
+            d["仅隐藏左侧通知，保留小动物的饥饿状态和复制人的饥饿警报。"]="Keeps critter status icons and Duplicant hunger alerts visible.";
             d["优先在附近舒适的位置走动，紧急归还气压服和避险照常。"]="Stay nearby when idle. Suit returns and safety take priority.";
             d["开启「空闲时就近走动」后按游戏时间计时。设为 0 秒可取消等待。"]="Game seconds before wandering nearby. Set to 0 for no delay.";
             d["服用药丸时使用一次连续的服药动作。"]="Plays the pill-taking animation once, without interruption.";
@@ -394,11 +394,11 @@ namespace OxygenOptional {
             d["拖动选框时，将鼠标移到屏幕边缘可继续向外框选。"]="Keep dragging at the edge of the screen to extend your selection.";
             d["按屏幕宽高分别计算边缘范围"]="Scales with the width and height of the screen.";
             d["以键盘移镜速度为基准"]="Relative to keyboard camera speed.";
-            d["在建造菜单固定常用建筑，跨存档保留。"]="Pin buildings in the Build Menu across colonies.";
+            d["建造菜单每页可收藏 5 个建筑，最多 2 页，跨存档保留。"]="Pin up to 10 buildings across saves, 5 per page.";
             d["分别记住挖掘和拆除筛选，重启后保留。"]="Saves Dig and Deconstruct filters separately between sessions.";
             d["选中混接电路上的线或桥，逐处定位额定功率最低的部件。"]="Select a wire or bridge to cycle through the lowest-rated parts of a circuit.";
             d["在通风或水管概览中选中筛选器，查看两个出口的物质。"]="Select a filter in its overlay to identify what leaves each output.";
-            d["在氧气概览勾选「高压气体」，金色斜纹表示每格超过 4 千克。"]="Gold stripes in the Oxygen Overlay mark gas above 4 kg per tile.";
+            d["在氧气概览勾选「高压气体」，淡红虚线圈出每格超过 4 千克的区域。"]="In the Oxygen Overlay, High Pressure outlines gas above 4 kg per tile in pink.";
             d["在传感器侧栏分别勾选成体、幼体和蛋。默认全选。"]="Select adults, babies and eggs separately. All are selected by default.";
             d["红色信号时停止接收新物料，保留仓内物料。"]="Red signals stop new deliveries. Stored materials remain in the loader.";
             d["在金属精炼器配方中估算冷却液出液温度和相变风险。"]="Preview coolant temperature and phase changes in Metal Refinery recipes.";
@@ -580,7 +580,6 @@ namespace OxygenOptional {
             d["微芯片与微肥"]="Microchips and Fertilizer";
             d["返回按钮时长"]="Button Duration";
             d["基础收获几率"]="Base Seed Chance";
-            d["小动物饥饿提醒"]="Starving Critter Alert";
             d["轨道允许的运输方向"]="Conveyor Direction";
             d["数值越高，夜色越浅"]="Raise to brighten nights.";
             d["按标准难度的每周期吸收量"]="Rads/cycle on normal difficulty";
@@ -598,7 +597,6 @@ namespace OxygenOptional {
             d["农业 10 点时约 "]="Agriculture 10: ~";
             d["每次收获时单独判定"]="Rolled separately for each harvest.";
             d["可提前设置，开启「变异种子可收获」后生效。"]="Set this in advance for Harvest Mutant Seeds.";
-            d["可只保留小动物的饥饿状态，复制人的饥饿警报照常显示。"]="Keeps the status icon and all Duplicant hunger alerts.";
             d["沿用旧设置。点击开关可同时启用订单和库存核对。"]="Legacy settings. Toggle to change both orders and inventory checks.";
             d["手动下单生产，可用库存会扣除已预留数量。"]="Queue orders manually. Available stock excludes reservations.";
             d["尚未选择液体，全部跟随当前版本。"]="All liquids use their current appearance.";
@@ -615,8 +613,6 @@ namespace OxygenOptional {
             d["，已保留原值。"]=". Previous value kept.";
             d["仅订单"]="Orders Only";
             d["仅库存"]="Stock Only";
-            d["显示通知"]="Notify";
-            d["仅留状态"]="Status Only";
             d["预设开启"]="Preset: On";
             d["预设关闭"]="Preset: Off";
             d["文"]="Aa";
