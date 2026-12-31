@@ -58,7 +58,7 @@ namespace OxygenOptional {
                     ___labelText=name;
                     if(___text_listView!=null)___text_listView.text=name;
                     ___text.richText=true;
-                    ___text.text="<size=11>"+name.Replace("Natural Backwall","<nobr>Natural Backwall</nobr>")
+                    ___text.text="<size=11>"+name.Replace("Natural Backwall","Backwall").Replace("Natural Tile","Tile")
                         .Replace(" (BetterONI)","\n(BetterONI)")
                         .Replace("（"+Entry.DisplayName+"）","\n"+Entry.DisplayName)+"</size>";
                 }
