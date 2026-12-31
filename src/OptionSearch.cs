@@ -112,6 +112,17 @@ namespace OxygenOptional {
             { "WireRefinedHighWattage", "Heavi-Watt Conductive Wire 粗线 粗导线 高压线" },
             { "WireRubber", "Insulated Conductive Wire 细线 绝缘导线 绝缘线 橡胶线 insulated wire" },
             { "WoodGasGenerator", "Wood Burner" },
+            { "LogicGateFILTER", "FILTER Gate 滤波门 过滤门" },
+            { "LogicGateBUFFER", "BUFFER Gate 缓冲门" },
+            { "AirFilter", "Deodorizer Air Filter 净化 污染氧 除臭器" },
+            { "Hatch", "Hatch 哈奇 哈齐 养殖 饲养 畜牧" },
+            { "AutoMiner", "Robo-Miner 自动挖掘 铀矿 铀流星" },
+            { "SolidCargoBaySmall", "Cargo Bay 火箭 固体货舱" },
+            { "CargoBayCluster", "Large Cargo Bay 火箭 固体货舱" },
+            { "LiquidCargoBaySmall", "Liquid Cargo Tank 火箭 液体货舱" },
+            { "LiquidCargoBayCluster", "Large Liquid Cargo Tank 火箭 液体货舱" },
+            { "GasCargoBaySmall", "Gas Cargo Canister 火箭 气体货舱" },
+            { "GasCargoBayCluster", "Large Gas Cargo Canister 火箭 气体货舱" },
         };
         // Old category words belong to the moved settings, not every future General item.
         const string BuildAliases="建造 建筑 ";
@@ -215,6 +226,8 @@ namespace OxygenOptional {
                 Option o=catalog[i];
                 string extra,building=Alias(o.BuildingId);
                 aliases.TryGetValue(o.Key,out extra);
+                if(Array.IndexOf(Option.ElectrolysisKeys,o.Key)>=0) extra="按原配比 联动 倍率";
+                if(o.Key.EndsWith("RecipeTimePercent",StringComparison.Ordinal)) extra="制作时间 工时 倍率";
                 if(o.Category==Categories.Springs) {
                     extra="超压阈值 停喷 喷发压力 "+(o.BuildingId=="SpringGas"?"喷口":"");
                     building=Alias("GeyserGeneric_"+o.Key.Substring(Option.SpringPrefix.Length));

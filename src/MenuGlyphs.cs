@@ -19,7 +19,7 @@ namespace OxygenOptional {
         }
 
         internal static Image Icon(Transform parent,string name,float x,float y,float size) {
-            int index=System.Array.IndexOf(names,name);
+            int index=System.Array.IndexOf(names,name=="畜牧"?"耕牧":name);
             return Place(parent,index<0?0:index,x,y,size,size);
         }
 

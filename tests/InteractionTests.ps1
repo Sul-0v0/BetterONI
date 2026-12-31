@@ -19,6 +19,9 @@ namespace OxygenOptional {
         // same draft, parent/child settings and remembered values as a click.
         sealed class TestRow {
             TestRow owner { get { return this; } }
+            TestRow[] rows=new TestRow[0];
+            int hintUpdates;
+            void RefreshRuleHelp() { hintUpdates++; }
             Settings draft;
             int index,remembered;
             int[] rememberedChildren;
@@ -34,6 +37,25 @@ namespace OxygenOptional {
             void Info() {}
             // MENU HANDLERS
             // ROW HANDLERS
+            internal void CheckRuleHints() {
+                draft=new Settings();
+                var water=new TestRow {o=Option.ByKey("ColdWheatSupplyWater")};
+                var soil=new TestRow {o=Option.ByKey("ColdWheatSupplyDirt")};
+                var press=new TestRow {o=Option.ByKey("PolymerizerFeedKg")};
+                var small=new TestRow {o=Option.ByKey("PowerTransformerSmallOutputW")};
+                var large=new TestRow {o=Option.ByKey("PowerTransformerOutputW")};
+                rows=new[]{this,null,water,soil,press,small,large};
+                o=Option.ByKey("ColdWheatCycles");
+                index=Array.IndexOf(Option.All,o);
+                Set(90,false);
+                Check(water.hintUpdates==1 && soil.hintUpdates==1 && small.hintUpdates==0 &&
+                    large.hintUpdates==0 && press.hintUpdates==0,"only sibling crop hints refresh");
+                o=Option.ByKey("BasicWireKW");
+                index=Array.IndexOf(Option.All,o);
+                Set(o.Example,false);
+                Check(small.hintUpdates==1 && large.hintUpdates==1 && water.hintUpdates==1 &&
+                    soil.hintUpdates==1 && press.hintUpdates==0,"wire rating refreshes both transformer hints");
+            }
             void CheckFilters(Option option,bool adjusted,bool pending) {
                 filter=0; Check(!Filtering && !Reviewing && Included(option) && ChangedInView(option)==adjusted,"all "+option.Key);
                 filter=1; Check(Filtering && !Reviewing && Included(option)==adjusted,"adjusted "+option.Key);
@@ -608,8 +630,38 @@ namespace OxygenOptional {
             Check(!File.ReadAllText(Store.FilePath).Contains("CrudeOil"),"legacy choice not written back");
             Console.WriteLine("PASS style copy, save, reread, cancel, off and independent resets");
         }
+        static void RulePresets(string dir) {
+            Store.Init(dir);
+            Directory.CreateDirectory(Path.GetDirectoryName(Store.FilePath));
+            File.WriteAllText(Store.FilePath,"{\"Version\":1,\"MethaneGeneratorFuelRateG\":45,\"ElectrolyzerPowerW\":60}");
+            Store.Init(dir);
+            var session=new OptionsSession(Store.Saved.Copy());
+            var draft=session.Draft;
+            Check(draft.Count==2 && draft.Get("MethaneGeneratorFuelRateG")==45 &&
+                draft.Get("MethaneGeneratorLinkOutputs")==0,"legacy custom fuel must not opt into byproduct linking");
+            foreach(int percent in new[]{50,100,150,200,300,400}) {
+                Check(Option.SetElectrolysis(draft,percent),"electrolyzer preset "+percent);
+                Check(draft.GetOrStock(Option.ByKey("ElectrolyzerInWaterG"))==10*percent &&
+                    draft.GetOrStock(Option.ByKey("ElectrolyzerOutOxygenG"))==888*percent/100 &&
+                    draft.GetOrStock(Option.ByKey("ElectrolyzerOutHydrogenG"))==112*percent/100 &&
+                    draft.Get("ElectrolyzerPowerW")==60,"only three mass rates change "+percent);
+            }
+            draft.Set("ElectrolyzerOutOxygenG",1300);
+            var before=draft.Copy();
+            Check(!Option.SetElectrolysis(draft,500) && !Option.SetElectrolysis(draft,101) &&
+                before.Same(draft),"out of range or fractional preset cannot partially modify a draft");
+            var pair=Option.CargoPair("LiquidCargoBayCluster");
+            Check(Option.SetProportional(draft,pair,200) && draft.Get("LiquidCargoBaySmallKg")==18000 &&
+                draft.Get("LiquidCargoBayClusterKg")==54000 && draft.Count==before.Count+2,"both liquid bays only");
+            Check(Store.Read(Store.FilePath).Count==2 && session.Dirty,"presets edit only the draft");
+            session.Revert();
+            Check(!session.Dirty && session.Draft.Same(Store.Saved),"revert restores prior independent settings");
+            Console.WriteLine("PASS legacy fuel, linked hints, atomic electrolysis and cargo presets with undo");
+        }
         public static void Run(string root) {
             FoldChoices();
+            new TestRow().CheckRuleHints();
+            RulePresets(Path.Combine(root,"presets"));
             new TestRow().FilterAndUndo(Path.Combine(root,"menu-filter"));
             new TestRow().Run(Path.Combine(root,"stock-click"));
             LiquidChoices(Path.Combine(root,"liquid"));

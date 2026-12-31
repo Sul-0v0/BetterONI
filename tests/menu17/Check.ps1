@@ -36,6 +36,11 @@ namespace OxygenOptional {
             Check(MenuText.Input(MenuText.T("原版"))=="原版","color input");
             Check(MenuText.Liquid("LiquidCarbonDioxide","x")=="Liquid Carbon Dioxide","element name");
             Search("Game Rules Smart Battery","SmartBatteryKJ");
+            Search("Scale byproducts","MethaneGeneratorLinkOutputs");
+            Search("Keep harvest cost","ColdWheatKeepCropCost");
+            Search("Recipe time","MetalRefineryRecipeTimePercent");
+            Search("Coal yield","HatchCoalPercent");
+            Search("Large Gas Cargo Canister","GasCargoBayClusterKg");
             Search("natural tile","NaturalTileKg");
             Search("natural backwall","NaturalWallKg");
             Search("radiation reaction","RadiationThreshold");

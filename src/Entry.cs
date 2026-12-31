@@ -86,6 +86,10 @@ namespace OxygenOptional {
             Attempt("machines",delegate { MachineTuning.Install(harmony,s); });
             Attempt("production",delegate { Production.Install(harmony,s); });
             Attempt("crops",delegate { Crops.Install(harmony,s); });
+            Attempt("power rules",delegate { RulePower.Install(harmony,s); });
+            Attempt("factory rules",delegate { RuleFactory.Install(harmony,s); });
+            Attempt("farming rules",delegate { RuleFarming.Install(harmony,s); });
+            RuleLogistics.Install(harmony,s);
             if(s.Get("CarryKg")>0) Attempt("carry",delegate { InstallCarry(harmony); });
             if(s.Mining!=0) Attempt("mining",delegate { Mining.Install(harmony,s.Mining/100f); });
             if(s.Joy!=0) Attempt("joy",delegate { TuneJoy(s.Joy); });
@@ -93,6 +97,7 @@ namespace OxygenOptional {
                 Attempt("mutant seeds",delegate { MutantSeeds.Install(harmony,s); });
         }
         internal static bool Available(Option o) {
+            if(!o.IsQuality && o.Category==Categories.Space) return DlcManager.IsExpansion1Active();
             if(o.Category==Categories.Springs) return SpringLimits.Available(o.Key);
             switch(o.Key) {
                 case "RadiationThreshold": return DlcManager.FeatureRadiationEnabled();

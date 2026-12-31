@@ -460,12 +460,29 @@ namespace OxygenOptional {
             return adjusted==0?"未修改":"已修改 "+adjusted+" 项";
         }
 
+        void SetRatios(int percent,string[] pair) {
+            Commit();
+            if(!(pair==null?Option.SetElectrolysis(draft,percent):Option.SetProportional(draft,pair,percent))) {
+                Info(MenuText.English?"Outside the supported flow range.":"超出可调范围，已保留原配比。");
+                return;
+            }
+            foreach(string key in pair??Option.ElectrolysisKeys) {
+                var o=Option.ByKey(key);
+                ClearInvalid(o);
+                var row=rows[Array.IndexOf(Option.All,o)];
+                if(row!=null) row.Refresh(true);
+            }
+            if(Filtering) refilter=true;
+            if(pair!=null) Info(MenuText.English?"Updated both sizes of this cargo type.":"已按原版容量同时调整该类型的大小两种货舱。");
+            else Info(MenuText.English?"Updated only water, oxygen and hydrogen.":"只调整水、氧、氢。功耗、产热、超压和排温不变。");
+        }
         sealed class BuildingCard {
             internal readonly RectTransform Root;
             internal int Count { get; private set; }
             readonly RectTransform fold;
             readonly FoldStyle style;
             readonly TextMeshProUGUI summary,title;
+            readonly RectTransform ratios;
             IList<int> items;
             int start, lastAdjusted, lastValue;
 
@@ -492,6 +509,18 @@ namespace OxygenOptional {
                 Controls.FocusStyle(button,face);
                 NativeUI.Click(button);
                 button.onClick.AddListener(delegate { owner.ToggleFold(o.GroupId); });
+                var pair=Option.CargoPair(o.BuildingId);
+                if(o.BuildingId=="Electrolyzer" || (pair!=null && DlcManager.IsExpansion1Active())) {
+                    ratios=Controls.Rect(Root,"MaterialRatios",218,0,322,52);
+                    ui.Text(ratios,pair==null?(MenuText.English?"Scale":"原配比"):(MenuText.English?"Both sizes":"大小舱同步"),
+                        0,0,pair==null?52:88,52,14,Controls.Light);
+                    int column=0;
+                    foreach(int pct in pair==null?new[]{50,100,150,200,300,400}:new[]{50,100,200,500,1000}) {
+                        int n=pct;
+                        string text=(n/100m).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+"×";
+                        ui.Button(ratios,"Ratio"+n,text,(pair==null?50:94)+45*column++,9,42,34,Controls.Neutral,delegate{owner.SetRatios(n,pair);},13);
+                    }
+                }
             }
             internal int Show(IList<int> ordered,int slot,int count,bool open,bool results) {
                 Count=count;
@@ -499,6 +528,12 @@ namespace OxygenOptional {
                 title.text=MenuText.T((results?o.Category+" · ":"")+o.BuildingTitle);
                 if(fold==null) return count;
                 style.SetOpen(open);
+                if(ratios!=null) {
+                    ratios.gameObject.SetActive(open);
+                    title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,open?146:300);
+                    summary.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,open?102:278);
+                    summary.rectTransform.anchoredPosition=new Vector2(open?544:368,summary.rectTransform.anchoredPosition.y);
+                }
                 items=ordered;
                 start=slot;
                 lastAdjusted=-1;
@@ -696,7 +731,13 @@ namespace OxygenOptional {
                     if(o.Children!=null) for(int i=0;i<o.Children.Length;i++)
                         rememberedChildren[i]=owner.draft.Get(o.Children[i]);
                 }
-                Refresh(false,sliding); owner.Info();
+                Refresh(false,sliding);
+                if(!o.IsQuality) foreach(var sibling in owner.rows)
+                    if(sibling!=null && sibling!=this && (sibling.o.GroupId==o.GroupId ||
+                       (o.Key.EndsWith("WireKW",StringComparison.Ordinal) &&
+                       (sibling.o.Key=="PowerTransformerOutputW" || sibling.o.Key=="PowerTransformerSmallOutputW"))))
+                        sibling.RefreshRuleHelp();
+                owner.Info();
                 if(owner.Filtering && !owner.Included(o)) owner.refilter=true;
             }
             internal void Commit() { if(input!=null) input.DeactivateInputField(); }
@@ -739,6 +780,29 @@ namespace OxygenOptional {
                 restoreTip.enabled=show;
                 stock.margin=show?new Vector4(size+4,0,0,0):Vector4.zero;
             }
+            void RefreshRuleHelp() {
+                if(inactive || o.IsQuality) return;
+                Settings s=owner.draft;
+                if(o.Key=="ElectrolyzerInWaterG") {
+                    int water=s.GetOrStock(Option.ByKey(Option.ElectrolysisKeys[0]));
+                    int oxygen=s.GetOrStock(Option.ByKey(Option.ElectrolysisKeys[1]));
+                    int hydrogen=s.GetOrStock(Option.ByKey(Option.ElectrolysisKeys[2]));
+                    help.text=MenuText.English?
+                        water+" g/s water → "+oxygen+" oxygen + "+hydrogen+" hydrogen":
+                        "每秒 "+water+" 克水 → "+oxygen+" 克氧气 + "+hydrogen+" 克氢气";
+                    int diff=oxygen+hydrogen-water;
+                    if(diff!=0) help.text+=(MenuText.English?" · Net ":" · 净变化 ")+(diff>0?"+":"")+diff+" g/s";
+                    return;
+                }
+                if(o.Key=="OutboxLastPacket") {
+                    unit.interactable=s.Get("OutboxLocalLimit")==1 || Enabled;
+                    check.interactable=unit.interactable;
+                }
+                string text=RuleFactory.Hint(o,s)??RuleFarming.Hint(o,s)??RulePower.Hint(o,s);
+                if(text!=null) help.text=text;
+                else if(o.Key.EndsWith("CarbonDioxideG",StringComparison.Ordinal) ||
+                        o.Key.EndsWith("DirtyWaterG",StringComparison.Ordinal)) help.text=MenuText.T(o.Help);
+            }
             internal void Refresh(bool reset,bool sliding=false) {
                 if(glide!=null) { owner.StopCoroutine(glide); glide=null; }
                 updating=true;
@@ -753,6 +817,7 @@ namespace OxygenOptional {
                     check.image.color=enabled?Controls.Rose:Controls.Inset;
                     check.GetComponent<Image>().color=enabled?Controls.Black:Controls.Edge;
                     ShowRestore(enabled);
+                    RefreshRuleHelp();
                     if(o.IsToggle) {
                         stock.text=MenuText.T("原版关闭");
                         unit.targetGraphic.color=enabled?Controls.Mint:Controls.Neutral;

@@ -108,8 +108,8 @@ namespace OxygenOptional {
             Duplicants="复制人", Space="航天", Text=Graphics, Seeds="耕牧",
             Oxygen="制氧", Plumbing="气液输送", Shipping="固体运输", Signals="信号", Farming="种植";
         internal const string Springs="间歇泉";
-        internal static readonly string[] DataOrder={Power,Temperature,Resources,Duplicants,Space,
-            Oxygen,Plumbing,Shipping,Signals,Farming,"生产",Springs};
+        internal static readonly string[] DataOrder={Power,Temperature,Resources,Duplicants,
+            Oxygen,Plumbing,Shipping,Signals,Farming,"生产",Springs,"畜牧",Space};
         internal static readonly string[] QualityOrder={General,Graphics,"生产",Seeds,Duplicants,"概览",Space};
     }
 
@@ -371,7 +371,7 @@ namespace OxygenOptional {
 
         // Key is the stable JSON name. Scale and AltScale are for display only.
         // JsonScale converts persisted numbers to integral in-memory units.
-        internal static readonly Option[] All = Catalog(
+        internal static readonly Option[] All = CompleteCatalog(
             new Option("WheelW",ManualGenerator,"发电功率","跑轮运转时的发电功率",
                 400,4000,400,800,50,"W",1,"kW",1000),
             new Option("CoolingKDTU",HeatSink,"总制冷量","额定总制冷量，数值越大降温越快",
@@ -658,6 +658,164 @@ namespace OxygenOptional {
             Spring(SpringVolcano,"molten_niobium","铌火山",150),
             Spring(SpringVolcano,"molten_cobalt","钴火山",150)
         );
+        // Rates use hundredths of a gram so the gas generator can run at
+        // half fuel with exact 33.75 g/s and 11.25 g/s outputs.
+        static Option GeneratorByproduct(Building b,string element,string label,int stock) {
+            return new Option(b.Id+element+"G",b,label+"排量","手动指定时优先用此值，原有排放位置和最低温度不变",
+                1,stock*2,stock,stock/2,stock>=50000?500:25,"g/s",scale:100,jsonScale:100);
+        }
+        static Option LinkByproducts(Building b) {
+            return new Option(b.Id+"LinkOutputs",b,"副产物随燃料","未单独修改的副产物按燃料用量等比变化，发电功率不变",
+                0,1,0,1,1,"",isToggle:true);
+        }
+        internal static Option[] PowerOptions() {
+            return new[] {
+                new Option("PowerTransformerSmallOutputW",Transformer,"输出功率上限","同步调整内部蓄电和充电功率，原有电线仍可能过载",
+                    500,10000,1000,2000,100,"W",1,"kW",1000),
+                new Option("PowerTransformerOutputW",LargeTransformer,"输出功率上限","同步调整内部蓄电和充电功率，原有电线仍可能过载",
+                    500,40000,4000,8000,500,"W",1,"kW",1000),
+                LinkByproducts(CoalGenerator),
+                GeneratorByproduct(CoalGenerator,"CarbonDioxide","二氧化碳",2000),
+                LinkByproducts(WoodBurner),
+                GeneratorByproduct(WoodBurner,"CarbonDioxide","二氧化碳",17000),
+                LinkByproducts(GasGenerator),
+                GeneratorByproduct(GasGenerator,"CarbonDioxide","二氧化碳",2250),
+                GeneratorByproduct(GasGenerator,"DirtyWater","污染水",6750),
+                LinkByproducts(PetroleumGenerator),
+                GeneratorByproduct(PetroleumGenerator,"CarbonDioxide","二氧化碳",50000),
+                GeneratorByproduct(PetroleumGenerator,"DirtyWater","污染水",75000),
+                new Option("MassiveHeatSinkHydrogenG",HeatSink,"氢气消耗","保留断氢和过冷停机，耗氢与总制冷量分别设置",
+                    1,50,10,5,1,"g/s"),
+                new Option("LogicGateFilterMaxSeconds",new Building("LogicGateFILTER","过滤门",Categories.Signals),
+                    "延时上限","绿信号持续后才开通。调低上限前先将已有门调回范围内",
+                    200,1200,200,600,10,"秒"),
+                new Option("LogicGateBufferMaxSeconds",new Building("LogicGateBUFFER","缓冲门",Categories.Signals),
+                    "延时上限","绿信号结束后延迟关断。调低上限前先将已有门调回范围内",
+                    200,1200,200,1200,10,"秒")
+            };
+        }
+        static Option RecipeTime(Building b) {
+            return new Option(b.Id+"RecipeTimePercent",b,"配方耗时倍率","单台设备专属配方的基础耗时，技能加成另算",
+                25,400,100,50,5,"%",stops:new[]{25,50,75,100,150,200,300,400});
+        }
+        internal static Option[] FactoryOptions() {
+            var purifier=new Building("AirFilter","空气净化器",Categories.Oxygen);
+            return new Option[] {
+                new Option("AirFilterThroughputPercent",purifier,"净化处理量","按比例调整污染氧、过滤介质、氧气和粘土，进气范围不变",
+                    50,200,100,200,5,"%"),
+                new Option("AirFilterMediumKg",purifier,"过滤介质基准消耗","处理量为 100% 时，每周期满负荷消耗的过滤介质",
+                    10,1600,800,400,10,"kg/周期",scale:10,jsonScale:10),
+                new Option("AirFilterOxygenKg",purifier,"氧气基准产量","处理量为 100% 时，每周期满负荷产生的氧气",
+                    10,1080,540,810,10,"kg/周期",scale:10,jsonScale:10),
+                new Option("AirFilterClayKg",purifier,"粘土基准产量","处理量为 100% 时，每周期满负荷产生的粘土",
+                    10,1720,860,430,10,"kg/周期",scale:10,jsonScale:10),
+                new Option("AirFilterPowerW",purifier,"运行功耗","净化污染氧时的用电功率，仍需连接电网",
+                    1,10,5,2,1,"W").For(MachineField.Watts),
+                HeatRate(purifier,625),
+                new Option("DesalinatorSaltWaterPercent",Desalinator,"盐水处理量","按原比例调整盐水消耗、水和盐的产量",
+                    50,200,100,200,5,"%"),
+                new Option("DesalinatorBrinePercent",Desalinator,"浓盐水处理量","按原比例调整浓盐水消耗、水和盐的产量",
+                    50,200,100,150,5,"%"),
+                new Option("DesalinatorMurkyBrinePercent",Desalinator,"污染浓盐水处理量","按原比例调整污染浓盐水消耗、污染水和盐的产量",
+                    50,200,100,50,5,"%"),
+                RecipeTime(MetalRefinery), RecipeTime(GlassForge), RecipeTime(RockCrusher),
+                RecipeTime(Kiln), RecipeTime(SuperRefinery),
+                new Option("PolymerizerFeedKg",Polymerizer,"可塑液体消耗","每周期满负荷所需的石油等可塑液体，塑料和副产物另设",
+                    25,1000,500,1000,5,"kg/周期"),
+                new Option("PolymerizerSteamKg",Polymerizer,"蒸汽产量","每周期满负荷产生的蒸汽总量，随塑料落料排放",
+                    1,200,50,100,5,"kg/周期",scale:10,jsonScale:10),
+                new Option("PolymerizerCO2Kg",Polymerizer,"二氧化碳产量","每周期满负荷送入排气管的二氧化碳总量",
+                    1,200,50,100,5,"kg/周期",scale:10,jsonScale:10)
+            };
+        }
+        // Rates use tenths of a kg per cycle. A plant only exposes supplies that it consumes.
+        static Option PlantSupply(Building plant,string material,string label,int kg) {
+            return new Option(plant.Id+"Supply"+material,plant,label,
+                "栽培时每周期的基础用量，保持每茬投入时按原版生长时间换算",
+                1,kg*20,kg*10,kg*5,kg<5?1:kg<50?5:10,"kg/周期",scale:10,jsonScale:10,
+                stops:new[]{1,kg*5,kg*10,kg*20});
+        }
+        static Option KeepPlantCost(Building plant) {
+            return new Option(plant.Id+"KeepCropCost",plant,"保持每茬投入",
+                "生长时间改变时，按原版周期数与上方基础用量维持每茬总量",
+                0,1,0,1,1,"",isToggle:true);
+        }
+        internal static Option[] FarmingOptions() {
+            var hatch=new Building("Hatch","好吃哈奇","畜牧");
+            return new[] {
+                PlantSupply(Mealwood,"Dirt","施肥 · 泥土",10), KeepPlantCost(Mealwood),
+                PlantSupply(Blossom,"Water","灌溉 · 水",20), KeepPlantCost(Blossom),
+                PlantSupply(DuskCap,"SlimeMold","施肥 · 菌泥",4), KeepPlantCost(DuskCap),
+                PlantSupply(Wheat,"Water","灌溉 · 水",20), PlantSupply(Wheat,"Dirt","施肥 · 泥土",5), KeepPlantCost(Wheat),
+                PlantSupply(Pepper,"DirtyWater","灌溉 · 污染水",35), PlantSupply(Pepper,"Phosphorite","施肥 · 磷矿",1), KeepPlantCost(Pepper),
+                PlantSupply(Reed,"DirtyWater","灌溉 · 污染水",160), KeepPlantCost(Reed),
+                PlantSupply(Waterweed,"SaltWater","灌溉 · 盐水",20), KeepPlantCost(Waterweed),
+                PlantSupply(Bean,"Ethanol","灌溉 · 乙醇",20), PlantSupply(Bean,"Dirt","施肥 · 泥土",5), KeepPlantCost(Bean),
+                PlantSupply(Saltvine,"Sand","施肥 · 沙子",7), KeepPlantCost(Saltvine),
+                PlantSupply(BogBucket,"DirtyWater","灌溉 · 污染水",40), KeepPlantCost(BogBucket),
+                new Option("HatchMineralKg",hatch,"矿物食量","普通成年好吃哈奇以矿物维持基础代谢的用量，进食频率仍受状态影响",
+                    35,280,140,70,5,"kg/周期",stops:new[]{35,70,140,210,280}),
+                new Option("HatchCoalPercent",hatch,"矿物转煤率","只调整普通成年好吃哈奇的矿物食谱，不影响食物和其他变种",
+                    1,100,50,75,1,"%")
+            };
+        }
+        static Option[] CompleteCatalog(params Option[] original) {
+            var result=new List<Option>(original);
+            result.AddRange(PowerOptions());
+            result.AddRange(FactoryOptions());
+            result.AddRange(FarmingOptions());
+            result.Add(new Option("OutboxLocalLimit",SolidConduitOutbox,"按台限量",
+                "选中存放器可调接收上限。放不下整包时货物留在轨道上",
+                0,1,0,1,1,"",isToggle:true));
+            result.Add(new Option("OutboxLastPacket",SolidConduitOutbox,"允许末包超额",
+                "需开启按台限量。剩余空间大于零时允许最后一包越过限额",
+                0,1,0,1,1,"",isToggle:true));
+            result.Add(new Option("AutoMinerUranium",new Building("AutoMiner","自动采矿机",Categories.Resources),
+                "额外开采铀矿","包括天然和流星沉积的铀矿，不放宽其他矿物的硬度限制",
+                0,1,0,1,1,"",isToggle:true));
+            result.Add(Cargo("SolidCargoBaySmall","货舱",12000));
+            result.Add(Cargo("CargoBayCluster","大型货舱",27000));
+            result.Add(Cargo("LiquidCargoBaySmall","液缸货舱",9000));
+            result.Add(Cargo("LiquidCargoBayCluster","大型液缸货舱",27000));
+            result.Add(Cargo("GasCargoBaySmall","气罐货舱",3600));
+            result.Add(Cargo("GasCargoBayCluster","大型气罐货舱",11000));
+            return Catalog(result.ToArray());
+        }
+        static Option Cargo(string id,string title,int stock) {
+            return new Option(id+"Kg",new Building(id,title,Categories.Space,true),"货舱容量",
+                "调整物理容量。保留已有货物与单舱限额，请按需调高限额",
+                stock/2,stock*10,stock,stock*2,100,"t",1000,"kg",1,
+                new[]{stock/2,stock,stock*2,stock*5,stock*10});
+        }
+        // Apply a preset to the draft once. Individual flow fields stay independent.
+        internal static readonly string[] ElectrolysisKeys={"ElectrolyzerInWaterG","ElectrolyzerOutOxygenG","ElectrolyzerOutHydrogenG"};
+        internal static string[] CargoPair(string id) {
+            switch(id) {
+                case "SolidCargoBaySmall": case "CargoBayCluster":
+                    return new[]{"SolidCargoBaySmallKg","CargoBayClusterKg"};
+                case "LiquidCargoBaySmall": case "LiquidCargoBayCluster":
+                    return new[]{"LiquidCargoBaySmallKg","LiquidCargoBayClusterKg"};
+                case "GasCargoBaySmall": case "GasCargoBayCluster":
+                    return new[]{"GasCargoBaySmallKg","GasCargoBayClusterKg"};
+            }
+            return null;
+        }
+        internal static bool SetElectrolysis(Settings draft,int percent) {
+            return SetProportional(draft,ElectrolysisKeys,percent);
+        }
+        internal static bool SetProportional(Settings draft,string[] keys,int percent) {
+            if(percent<1 || percent>1000) return false;
+            foreach(string key in keys) {
+                var o=ByKey(key);
+                int numerator=o.Stock*percent;
+                if(numerator%100!=0 || numerator/100<o.Min || numerator/100>o.Max) return false;
+            }
+            foreach(string key in keys) {
+                var o=ByKey(key);
+                draft.Set(o,o.Stock*percent/100);
+            }
+            return true;
+        }
         static Option TerrainMass(string key,string title,int initial,int sample) {
             return new Option(key,Categories.General,"","自然建造","局内改值保留至退出游戏。",
                 1,5000,initial,sample,1,"kg",isQuality:true,parameter:title,

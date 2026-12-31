@@ -169,8 +169,9 @@ Assert-SearchResults '自放电' $loss
 Assert-SearchResults '损耗' $loss
 Assert-SearchResults '储电容量' $energy
 Assert-SearchResults '储能' $energy
+$cargo='SolidCargoBaySmallKg','CargoBayClusterKg','LiquidCargoBaySmallKg','LiquidCargoBayClusterKg','GasCargoBaySmallKg','GasCargoBayClusterKg'
 Assert-SearchResults '容量' (@('ReservoirKg') + $energy + @('GasReservoirKg','StorageLockerKg','StorageLockerSmartKg',
-    'RefrigeratorKg','RationBoxKg','CreatureFeederKg','SolidConduitInboxKg','SolidConduitOutboxKg'))
+    'RefrigeratorKg','RationBoxKg','CreatureFeederKg','SolidConduitInboxKg','SolidConduitOutboxKg') + $cargo)
 Assert-SearchResults '电池 储电量' $energy
 Assert-SearchResults '电池 容量 自放电'
 Assert-SearchResults '火箭电池舱 储液库'
@@ -180,7 +181,7 @@ Assert-SearchResults '电池 容量' $energy
 Assert-SearchResults '电池 挖掘'
 Assert-SearchResults '没有这样的设置'
 Assert-SearchResults '.*'
-foreach ($tab in '电力','温控','储存','复制人','航天','制氧','气液输送','固体运输','信号','种植','生产','间歇泉','画面','通用','概览','耕牧') {
+foreach ($tab in '电力','温控','储存','复制人','航天','制氧','气液输送','固体运输','信号','种植','畜牧','生产','间歇泉','画面','通用','概览','耕牧') {
     $hits=$find.Invoke($null,[object[]]@($tab))
     for($i=0;$i -lt $catalog.Length;$i++){ if($category.GetValue($catalog[$i]) -eq $tab -and $i -notin $hits){ throw "Missing category hit $tab at $i" } }
 }
@@ -189,12 +190,12 @@ Assert-SearchResults '复制人 日志' KeepJournals,DreamGasType,DreamGasRateG,
 Assert-SearchResults '资源 挖掘' MiningPercent
 Assert-SearchResults '航天 自放电'
 Assert-SearchResults '制冷 降温' CoolingKDTU
-Assert-SearchResults 'kDtU/S' CoolingKDTU,PowerTransformerSmallHeatW,PowerTransformerHeatW,DiffuserHeatW,GeneratorHeatRateW,WoodGasGeneratorHeatRateW,HydrogenGeneratorHeatRateW,MethaneGeneratorHeatRateW,PetroleumGeneratorHeatRateW,ElectrolyzerHeatRateW,RustDeoxidizerHeatRateW,OxyliteRefineryHeatRateW,WaterPurifierHeatRateW,DesalinatorHeatRateW,FertilizerMakerHeatRateW,OilRefineryHeatRateW,PolymerizerHeatRateW,MetalRefineryHeatRateW,GlassForgeHeatRateW,RockCrusherHeatRateW,SupermaterialRefineryHeatRateW,KilnHeatRateW,MicrobeMusherHeatRateW,CookingStationHeatRateW,GourmetCookingStationHeatRateW
+Assert-SearchResults 'kDtU/S' CoolingKDTU,PowerTransformerSmallHeatW,PowerTransformerHeatW,DiffuserHeatW,GeneratorHeatRateW,WoodGasGeneratorHeatRateW,HydrogenGeneratorHeatRateW,MethaneGeneratorHeatRateW,PetroleumGeneratorHeatRateW,ElectrolyzerHeatRateW,RustDeoxidizerHeatRateW,OxyliteRefineryHeatRateW,WaterPurifierHeatRateW,DesalinatorHeatRateW,FertilizerMakerHeatRateW,OilRefineryHeatRateW,PolymerizerHeatRateW,MetalRefineryHeatRateW,GlassForgeHeatRateW,RockCrusherHeatRateW,SupermaterialRefineryHeatRateW,KilnHeatRateW,MicrobeMusherHeatRateW,CookingStationHeatRateW,GourmetCookingStationHeatRateW,AirFilterHeatRateW
 Assert-SearchResults 'mj' $energy
 Assert-SearchResults 'BaTtErYLoSSjpERCyClE' $loss
 Assert-SearchResults '跑轮' WheelW
 Assert-SearchResults '人力发电机' WheelW
-Assert-SearchResults '发电功率' WheelW,CoalGeneratorW,WoodBurnerW,HydrogenGeneratorW,GasGeneratorW,PetroleumGeneratorW,GeneratorFuelRateG,WoodGasGeneratorFuelRateG,HydrogenGeneratorFuelRateG,MethaneGeneratorFuelRateG,PetroleumGeneratorFuelRateG
+Assert-SearchResults '发电功率' WheelW,CoalGeneratorW,WoodBurnerW,HydrogenGeneratorW,GasGeneratorW,PetroleumGeneratorW,GeneratorFuelRateG,WoodGasGeneratorFuelRateG,HydrogenGeneratorFuelRateG,MethaneGeneratorFuelRateG,PetroleumGeneratorFuelRateG,GeneratorLinkOutputs,WoodGasGeneratorLinkOutputs,MethaneGeneratorLinkOutputs,PetroleumGeneratorLinkOutputs
 Assert-SearchResults '储液容量' ReservoirKg
 Assert-SearchResults '储液库 储液容量' ReservoirKg
 Assert-SearchResults '储液库储液容量' ReservoirKg
@@ -204,17 +205,17 @@ Assert-SearchResults '保留日志' KeepJournals,DreamJournalsPerCycle
 Assert-SearchResults '不消耗气体' NoDreamGas
 Assert-SearchResults '输入气体' DreamGasType
 Assert-SearchResults '仓鼠轮 KW' WheelW
-Assert-SearchResults '冰萝卜' CoolingKDTU
-Assert-SearchResults '电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW,WireLocator
-Assert-SearchResults '数值更改 电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW
+Assert-SearchResults '冰萝卜' CoolingKDTU,MassiveHeatSinkHydrogenG
+Assert-SearchResults '电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW,WireLocator,PowerTransformerSmallOutputW,PowerTransformerOutputW
+Assert-SearchResults '数值更改 电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW,PowerTransformerSmallOutputW,PowerTransformerOutputW
 Assert-SearchResults '电线桥' BasicWireKW,WireLocator
 Assert-SearchResults '概览 额定功率' WireLocator
 Assert-SearchResults '箱子' StorageLockerKg,StorageLockerSmartKg
-Assert-SearchResults '功耗' LiquidConditionerPowerW,AirConditionerPowerW,RefrigeratorPowerW,RefrigeratorSaverW,MineralDeoxidizerPowerW,ElectrolyzerPowerW,RustDeoxidizerPowerW,GasPumpPowerW,GasMiniPumpPowerW,LiquidPumpPowerW,LiquidMiniPumpPowerW,GasFilterPowerW,LiquidFilterPowerW,SolidConduitInboxPowerW,SolidTransferArmPowerW,SolidFilterPowerW,OxyliteRefineryPowerW,WaterPurifierPowerW,DesalinatorPowerW,FertilizerMakerPowerW,OilRefineryPowerW,PolymerizerPowerW,MetalRefineryPowerW,GlassForgePowerW,RockCrusherPowerW,SupermaterialRefineryPowerW,MicrobeMusherPowerW,CookingStationPowerW,GourmetCookingStationPowerW
+Assert-SearchResults '功耗' LiquidConditionerPowerW,AirConditionerPowerW,RefrigeratorPowerW,RefrigeratorSaverW,MineralDeoxidizerPowerW,ElectrolyzerPowerW,RustDeoxidizerPowerW,GasPumpPowerW,GasMiniPumpPowerW,LiquidPumpPowerW,LiquidMiniPumpPowerW,GasFilterPowerW,LiquidFilterPowerW,SolidConduitInboxPowerW,SolidTransferArmPowerW,SolidFilterPowerW,OxyliteRefineryPowerW,WaterPurifierPowerW,DesalinatorPowerW,FertilizerMakerPowerW,OilRefineryPowerW,PolymerizerPowerW,MetalRefineryPowerW,GlassForgePowerW,RockCrusherPowerW,SupermaterialRefineryPowerW,MicrobeMusherPowerW,CookingStationPowerW,GourmetCookingStationPowerW,AirFilterPowerW
 Assert-SearchResults '冰箱' RefrigeratorKg,RefrigeratorPowerW,RefrigeratorSaverW
 Assert-SearchResults '冰箱 功耗' RefrigeratorPowerW,RefrigeratorSaverW
 Assert-SearchResults '冰箱 省电功耗' RefrigeratorSaverW
-Assert-SearchResults '制氧 功耗' MineralDeoxidizerPowerW,ElectrolyzerPowerW,RustDeoxidizerPowerW,OxyliteRefineryPowerW
+Assert-SearchResults '制氧 功耗' MineralDeoxidizerPowerW,ElectrolyzerPowerW,RustDeoxidizerPowerW,OxyliteRefineryPowerW,AirFilterPowerW
 Assert-SearchResults '藻类制氧机' DiffuserOutputG,MineralDeoxidizerMinTempC,MineralDeoxidizerPressureG,MineralDeoxidizerPowerW,DiffuserHeatW,MineralDeoxidizerInAlgaeG
 Assert-SearchResults '制氧 超压阈值' MineralDeoxidizerPressureG,ElectrolyzerPressureG,RustDeoxidizerPressureG
 Assert-SearchResults '气液输送 超压阈值' GasVentKg,HighVentKg,LiquidVentKg
@@ -250,16 +251,21 @@ Assert-SearchResults '运载管道入口' TubeLaunchKJ,TubeChargeKJ
 Assert-SearchResults '运载管道概览'
 Assert-SearchResults '管道流向' RailDirection
 Assert-SearchResults '搬运上限' CarryKg
-Assert-SearchResults '种植 生长时间' ($plants | ForEach-Object { $_ + 'Cycles' })
+$cropCosts = 'BasicSingleHarvestPlantSupplyDirt','BasicSingleHarvestPlantKeepCropCost','PrickleFlowerSupplyWater','PrickleFlowerKeepCropCost',
+    'MushroomPlantSupplySlimeMold','MushroomPlantKeepCropCost','ColdWheatSupplyWater','ColdWheatSupplyDirt','ColdWheatKeepCropCost',
+    'SpiceVineSupplyDirtyWater','SpiceVineSupplyPhosphorite','SpiceVineKeepCropCost','BasicFabricPlantSupplyDirtyWater',
+    'BasicFabricPlantKeepCropCost','SeaLettuceSupplySaltWater','SeaLettuceKeepCropCost','BeanPlantSupplyEthanol','BeanPlantSupplyDirt',
+    'BeanPlantKeepCropCost','SaltPlantSupplySand','SaltPlantKeepCropCost','SwampHarvestPlantSupplyDirtyWater','SwampHarvestPlantKeepCropCost'
+Assert-SearchResults '种植 生长时间' (@($plants | ForEach-Object { $_ + 'Cycles' }) + $cropCosts)
 Assert-SearchResults '种植 收获数量' ($plants | ForEach-Object { $_ + 'Yield' })
-Assert-SearchResults '小麦' ColdWheatCycles,ColdWheatYield
-Assert-SearchResults '蘑菇' MushroomPlantCycles,MushroomPlantYield
-Assert-SearchResults '蘑菇 周期' MushroomPlantCycles
+Assert-SearchResults '小麦' ColdWheatCycles,ColdWheatYield,ColdWheatSupplyWater,ColdWheatSupplyDirt,ColdWheatKeepCropCost
+Assert-SearchResults '蘑菇' MushroomPlantCycles,MushroomPlantYield,MushroomPlantSupplySlimeMold,MushroomPlantKeepCropCost
+Assert-SearchResults '蘑菇 周期' MushroomPlantCycles,MushroomPlantSupplySlimeMold,MushroomPlantKeepCropCost
 Assert-SearchResults '沼浆果冻' SwampHarvestPlantYield
 Assert-SearchResults '种植 生长时间 收获数量'
 Assert-SearchResults '水库' ReservoirKg
 Assert-SearchResults '士气' JoyPercent
-Assert-SearchResults '采矿' MiningPercent
+Assert-SearchResults '采矿' MiningPercent,AutoMinerUranium
 Assert-SearchResults '自然方块 默认掉落' MiningPercent
 Assert-SearchResults '无损开采' MiningPercent
 Assert-SearchResults '梦境日志' KeepJournals,DreamGasType,DreamGasRateG,DreamJournalsPerCycle,NoDreamGas
@@ -305,7 +311,7 @@ Assert-SearchResults '耕牧 物种' CritterSpecies
 Assert-SearchResults '小动物传感器' CritterSpecies
 Assert-SearchResults '装载器' SolidConduitInboxKg,SolidConduitInboxPowerW,LoaderRedStop
 Assert-SearchResults '生产 红灯' LoaderRedStop
-Assert-SearchResults '金属精炼器' MetalRefineryPowerW,MetalRefineryHeatRateW,RefineryForecast
+Assert-SearchResults '金属精炼器' MetalRefineryPowerW,MetalRefineryHeatRateW,RefineryForecast,MetalRefineryRecipeTimePercent
 Assert-SearchResults '生产 炼钢' RefineryForecast
 Assert-SearchResults '冷却液 相变' RefineryForecast
 Assert-SearchResults '航天物流' RailGunReturn,CargoReasons
@@ -369,11 +375,11 @@ foreach($query in '气压传感器高压量程','数值更改 信号 气压','At
 foreach($query in '液压传感器','信号 液压','水压传感器','Hydro Sensor','yeyachuanganqi') {
     Assert-SearchResults $query LiquidSensorMaxKg
 }
-foreach($query in '高压量程','数值更改 信号','量程上限','数值更改 传感器','自动化 量程') {
+foreach($query in '高压量程','量程上限','数值更改 传感器','自动化 量程') {
     Assert-SearchResults $query GasSensorMaxKg,LiquidSensorMaxKg
 }
 Assert-SearchResults '传感器' GasSensorMaxKg,LiquidSensorMaxKg,CritterSpecies
-Assert-SearchResults '信号' GasSensorMaxKg,LiquidSensorMaxKg,CritterSpecies,LoaderRedStop
+Assert-SearchResults '信号' GasSensorMaxKg,LiquidSensorMaxKg,CritterSpecies,LoaderRedStop,LogicGateFilterMaxSeconds,LogicGateBufferMaxSeconds
 Assert-SearchResults '气液输送 量程'
 foreach($word in '原油','熔融铌','旧版','MoltenNiobium','CrudeOil') {
     if($word -eq "原油" -or $word -eq "CrudeOil") {
@@ -437,11 +443,11 @@ Assert-SearchResults 'cuxian' WireKW,HeavyWireKW
 Assert-SearchResults 'Insulated Conductive Wire' InsulatedWireKW
 Assert-SearchResults 'Conveyor Loader' SolidConduitInboxKg,SolidConduitInboxPowerW
 Assert-SearchResults 'Conveyor Loader 功耗' SolidConduitInboxPowerW
-Assert-SearchResults 'Natural Gas Generator' GasGeneratorW,MethaneGeneratorFuelRateG,MethaneGeneratorHeatRateW
-Assert-SearchResults 'Wood Burner' WoodBurnerW,WoodGasGeneratorFuelRateG,WoodGasGeneratorHeatRateW
+Assert-SearchResults 'Natural Gas Generator' GasGeneratorW,MethaneGeneratorFuelRateG,MethaneGeneratorHeatRateW,MethaneGeneratorLinkOutputs,MethaneGeneratorCarbonDioxideG,MethaneGeneratorDirtyWaterG
+Assert-SearchResults 'Wood Burner' WoodBurnerW,WoodGasGeneratorFuelRateG,WoodGasGeneratorHeatRateW,WoodGasGeneratorLinkOutputs,WoodGasGeneratorCarbonDioxideG
 Assert-SearchResults 'auto sweeper' SweeperRange,SolidTransferArmPowerW
-Assert-SearchResults 'Anti Entropy Thermo-Nullifier' CoolingKDTU
-Assert-SearchResults 'Bristle Blossom' PrickleFlowerCycles,PrickleFlowerYield
+Assert-SearchResults 'Anti Entropy Thermo-Nullifier' CoolingKDTU,MassiveHeatSinkHydrogenG
+Assert-SearchResults 'Bristle Blossom' PrickleFlowerCycles,PrickleFlowerYield,PrickleFlowerSupplyWater,PrickleFlowerKeepCropCost
 Assert-SearchResults 'Dream Journal' KeepJournals,DreamGasType,DreamGasRateG,DreamJournalsPerCycle,NoDreamGas
 foreach($q in 'microchip','Microchips','微芯片','weixinpian','wei xin pian','wxp'){
     Assert-SearchResults $q PowerControlStationSeconds,StationOrders,StationInventory
@@ -455,11 +461,22 @@ foreach($q in '食盐','翻译 食盐','公用餐桌','调谐仪','地质调谐�
 }
 Assert-SearchResults '数值更改 调谐仪'
 Assert-SearchResults '数值更改 食盐'
+Assert-SearchResults '数值更改 信号' GasSensorMaxKg,LiquidSensorMaxKg,LogicGateFilterMaxSeconds,LogicGateBufferMaxSeconds
+Assert-SearchResults '规则调整 信号 延时' LogicGateFilterMaxSeconds,LogicGateBufferMaxSeconds
+Assert-SearchResults '畜牧' HatchMineralKg,HatchCoalPercent
+Assert-SearchResults '航天 货舱容量' $cargo
+Assert-SearchResults '燃料 副产物随燃料' GeneratorLinkOutputs,WoodGasGeneratorLinkOutputs,MethaneGeneratorLinkOutputs,PetroleumGeneratorLinkOutputs
+Assert-SearchResults '按原配比' ElectrolyzerInWaterG,ElectrolyzerOutOxygenG,ElectrolyzerOutHydrogenG
+Assert-SearchResults 'Robo-Miner' AutoMinerUranium
+Assert-SearchResults '空气净化器' AirFilterThroughputPercent,AirFilterMediumKg,AirFilterOxygenKg,AirFilterClayKg,AirFilterPowerW,AirFilterHeatRateW
+Assert-SearchResults '脱盐器 处理量' DesalinatorSaltWaterPercent,DesalinatorBrinePercent,DesalinatorMurkyBrinePercent
+Assert-SearchResults '允许末包超额' OutboxLastPacket
+Assert-SearchResults '工时 倍率' MetalRefineryRecipeTimePercent,GlassForgeRecipeTimePercent,RockCrusherRecipeTimePercent,KilnRecipeTimePercent,SupermaterialRefineryRecipeTimePercent
 [Array]::Reverse($catalog)
 try {
     Assert-SearchResults '电池' (@('BuildPinyin')+$batteries[7..0])
     Assert-SearchResults '冰箱' RefrigeratorSaverW,RefrigeratorPowerW,RefrigeratorKg
-    Assert-SearchResults '蘑菇' MushroomPlantYield,MushroomPlantCycles
+    Assert-SearchResults '蘑菇' MushroomPlantKeepCropCost,MushroomPlantSupplySlimeMold,MushroomPlantYield,MushroomPlantCycles
     Assert-SearchResults '火箭电池舱' BatteryLossJPerCycle,BatteryKJ
     Assert-SearchResults '火箭电池舱 储电容量' BatteryKJ
     Assert-SearchResults '电池舱自放电' BatteryLossJPerCycle
@@ -467,10 +484,10 @@ try {
     Assert-SearchResults '翻译修正' TranslationFix
     Assert-SearchResults '建造偏好' BuildFavorites,LockMaterials,FacadeDefaults
     Assert-SearchResults '背景墙' RememberToolFilters,NaturalWallKg,NaturalWall,BuildPinyin
-    Assert-SearchResults '信号' LoaderRedStop,CritterSpecies,LiquidSensorMaxKg,GasSensorMaxKg
+    Assert-SearchResults '信号' LogicGateBufferMaxSeconds,LogicGateFilterMaxSeconds,LoaderRedStop,CritterSpecies,LiquidSensorMaxKg,GasSensorMaxKg
     Assert-SearchResults '间歇泉 低温' GeyserKg_slush_salt_water,GeyserKg_slush_water,GeyserKg_chlorine_gas_cool,GeyserKg_steam
 }
 finally { [Array]::Reverse($catalog) }
-"PASS $($catalog.Length) catalog entries by key, title, parameter and prefab, 11 populated data tabs, 27 geysers, build preferences, translations, signal sensors, battery capacity and discharge, machine power, crops, aliases, help, units, Unicode whitespace, AND, empty and absent results, unique catalog order"
+"PASS $($catalog.Length) catalog entries by key, title, parameter and prefab, 13 populated data tabs, 27 geysers, build preferences, translations, signal sensors, battery capacity and discharge, machine power, crops, aliases, help, units, Unicode whitespace, AND, empty and absent results, unique catalog order"
 
 
