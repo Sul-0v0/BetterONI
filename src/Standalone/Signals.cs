@@ -7,7 +7,7 @@ namespace NewEffects {
         readonly WaterSignal optics = new WaterSignal();
         readonly FrameBlend pigment=new FrameBlend(), levels=new FrameBlend();
         Texture2D calibration;
-        bool disposed, preparing, needsUpload, warned;
+        bool disposed, preparing, warned;
 
         static Texture2D NewInput(Texture2D reference) {
             var result = new Texture2D(reference.width, reference.height, TextureFormat.RGBA32, false);
@@ -16,16 +16,17 @@ namespace NewEffects {
             return result;
         }
 
-        void PrepareInputs(Texture2D input,int left,int bottom,int right,int top) {
-            if (calibration == null || calibration.width != input.width || calibration.height != input.height) {
+        bool PrepareInputs(Texture2D input,bool changed,int left,int bottom,int right,int top) {
+            bool initialize=calibration == null || calibration.width != input.width || calibration.height != input.height;
+            if (!initialize && !changed) return false;
+            if (initialize) {
                 if (calibration != null) Object.Destroy(calibration);
                 calibration = NewInput(input);
-                needsUpload = true;
                 left = bottom = 0; right = input.width; top = input.height;
             }
             var src = input.GetRawTextureData<Color32>();
             var dst = calibration.GetRawTextureData<Color32>();
-            bool initialize = needsUpload;
+            bool needsUpload = initialize;
             int width = input.width;
             for (int y=bottom; y<top; y++) for (int i=y*width+left,end=y*width+right;i<end;i++) {
                 byte a = src[i].a;
@@ -35,16 +36,14 @@ namespace NewEffects {
                 // all channels. Measure unit input and zero input together.
                 dst[i] = new Color32(255, 0, 0, a);
             }
-            if (needsUpload) {
-                calibration.Apply(false, false);
-                needsUpload = false;
-            }
+            if (needsUpload) calibration.Apply(false, false);
+            return needsUpload;
         }
 
-        internal void Suspend() {optics.ReleaseTargets();pigment.Suspend();levels.Suspend();}
+        internal void Suspend() {optics.TrimTargets(false,false);pigment.Suspend();levels.Suspend();}
 
         internal bool Prepare(Camera main, Mesh original, MeshRenderer parent,
-                              Texture2D correctedLiquid, Material composite,Texture2D contact,Texture2D styles,int l,int b,int r,int t) {
+                              Texture2D correctedLiquid,bool changed,Material composite,Texture2D contact,Texture2D styles,int l,int b,int r,int t) {
             if (disposed || preparing || main == null || original == null || parent == null ||
                 composite == null || correctedLiquid == null || !correctedLiquid.isReadable ||
                 correctedLiquid.width <= 0 || correctedLiquid.height <= 0) return false;
@@ -52,11 +51,13 @@ namespace NewEffects {
             try {
                 var state = Shader.GetGlobalTexture("_LiquidDataTex");
                 if (state == null) return false;
-                PrepareInputs(correctedLiquid,l,b,r,t);
-                var blended=pigment.Next(correctedLiquid);
+                optics.TrimTargets(true,contact!=null);
+                bool levelsChanged=PrepareInputs(correctedLiquid,changed,l,b,r,t);
+                float amount=FrameBlend.NativeAmount();
+                var blended=pigment.Next(correctedLiquid,changed,amount);
                 var first = optics.Capture(main, original, parent, blended,0);
                 if (first == null) return false;
-                var second = optics.Capture(main, original, parent, levels.Next(calibration),1);
+                var second = optics.Capture(main, original, parent, levels.Next(calibration,levelsChanged,amount),1);
                 if (second == null) return false;
 
                 // The full native response is only needed at actual contacts.
@@ -69,7 +70,6 @@ namespace NewEffects {
                     composite.SetFloat("_DenseOpacity",parent.sharedMaterial.GetFloat("_OpaqueLiquidsOpacity"));
                 } else {
                     composite.SetTexture("_Modern",first);
-                    optics.ReleaseModern();
                 }
                 composite.SetTexture("_Contact",contact!=null?contact:Texture2D.blackTexture);
                 composite.SetTexture("_MainTex", first);

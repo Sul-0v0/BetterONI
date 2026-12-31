@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,13 +21,28 @@ namespace OxygenOptional {
                 Input.GetKey(KeyCode.Home)) return true;
             TableRow head;
             var bar=DietHeader(___screen,out head);
-            return bar==null || bar.content==null || bar.content.rect.width<=View(bar).rect.width ||
-                bar.horizontalNormalizedPosition<.001f;
+            if(bar==null || bar.content==null || bar.content.rect.width<=View(bar).rect.width ||
+                bar.horizontalNormalizedPosition<.001f) return true;
+            FoodRestore restore;
+            if(foodRestores.TryGetValue(___screen,out restore)) restore.Sync=true;
+            return false;
         }
-        sealed class FoodPosition {
+        struct FoodPosition {
             internal Dictionary<string,TableColumn> Columns;
             internal string First,Previous,Next;
             internal float Offset;
+        }
+        sealed class FoodRestore {
+            internal FoodPosition Position;
+            internal int Remaining;
+            internal bool Sync;
+        }
+        static readonly ConditionalWeakTable<TableScreen,FoodRestore> foodRestores=
+            new ConditionalWeakTable<TableScreen,FoodRestore>();
+        static void FoodVisibility(TableScreen __instance,bool __0) {
+            // TableScreen stops all coroutines on hide. A reopened screen must
+            // never enqueue work on the abandoned iterator.
+            if(!__0 && __instance is ConsumablesTableScreen) foodRestores.Remove(__instance);
         }
         static ScrollRect DietHeader(TableScreen screen,out TableRow header) {
             header=screen.rows.Find(row=>row!=null && row.rowType==TableRow.RowType.Header);
@@ -40,7 +56,7 @@ namespace OxygenOptional {
             return view.InverseTransformPoint(r.TransformPoint(r.rect.center)).x-view.rect.xMin;
         }
         static void BeforeFoodRefresh(TableScreen __instance,Dictionary<string,TableColumn> ___columns,out FoodPosition __state) {
-            __state=null;
+            __state=new FoodPosition();
             if(!(__instance is ConsumablesTableScreen) || !__instance.isActiveAndEnabled) return;
             TableRow head;
             var bar=DietHeader(__instance,out head);
@@ -62,32 +78,62 @@ namespace OxygenOptional {
             if(pos.First!=null) { pos.Offset=first; __state=pos; }
         }
         static void AfterFoodRefresh(TableScreen __instance,FoodPosition __state) {
-            if(__state!=null && __instance.isActiveAndEnabled)
-                __instance.StartCoroutine(RestoreFood(__instance,__state));
+            if(__state.First==null || !__instance.isActiveAndEnabled) return;
+            FoodRestore restore;
+            bool start=!foodRestores.TryGetValue(__instance,out restore);
+            if(start) {
+                restore=new FoodRestore();
+                foodRestores.Add(__instance,restore);
+            }
+            restore.Position=__state;
+            restore.Remaining=4;
+            restore.Sync=true;
+            if(start) __instance.StartCoroutine(RestoreFood(__instance,restore));
         }
-        static IEnumerator RestoreFood(TableScreen screen,FoodPosition pos) {
+        static IEnumerator RestoreFood(TableScreen screen,FoodRestore restore) {
             // The initial layout rebuild and the next frame's freshly enabled
             // divider can each issue their own scroll event. Re-evaluate through
             // the short rebuild only, never while the player drags the thumb.
-            for(int pass=0;pass<4;pass++) {
-                yield return null;
-                if(screen==null || !screen.isActiveAndEnabled || !screen.IsScreenActive() ||
-                    Input.GetMouseButton(0) || Input.mouseScrollDelta.sqrMagnitude>0) yield break;
-                TableRow head;
-                var bar=DietHeader(screen,out head);
-                if(bar==null || bar.content==null) yield break;
-                var view=View(bar);
-                float range=bar.content.rect.width-view.rect.width;
-                if(range<=0) yield break;
-                foreach(string key in new[]{pos.First,pos.Next,pos.Previous}) {
-                    TableColumn column; GameObject widget;
-                    if(key==null || !pos.Columns.TryGetValue(key,out column) ||
-                        !column.widgets_by_row.TryGetValue(head,out widget) || widget==null || !widget.activeInHierarchy) continue;
-                    float dx=FoodX(view,widget)-pos.Offset;
-                    if(Math.Abs(dx)>.5f) screen.SetScrollersDirty(Mathf.Clamp01(bar.horizontalNormalizedPosition+dx/range));
-                    screen.PositionScrollers();
-                    break;
+            float lastRange=0;
+            try {
+                while(restore.Remaining>0) {
+                    yield return null;
+                    if(screen==null || !screen.isActiveAndEnabled || !screen.IsScreenActive() ||
+                        Input.GetMouseButton(0) || Input.mouseScrollDelta.sqrMagnitude>0) yield break;
+                    TableRow head;
+                    var bar=DietHeader(screen,out head);
+                    if(bar==null || bar.content==null) yield break;
+                    var view=View(bar);
+                    float range=bar.content.rect.width-view.rect.width;
+                    if(range<=0) yield break;
+                    var pos=restore.Position;
+                    restore.Remaining--;
+                    for(int i=0;i<3;i++) {
+                        string key=i==0?pos.First:i==1?pos.Next:pos.Previous;
+                        TableColumn column; GameObject widget;
+                        if(key==null || !pos.Columns.TryGetValue(key,out column) ||
+                            !column.widgets_by_row.TryGetValue(head,out widget) || widget==null || !widget.activeInHierarchy) continue;
+                        // Sync new rows on the first and final layouts. In between,
+                        // only resync for a rejected divider event or actual motion.
+                        bool sync=restore.Sync || restore.Remaining==0 || lastRange!=range;
+                        restore.Sync=false;
+                        lastRange=range;
+                        float dx=FoodX(view,widget)-pos.Offset;
+                        if(Math.Abs(dx)>.5f) {
+                            float before=bar.horizontalNormalizedPosition;
+                            screen.SetScrollersDirty(Mathf.Clamp01(before+dx/range));
+                            // A changed target positions all rows immediately.
+                            // Keep the fallback for the native 0.001 dead zone.
+                            if(bar.horizontalNormalizedPosition!=before) break;
+                            sync=true;
+                        }
+                        if(sync) screen.PositionScrollers();
+                        break;
+                    }
                 }
+            } finally {
+                FoodRestore active;
+                if(foodRestores.TryGetValue(screen,out active) && active==restore) foodRestores.Remove(screen);
             }
         }
         static void SizeTable(TableScreen __instance,bool __0) {

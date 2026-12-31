@@ -14,6 +14,11 @@ namespace NewEffects {
         MeshRenderer draw;
         readonly RenderTexture[] targets=new RenderTexture[2];
         RenderTexture modern;
+        // Keep at most one screen set briefly while panning across a boundary.
+        // At 4K the pair alone exceeds this budget and is released immediately.
+        const long IdleLimit=112L*1024*1024;
+        const float GraceSeconds=.25f;
+        float idleSince=-1f, modernSince=-1f;
         Texture2D flags, neutral;
         MaterialPropertyBlock properties;
         int layer;
@@ -82,22 +87,21 @@ namespace NewEffects {
             }
             if (!signal.IsCreated() && !signal.Create())
                 throw new InvalidOperationException("Cannot create floating-point water buffer");
-            if (flags == null || flags.width != liquid.width || flags.height != liquid.height) {
+            if (flags == null || neutral == null || flags.width != liquid.width || flags.height != liquid.height) {
                 var next = new Texture2D(liquid.width, liquid.height, TextureFormat.RGBA32, false);
                 try {
                     next.filterMode = FilterMode.Point;
                     next.wrapMode = liquid.wrapMode;
-                    var values = new Color32[liquid.width * liquid.height];
+                    var values = next.GetRawTextureData<Color32>();
                     var water = new Color32(2, 0, 0, 0);
                     for (int i = 0; i < values.Length; i++) values[i] = water;
-                    next.SetPixels32(values);
                     next.Apply(false, false);
                     if(neutral!=null)Object.Destroy(neutral);
                     neutral=new Texture2D(liquid.width,liquid.height,TextureFormat.RGBA32,false);
                     neutral.filterMode=FilterMode.Point;
                     neutral.wrapMode=liquid.wrapMode;
+                    values = neutral.GetRawTextureData<Color32>();
                     for (int i = 0; i < values.Length; i++) values[i] = new Color32(0,0,0,128);
-                    neutral.SetPixels32(values);
                     neutral.Apply(false,false);
                 } catch {
                     Object.Destroy(next);
@@ -170,8 +174,37 @@ namespace NewEffects {
             }
         }
 
-        internal void ReleaseModern() {ReleaseTarget(2);}
-        internal void ReleaseTargets() {ReleaseTarget(0); ReleaseTarget(1); ReleaseModern();}
+        internal void TrimTargets(bool visible,bool mixed) {
+            var first=targets[0];
+            if(first==null) {
+                if(targets[1]!=null || modern!=null)ReleaseTargets();
+                return;
+            }
+            int width=Screen.width,height=Screen.height;
+            if(first.width!=width || first.height!=height) {
+                ReleaseTargets();
+                return;
+            }
+            float now=Time.unscaledTime;
+            long pixels=(long)width*height;
+            if(visible)idleSince=-1f;
+            else {
+                if(idleSince<0f)idleSince=now;
+                if(pixels*24>IdleLimit || now-idleSince>=GraceSeconds) {
+                    ReleaseTargets();
+                    return;
+                }
+            }
+            if(mixed || modern==null)modernSince=-1f;
+            else {
+                if(modernSince<0f)modernSince=now;
+                if(pixels*(visible?4:28)>IdleLimit || now-modernSince>=GraceSeconds)ReleaseTarget(2);
+            }
+        }
+        void ReleaseTargets() {
+            ReleaseTarget(0); ReleaseTarget(1); ReleaseTarget(2);
+            idleSince=modernSince=-1f;
+        }
         void ReleaseTarget(int index) {
             var signal=index==2?modern:targets[index];
             if (signal == null) return;

@@ -11,6 +11,7 @@ namespace OxygenOptional {
         bool mixed, invalid;
         int firstId;
         HashSet<int> additionalIds;
+        [ThreadStatic] static Stack<HashSet<int>> spareIds;
 
         static bool Valid(double value) {
             return value > 0 && !double.IsInfinity(value);
@@ -29,15 +30,29 @@ namespace OxygenOptional {
         }
 
         internal bool AddMember(int id, float units, float total, float perUnit) {
-            // Most storage rows contain one stack. Allocate only when a second
-            // distinct instance actually belongs to the same group.
+            if (invalid) return false;
+            // Most storage rows contain one stack. Borrow a set only when a
+            // second distinct instance belongs to the same group.
             if (count == 0) firstId = id;
             else {
-                if (firstId == id) return !invalid;
-                if (additionalIds == null) additionalIds = new HashSet<int>();
-                if (!additionalIds.Add(id)) return !invalid;
+                if (firstId == id) return true;
+                if (additionalIds == null)
+                    additionalIds = spareIds != null && spareIds.Count != 0 ? spareIds.Pop() : new HashSet<int>();
+                if (!additionalIds.Add(id)) return true;
             }
             return Add(units, total, perUnit);
+        }
+
+        // Only the owner of a completed group may release its set. Bound both
+        // group size and pool depth so a huge storage panel cannot pin its peak.
+        internal void ReleaseMembers() {
+            var ids = additionalIds;
+            this = default(WeightReading);
+            if (ids == null || ids.Count > 4096) return;
+            if (spareIds == null) spareIds = new Stack<HashSet<int>>(16);
+            if (spareIds.Count >= 16) return;
+            ids.Clear();
+            spareIds.Push(ids);
         }
 
         // Seven significant digits match the precision of the game's single-precision

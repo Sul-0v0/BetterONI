@@ -1,10 +1,10 @@
 # BetterONI · 更顺手的缺氧
 
-[下载安装包 v1.5.1](https://github.com/Sul-0v0/BetterONI/releases/download/v1.5.1/OxygenOptional-v1.5.1.zip) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
+[下载安装包 v1.5.2](https://github.com/Sul-0v0/BetterONI/releases/download/v1.5.2/OxygenOptional-v1.5.2.zip) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
 
 《缺氧》（Oxygen Not Included）模组，把常用操作和数值调整集中在模组选项里。可以只开启自己需要的功能。
 
-当前源码为 **1.5.1**，模组 ID 为 `Hj341.OxygenOptional`。本版使用游戏构建号 **766861** 的程序集编译，已在本体和全 DLC 配置下检查设置菜单。
+当前版本为 **1.5.2**，模组 ID 为 `Hj341.OxygenOptional`，使用游戏构建号 **766861** 的程序集编译。升级后可沿用现有设置。
 
 [反馈 Bug](https://github.com/Sul-0v0/BetterONI/issues/new?template=bug_report.md) · [查看已有问题](https://github.com/Sul-0v0/BetterONI/issues)
 
@@ -18,13 +18,13 @@
 | 生活质量 → 耕牧 | 选择自然植株、调整变异种子收获、按种类持续堆肥。 |
 | 生活质量 → 复制人 | 设置空闲走动与归还气压服的等待时间，调整人员面板，在神经振荡完成后暂停并选择特质。 |
 | 生活质量 → 概览、航天 | 查看房间类型变化原因和轨道运输方向，设置通知、星图与返航安排。 |
-| 数值更改 | 按分类调整发电、储存、温控、运输、种植和生产等数值。 |
+| 数值更改 | 按分类调整发电、储存、温控、运输、种植和生产等数值。点击参数下方的原版值或默认值，即可单独还原该项并取消勾选。 |
 
 “通用”位于分类首位。取消和拆除工具沿用原版筛选。旧设置里的快捷切换开关会被忽略，下次主动保存后清除。
 
 ## 安装和设置
 
-1. 下载 **OxygenOptional-v1.5.1.zip**。退出游戏，把压缩包里的 `OxygenOptional` 文件夹放到文档下的 `Klei/OxygenNotIncluded/mods/Local` 目录。相同模组 ID 只启用一份。
+1. 下载 **OxygenOptional-v1.5.2.zip**。退出游戏，把压缩包里的 `OxygenOptional` 文件夹放到文档下的 `Klei/OxygenNotIncluded/mods/Local` 目录。相同模组 ID 只启用一份。
 2. 在游戏的模组列表里启用“更顺手的缺氧”，重启游戏后点击该行的“选项”。
 3. 输入关键词搜索设置，或点击“查看示意”了解效果。还原和重置只修改草稿。点击“保存设置”写入，点击“取消”放弃未保存的修改。大部分选项在重启后生效。
 
@@ -64,6 +64,15 @@ pwsh -NoProfile -File ./tests/MiningTests.ps1 -Game $game
 ```
 
 另可运行 `./tests/planting/Check.ps1` 检查种植、补挖和神经振荡的程序集引用及轮询行为。脚本会尝试查找本机 Moono 附带的 Mono.Cecil，也可以使用 `-Cecil` 指定 `Mono.Cecil.dll` 路径。
+
+[性能回归检查](tests/performance)使用模拟场景对照代码行为和内存分配。结果不能直接换算成游戏帧率。液体对照默认从 Git 历史读取 v1.5.1，只有源码压缩包时可用 `-Baseline` 指定解压后的 v1.5.1 源码根目录。重量检查需要本机已安装 Better Info Cards，可用 `-Mods` 指定包含 `1960947963` 子目录的 Steam 模组目录。
+
+```powershell
+pwsh -NoProfile -File ./tests/performance/Liquid.ps1
+pwsh -NoProfile -File ./tests/performance/WeightsTests.ps1 -Game $game
+pwsh -NoProfile -File ./tests/performance/CompostTests.ps1
+pwsh -NoProfile -File ./tests/performance/Panels.ps1
+```
 
 ## 反馈问题
 

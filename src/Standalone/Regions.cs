@@ -9,21 +9,42 @@ namespace NewEffects {
         const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
         static readonly FieldInfo MaterialField=typeof(TextureLerper).GetField("Material",Private);
         TextureLerper blend;
+        Texture2D bound;
+        RenderTexture last;
         Camera camera;
         Material pass;
-        bool reset=true;
-        internal void Suspend() {reset=true;}
-        internal Texture Next(Texture2D input) {
+        bool reset=true,canReuse;
+        int settled;
+        internal void Suspend() {reset=true;settled=0;}
+        internal static float NativeAmount() {
+            var native=(Material)MaterialField.GetValue(PropertyTextures.instance.lerpers[(int)PropertyTextures.Property.Liquid]);
+            return native.GetFloat("_Lerp");
+        }
+        internal Texture Next(Texture2D input,bool changed,float amount) {
+            if(blend!=null && !ReferenceEquals(input,bound))Dispose();
             if(blend==null) {
+                bound=input;
                 blend=new TextureLerper(input,"ClassicLiquid_"+input.GetInstanceID(),input.filterMode,input.format);
                 camera=(Camera)typeof(TextureLerper).GetField("textureCam",Private).GetValue(blend);
                 pass=(Material)MaterialField.GetValue(blend);
+                canReuse=pass.shader!=null && pass.shader.name=="Klei/LerpEffect";
             }
-            var native=(Material)MaterialField.GetValue(PropertyTextures.instance.lerpers[(int)PropertyTextures.Property.Liquid]);
             var result=blend.Update();
-            pass.SetFloat("_Lerp",reset?1f:native.GetFloat("_Lerp"));
+            if(!reset && amount!=1f && (last==null || !last.IsCreated()))Suspend();
+            float fraction=reset?1f:amount;
+            pass.SetFloat("_Lerp",fraction);
             camera.enabled=false;
-            camera.Render();
+            // Update swaps two private map buffers. Both must have been fully
+            // overwritten with this exact input before we can omit a draw.
+            // A fractional step, lost target or changed byte breaks the streak.
+            var target=result as RenderTexture;
+            bool complete=canReuse && fraction==1f && target!=null;
+            if(changed || !complete || (settled==2 && !target.IsCreated()))settled=0;
+            if(settled<2) {
+                camera.Render();
+                if(complete)settled++;
+            }
+            last=target;
             reset=false;
             return result;
         }
@@ -35,7 +56,8 @@ namespace NewEffects {
             }
             var buffers=(RenderTexture[])typeof(TextureLerper).GetField("BlendTextures",Private).GetValue(blend);
             foreach(var buffer in buffers)if(buffer!=null)UnityEngine.Object.Destroy(buffer);
-            blend=null;
+            blend=null;bound=null;last=null;
+            Suspend();
         }
     }
     // Paired captures on 722606 and 766861: Liquid.rgb on U58 is
@@ -47,9 +69,18 @@ namespace NewEffects {
         const int Liquid=(int)PropertyTextures.Property.Liquid;
         readonly Color32[] colors=new Color32[65536];
         internal readonly bool[] Liquids=new bool[65536];
+        TextureLerper source;
         Texture2D current,raw,materialData;
         internal Texture2D Styles {get;private set;}
         public Texture2D Input {get{return raw;}}
+        internal bool Stale {
+            get {
+                // PropertyTextures.OnReset can replace the entire texture array
+                // while the previous Unity objects are still alive.
+                return source!=null && (current==null || raw==null ||
+                    source!=PropertyTextures.instance.lerpers[Liquid]);
+            }
+        }
         public Pigments() {
             foreach(var e in ElementLoader.elements) {
                 if(e==null || !e.IsLiquid || e.substance==null)continue;
@@ -86,11 +117,13 @@ namespace NewEffects {
             }
             if(changed)Styles.Apply(false,false);
         }
-        public void Update(int l,int b,int r,int t,bool[] legacy,bool mixed) {
+        public bool Update(int l,int b,int r,int t,bool[] legacy,bool mixed) {
             var props=PropertyTextures.instance;
             if(props==null || props.lerpers==null || props.lerpers[Liquid]==null)
                 throw new InvalidOperationException("Missing Liquid lerper");
-            if(current==null) {
+            bool changed=current==null;
+            if(changed) {
+                source=props.lerpers[Liquid];
                 current=((Texture2D[])External.GetValue(props))[Liquid];
                 if(current==null || !current.isReadable || current.format!=TextureFormat.RGBA32 ||
                    current.width!=Grid.WidthInCells || current.height!=Grid.HeightInCells || current.mipmapCount!=1)
@@ -107,13 +140,16 @@ namespace NewEffects {
             var src=current.GetRawTextureData<Color32>();
             var dst=raw.GetRawTextureData<Color32>();
             int width=current.width;
-            bool changed=false;
             for(int y=b;y<t;y++) for(int c=y*width+l,end=y*width+r;c<end;c++) {
                 ushort index=Grid.ElementIdx[c];
                 Color32 value=default(Color32);
                 if(Liquids[index]) {
-                    value=legacy[index]?colors[index]:src[c];
-                    value.a=src[c].a;
+                    value=src[c];
+                    if(legacy[index]) {
+                        byte fill=value.a;
+                        value=colors[index];
+                        value.a=fill;
+                    }
                 }
                 var old=dst[c];
                 if(old.r==value.r && old.g==value.g && old.b==value.b && old.a==value.a)continue;
@@ -121,6 +157,7 @@ namespace NewEffects {
                 changed=true;
             }
             if(changed)raw.Apply(false,false);
+            return changed;
         }
         public void Dispose() {
             if(raw!=null) UnityEngine.Object.Destroy(raw);
@@ -130,12 +167,12 @@ namespace NewEffects {
     // Partition the native world quad. Both shaders see world-space UVs and the
     // original layer, depth and render queue. Never overdraw the two liquids.
     internal sealed class WaterRegions : IDisposable {
-        readonly Signals signals=new Signals();
+        Signals signals=new Signals();
         readonly MeshRenderer renderer;
         readonly MeshFilter filter, oldFilter;
         readonly Mesh source, split, overlay;
         internal readonly MeshRenderer OldRenderer;
-        internal readonly Pigments PigmentMap=new Pigments();
+        internal Pigments PigmentMap=new Pigments();
         readonly int[] indices;
         readonly float z;
         readonly bool[] legacy;
@@ -144,9 +181,9 @@ namespace NewEffects {
         readonly List<Vector2> uv=new List<Vector2>();
         readonly List<int> one=new List<int>(),two=new List<int>();
         int left,bottom,right,top;
-        byte[] previous=new byte[0];
+        byte[] previous=new byte[0],cells=new byte[0];
         readonly byte[] columns;
-        bool active, full, bands;
+        bool active, full, bands, mixed;
         Texture2D contact;
         int w,h;
         internal int SelectedCells {get;private set;}
@@ -204,22 +241,42 @@ namespace NewEffects {
             var substance=Grid.Element[c].substance;
             return substance!=null && substance.IsOpaqueLiquid?OpaqueBorder:Border;
         }
-        byte Region(int c,int x,int y) {
-            if(IsOld(c))return Classic;
-            bool side=(y>0 && IsOld(c-w)) || (y+1<h && IsOld(c+w)) ||
-                      (x>0 && IsOld(c-1)) || (x+1<w && IsOld(c+1));
-            if(!PigmentMap.Liquids[Grid.ElementIdx[c]])return side?Crest:Native;
+        // Capture only the four states relevant to geometry. The one-cell rim
+        // includes every neighbor read by Region and the diagonal wall mask.
+        // Color, liquid level and temperature continue to update independently.
+        bool ReadCells(int l,int b,int r,int t) {
+            bool dirty=!active || l!=left || b!=bottom || r!=right || t!=top;
+            int stride=r-l+2,count=stride*(t-b+2);
+            if(cells.Length<count)cells=new byte[count+256];
+            if(dirty)Array.Clear(cells,0,count);
+            int start=Math.Max(0,l-1),end=Math.Min(w,r+1);
+            for(int y=Math.Max(0,b-1);y<Math.Min(h,t+1);y++) {
+                int i=(y-b+1)*stride+(start-l+1);
+                for(int c=y*w+start,limit=y*w+end;c<limit;c++,i++) {
+                    ushort idx=Grid.ElementIdx[c];
+                    byte kind=legacy[idx]?Classic:PigmentMap.Liquids[idx]?ModernCell(c):Native;
+                    if(cells[i]==kind)continue;
+                    cells[i]=kind;
+                    dirty=true;
+                }
+            }
+            return dirty;
+        }
+        byte Region(int i,int stride) {
+            byte kind=cells[i];
+            if(kind==Classic)return Classic;
+            bool side=cells[i-stride]==Classic || cells[i+stride]==Classic ||
+                      cells[i-1]==Classic || cells[i+1]==Classic;
+            if(kind==Native)return side?Crest:Native;
             // Cover the adjacent modern cell too. Corners contribute to the
             // filter only if the liquids connect, never through two solid tiles.
-            if(side)return ModernCell(c);
-            bool left=x>0 && PigmentMap.Liquids[Grid.ElementIdx[c-1]];
-            bool right=x+1<w && PigmentMap.Liquids[Grid.ElementIdx[c+1]];
+            if(side)return kind;
+            bool west=cells[i-1]!=Native,east=cells[i+1]!=Native;
             for(int dy=-1;dy<=1;dy+=2) {
-                if(y+dy<0 || y+dy>=h)continue;
-                int row=c+dy*w;
-                bool along=PigmentMap.Liquids[Grid.ElementIdx[row]];
-                if((x>0 && (left || along) && IsOld(row-1)) ||
-                   (x+1<w && (right || along) && IsOld(row+1)))return ModernCell(c);
+                int row=i+dy*stride;
+                bool along=cells[row]!=Native;
+                if(((west || along) && cells[row-1]==Classic) ||
+                   ((east || along) && cells[row+1]==Classic))return kind;
             }
             return Native;
         }
@@ -229,7 +286,8 @@ namespace NewEffects {
                 contact=null;
                 return null;
             }
-            if(contact==null) {
+            bool upload=contact==null;
+            if(upload) {
                 contact=new Texture2D(w,h,TextureFormat.RGBA32,false,true);
                 contact.filterMode=FilterMode.Bilinear;
                 contact.wrapMode=TextureWrapMode.Clamp;
@@ -253,10 +311,14 @@ namespace NewEffects {
                             blocked|=(byte)((west?4:0)|(east?8:0));
                     }
                 }
-                dst[c]=kind==Classic?new Color32(255,0,0,blocked):
+                var value=kind==Classic?new Color32(255,0,0,blocked):
                     kind>=Border?new Color32(0,255,(byte)(kind==OpaqueBorder?255:0),blocked):default(Color32);
+                var old=dst[c];
+                if(old.r==value.r && old.g==value.g && old.b==value.b && old.a==value.a)continue;
+                dst[c]=value;
+                upload=true;
             }
-            contact.Apply(false,false);
+            if(upload)contact.Apply(false,false);
             return contact;
         }
         internal void Refresh() {
@@ -267,32 +329,52 @@ namespace NewEffects {
             if(l>=r || b>=t) {SelectedCells=0; Restore(); return;}
             // Common case for a rare liquid: one cheap lookup per visible cell,
             // no edge calculation, mesh rebuild, camera pass or screen textures.
-            bool found=false;
-            for(int y=b;y<t && !found;y++) for(int c=y*w+l,end=y*w+r;c<end;c++)
-                if(IsOld(c)) {found=true;break;}
-            if(!found) {SelectedCells=0; Restore(); return;}
-            int count=(r-l)*(t-b);
-            if(previous.Length<count)previous=new byte[count+256];
             bool changed=l!=left || b!=bottom || r!=right || t!=top;
-            left=l;bottom=b;right=r;top=t;
-            int k=0,n=0;
-            bool entire=true,vertical=true,mixed=false;
-            Array.Clear(columns,l,r-l);
-            for(int y=b;y<t;y++)for(int x=l;x<r;x++) {
-                int c=y*w+x;
-                if(IsOld(c))n++;
-                else if(PigmentMap.Liquids[Grid.ElementIdx[c]]) {entire=false;columns[x]|=2;}
-                byte val=Region(c,x,y);
-                if(val>=Border)mixed=true;
-                if(val!=Native)columns[x]|=1;
-                if(columns[x]==3)vertical=false;
-                if(previous[k]!=val)changed=true;
-                previous[k++]=val;
+            if(!active || changed) {
+                bool found=false;
+                for(int y=b;y<t && !found;y++) for(int c=y*w+l,end=y*w+r;c<end;c++)
+                    if(IsOld(c)) {found=true;break;}
+                if(!found) {SelectedCells=0; Restore(); return;}
             }
-            SelectedCells=n;
-            PigmentMap.Update(l,b,r,t,legacy,mixed);
+            if(PigmentMap.Stale) {
+                // The two private lerpers bind their input only at construction.
+                // Replace both maps together and seed calibration across the world.
+                signals.Dispose();
+                PigmentMap.Dispose();
+                signals=new Signals();
+                PigmentMap=new Pigments();
+            }
+            bool dirty=ReadCells(l,b,r,t);
+            bool entire=full,vertical=bands;
+            if(dirty) {
+                int count=(r-l)*(t-b);
+                if(previous.Length<count)previous=new byte[count+256];
+                left=l;bottom=b;right=r;top=t;
+                int k=0,n=0,stride=r-l+2;
+                entire=vertical=true;
+                mixed=false;
+                Array.Clear(columns,l,r-l);
+                for(int y=b;y<t;y++) {
+                    int i=(y-b+1)*stride+1;
+                    for(int x=l;x<r;x++,i++) {
+                        if(cells[i]==Classic)n++;
+                        else if(cells[i]!=Native) {entire=false;columns[x]|=2;}
+                        byte val=Region(i,stride);
+                        if(val>=Border)mixed=true;
+                        if(val!=Native)columns[x]|=1;
+                        if(columns[x]==3)vertical=false;
+                        if(previous[k]!=val)changed=true;
+                        previous[k++]=val;
+                    }
+                }
+                SelectedCells=n;
+                if(n==0) {Restore();return;}
+            }
+            bool colorsChanged=PigmentMap.Update(l,b,r,t,legacy,mixed);
+            // Preserve the established seam update cadence. A change to an
+            // unlabelled neighbor alone does not rebuild the contact texture.
             var mask=ContactMap(mixed,changed || !active);
-            if(!signals.Prepare(Camera.main,source,renderer,PigmentMap.Input,OldRenderer.sharedMaterial,mask,PigmentMap.Styles,l,b,r,t))
+            if(!signals.Prepare(Camera.main,source,renderer,PigmentMap.Input,colorsChanged,OldRenderer.sharedMaterial,mask,PigmentMap.Styles,l,b,r,t))
                 throw new InvalidOperationException("Private water pass failed");
             if(active && !changed && full==entire && bands==vertical)return;
             full=entire;bands=vertical;
@@ -315,7 +397,7 @@ namespace NewEffects {
                 Quad(0,b,l,t,false);Quad(r,b,w,t,false);
                 // Use the game's original single world quad in an entirely U58
                 // viewport. Split only when both versions must be drawn together.
-                k=0;
+                int k=0;
                 for(int y=b;!entire && y<t;y++) {
                     int x0=l;
                     bool last=previous[k++]!=Native;
@@ -349,15 +431,16 @@ namespace NewEffects {
             m.bounds=source.bounds;
         }
         void Restore() {
-            ContactMap(false,false);
+            signals.Suspend();
             if(!active)return;
+            ContactMap(false,false);
             if(filter!=null && filter.sharedMesh==split)filter.sharedMesh=source;
             if(OldRenderer!=null)OldRenderer.enabled=false;
             active=false;
-            signals.Suspend();
         }
         public void Dispose() {
             Restore();
+            ContactMap(false,false);
             signals.Dispose();
             PigmentMap.Dispose();
             if(OldRenderer!=null) UnityEngine.Object.Destroy(OldRenderer.gameObject);

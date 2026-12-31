@@ -627,6 +627,12 @@ namespace OxygenOptional {
                 stock=ui.Text(card,"",62,center+2,141,24,14,Controls.Secondary);
                 stock.enableAutoSizing=true; stock.fontSizeMin=11; stock.fontSizeMax=14;
                 stock.overflowMode=TextOverflowModes.Ellipsis;
+                if(!o.IsQuality && !inactive) {
+                    stock.raycastTarget=true;
+                    var reset=stock.gameObject.AddComponent<Button>();
+                    Controls.FocusStyle(reset,stock);
+                    reset.onClick.AddListener(RestoreStock);
+                }
                 if(o.Children!=null) {
                     rememberedChildren=new int[o.Children.Length];
                     bypass=new SectionView.FeatureSwitch(ui,card,ToggleBypass,false,o.Children[0].Parameter);
@@ -701,6 +707,13 @@ namespace OxygenOptional {
                 owner.draft.Set(o.Children[0],on?1:0);
                 Set(Value,false);
                 NativeUI.PlayToggle(on);
+            }
+            void RestoreStock() {
+                // Finish any pending edit before deciding whether to uncheck.
+                // A second click must never re-enable the remembered value.
+                if(inactive) return;
+                if(Editing) Commit();
+                if(Enabled) Toggle();
             }
             void Toggle() {
                 bool enable=!Enabled;

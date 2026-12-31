@@ -52,6 +52,10 @@
 !/tests/planting/
 /tests/planting/*
 !/tests/planting/Check.ps1
+!/tests/performance/
+/tests/performance/*
+!/tests/performance/*.cs
+!/tests/performance/*.ps1
 !/work/
 /work/*
 !/work/CatalogSource.ps1

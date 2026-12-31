@@ -43,7 +43,7 @@ namespace OxygenOptional {
             return code;
         }
 
-        static bool Read(GameObject item, ref WeightReading reading, bool group) {
+        internal static bool Read(GameObject item, ref WeightReading reading, bool group) {
             if (item == null) return false;
             KPrefabID id = item.GetComponent<KPrefabID>();
             if (id == null || !Assets.IsTagCountable(id.PrefabTag)) return false;
@@ -51,16 +51,6 @@ namespace OxygenOptional {
             if (pe == null) return false;
             return group ? reading.AddMember(item.GetInstanceID(), pe.Units, pe.Mass, pe.MassPerUnit)
                          : reading.Add(pe.Units, pe.Mass, pe.MassPerUnit);
-        }
-
-        internal static string Suffix(IEnumerable<GameObject> items, bool hasTotal = false) {
-            if (items == null) return "";
-            try {
-                var value = new WeightReading();
-                foreach (GameObject item in items)
-                    if (!Read(item, ref value, true)) return "";
-                return value.Suffix(hasTotal);
-            } catch (Exception e) { Warn(e); return ""; }
         }
 
         internal static string Suffix(GameObject item, bool hasTotal = false) {

@@ -8,8 +8,40 @@ using UnityEngine;
 
 namespace OxygenOptional {
     internal static class BuildInitials {
-        static readonly ConditionalWeakTable<SearchUtil.NameDescSearchTermsCache,SearchWords> Index=
-            new ConditionalWeakTable<SearchUtil.NameDescSearchTermsCache,SearchWords>();
+        sealed class BuildingIndex {
+            internal readonly string Id,RawName;
+            internal readonly SearchWords Words;
+            readonly int[] slots;
+            internal BuildingIndex(string id,string raw,string english) {
+                Id=id;
+                RawName=raw;
+                Words=OptionSearch.BuildingWords(id,STRINGS.UI.StripLinkFormatting(raw),english);
+                slots=new int[Words.Tokens.Count];
+            }
+            internal void Merge(SearchUtil.NameDescSearchTermsCache cache) {
+                // Other mods can replace or edit the terms in place. Check the
+                // last known slot first, then search only for moved tokens.
+                var current=cache.searchTerms;
+                int count=current==null?0:current.Count;
+                List<string> merged=current==null?new List<string>(slots.Length):null;
+                for(int i=0;i<slots.Length;i++) {
+                    string token=Words.Tokens[i];
+                    if(slots[i]<count && current[slots[i]]==token) continue;
+                    int j=0;
+                    while(j<count && current[j]!=token) j++;
+                    if(j<count) slots[i]=j;
+                    else {
+                        // SearchWords already deduplicates its own tokens.
+                        if(merged==null) merged=new List<string>(current);
+                        slots[i]=merged.Count;
+                        merged.Add(token);
+                    }
+                }
+                if(merged!=null) cache.searchTerms=merged;
+            }
+        }
+        static readonly ConditionalWeakTable<SearchUtil.NameDescSearchTermsCache,BuildingIndex> Index=
+            new ConditionalWeakTable<SearchUtil.NameDescSearchTermsCache,BuildingIndex>();
         static readonly MethodInfo assign=AccessTools.PropertySetter(typeof(SearchUtil.NameDescSearchTermsCache),"SearchTermsScore");
         static Dictionary<string,string> english;
         internal static void Install(Harmony h) {
@@ -44,20 +76,25 @@ namespace OxygenOptional {
             foreach(var pair in ___buildingDefSearchCaches) {
                 var cache=pair.Value.nameDescSearchTerms;
                 if(cache==null || cache.nameDesc==null || cache.nameDesc.name==null) continue;
-                string name=STRINGS.UI.StripLinkFormatting(cache.nameDesc.name.text??"");
-                string en;
-                english.TryGetValue(pair.Key,out en);
-                var words=OptionSearch.BuildingWords(pair.Key,name,en);
-                Index.Remove(cache); Index.Add(cache,words);
-                var terms=cache.searchTerms==null?new List<string>():new List<string>(cache.searchTerms);
-                foreach(string t in words.Tokens) if(!terms.Contains(t)) terms.Add(t);
-                cache.searchTerms=terms;
+                // PlanScreen retains existing entries when a category opens. Only
+                // newly discovered or renamed buildings need a new pinyin index.
+                string raw=cache.nameDesc.name.text??"";
+                BuildingIndex entry;
+                if(!Index.TryGetValue(cache,out entry) || entry.Id!=pair.Key || entry.RawName!=raw) {
+                    string en;
+                    english.TryGetValue(pair.Key,out en);
+                    var updated=new BuildingIndex(pair.Key,raw,en);
+                    if(entry!=null) Index.Remove(cache);
+                    entry=updated;
+                    Index.Add(cache,entry);
+                }
+                entry.Merge(cache);
             }
         }
         static void Score(SearchUtil.NameDescSearchTermsCache __instance,string __0) {
-            SearchWords words;
-            if(String.IsNullOrWhiteSpace(__0) || __instance.Score>=79 || !Index.TryGetValue(__instance,out words)) return;
-            if(words.Matches(__0))
+            BuildingIndex entry;
+            if(String.IsNullOrWhiteSpace(__0) || __instance.Score>=79 || !Index.TryGetValue(__instance,out entry)) return;
+            if(entry.Words.Matches(__0))
                 assign.Invoke(__instance,new object[]{new FuzzySearch.Match{score=82,token=__0}});
         }
     }

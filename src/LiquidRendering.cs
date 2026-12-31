@@ -43,7 +43,7 @@ namespace OxygenOptional {
         }
 
         internal static string Hint() {
-            return warning ?? Unsupported() ?? "U58 版本由 Moono 根据当前液体颜色和液位重绘，无需旧版游戏文件。";
+            return warning ?? Unsupported() ?? "U58 由 Moono 重绘，无需旧版文件。高分辨率、新旧液体相接都会增加绘制开销。";
         }
 
         internal static void Install(Harmony h,IDictionary<string,int> choices) {

@@ -15,6 +15,82 @@ namespace OxygenOptional {
         static void Check(bool ok, string description) {
             if (!ok) throw new Exception(description);
         }
+        // Compile the actual row handlers with a minimal view. Exercise the
+        // same draft, parent/child settings and remembered values as a click.
+        sealed class TestRow {
+            TestRow owner { get { return this; } }
+            Settings draft;
+            int index,remembered;
+            int[] rememberedChildren;
+            Option o;
+            bool inactive,Editing,refilter,adjustedOnly=true;
+            static class NativeUI {
+                internal static int sounds;
+                internal static void PlayToggle(bool on) { sounds++; }
+            }
+            void Commit() { Editing=false; Set(o.Example,false); }
+            void Refresh(bool reset,bool sliding) {}
+            void Info() {}
+            // ROW HANDLERS
+            internal void Run(string dir) {
+                Store.Init(dir);
+                var session=new OptionsSession(Store.Saved.Copy());
+                session.Draft.Set("ItemWeights",1);
+                session.Draft.LiquidStyles.Add("SaltWater",1);
+                session.Save();
+                draft=session.Draft;
+                int rows=0;
+                for(index=0;index<Option.All.Length;index++) {
+                    o=Option.All[index];
+                    if(o.IsQuality || o.Parent!=null) continue;
+                    rows++;
+                    if(o.Children!=null) {
+                        rememberedChildren=new int[o.Children.Length];
+                        foreach(var child in o.Children) draft.Set(child,child.Example);
+                    }
+                    int custom=o.Example==o.Stock?(o.Min==o.Stock?o.Max:o.Min):o.Example;
+                    Set(custom,false);
+                    Check(Enabled,"setup "+o.Key);
+                    var saved=draft.Copy();
+                    inactive=true;
+                    RestoreStock();
+                    Check(draft.Same(saved),"inactive "+o.Key);
+                    inactive=refilter=false;
+                    int sounds=NativeUI.sounds;
+                    RestoreStock();
+                    RestoreStock();
+                    Check(!Enabled && Value==o.Stock && refilter && NativeUI.sounds==sounds+1 &&
+                          draft.Same(Store.Saved),"one-way reset and filter "+o.Key);
+                    Toggle();
+                    Check(draft.Same(saved),"recheck "+o.Key);
+                    RestoreStock();
+                    if(o.Children!=null) {
+                        draft.Set(o.Children[0],1);
+                        Set(o.Stock,false);
+                        Check(Enabled,"child only "+o.Key);
+                        RestoreStock();
+                        Check(!Enabled && draft.Same(Store.Saved),"reset bypass "+o.Key);
+                    }
+                }
+                o=Option.ByKey("WheelW");
+                index=Array.IndexOf(Option.All,o);
+                Editing=true;
+                RestoreStock();
+                Check(!Editing && !Enabled,"commit then reset");
+                Toggle();
+                Check(Value==o.Example,"remember pending input");
+                session.Save();
+                RestoreStock();
+                Check(session.Dirty && Store.Read(Store.FilePath).Wheel==o.Example,"draft only");
+                session.Revert();
+                Check(!session.Dirty && session.Draft.Wheel==o.Example,"cancel stock click");
+                draft=session.Draft;
+                RestoreStock();
+                session.Save();
+                Check(Store.Read(Store.FilePath).Wheel==0,"explicit save");
+                Console.WriteLine("PASS stock label on {0} data rows, repeat click, inactive DLC, recheck, bypass, filter, commit, cancel and save",rows);
+            }
+        }
         static void FirstOpen(string dir) {
             Store.Init(dir);
             var live=Store.Saved.Copy();
@@ -317,6 +393,7 @@ namespace OxygenOptional {
             Console.WriteLine("PASS style copy, save, reread, cancel, off and independent resets");
         }
         public static void Run(string root) {
+            new TestRow().Run(Path.Combine(root,"stock-click"));
             LiquidChoices(Path.Combine(root,"liquid"));
             FirstOpen(Path.Combine(root, "fresh"));
             GeneralRestore(Path.Combine(root,"general"));
@@ -334,6 +411,16 @@ namespace OxygenOptional {
     }
 }
 '@
+
+$window = [IO.File]::ReadAllText("$root\src\OptionsWindow.cs")
+if (!$window.Contains('stock.raycastTarget=true;') -or !$window.Contains('reset.onClick.AddListener(RestoreStock);')) {
+    throw 'Stock label click is disconnected'
+}
+$start = $window.IndexOf('int Value { get { return owner.draft.GetOrStock(o);')
+$click = $window.IndexOf('void RestoreStock()', $start)
+$handlers = $window.Substring($start,$window.IndexOf('void ChooseGas()', $start)-$start) +
+    $window.Substring($click,$window.IndexOf('internal void Commit()', $click)-$click)
+$checks = $checks.Replace('// ROW HANDLERS',$handlers)
 
 $run = Join-Path $root ('work\interaction-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($run)

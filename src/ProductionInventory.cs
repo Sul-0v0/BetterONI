@@ -141,7 +141,7 @@ namespace OxygenOptional {
         }
         static Count Local(WorldInventory inventory,Tag tag,Tag[] forbidden) {
             var snapshots=tag==PowerStationToolsConfig.tag?chips:fertilizer;
-            var snapshot=snapshots.GetValue(inventory,NewSnapshot);
+            var snapshot=snapshots.GetOrCreateValue(inventory);
             if(forbidden!=null && forbidden.Length!=0) {
                 snapshot=snapshot.Filtered ?? (snapshot.Filtered=new Snapshot());
                 if(!SameTags(snapshot.Exclusions,forbidden)) {
@@ -163,30 +163,38 @@ namespace OxygenOptional {
             for(int i=0;i<left.Length;i++) if(left[i]!=right[i]) return false;
             return true;
         }
-        static Snapshot NewSnapshot(WorldInventory inventory) { return new Snapshot(); }
         static Count Scan(WorldInventory inventory,Tag tag,Tag[] forbidden) {
             var result=new Count();
             var members=inventory.GetPickupables(tag,false);
             if(members==null) return result;
             int world=inventory.WorldContainer.id;
-            foreach(var item in members) {
-                if(item==null || item.KPrefabID==null || item.KPrefabID.PrefabTag!=tag ||
-                   !Grid.IsValidCell(item.cachedCell) || Grid.WorldIdx[item.cachedCell]!=world ||
-                   item.KPrefabID.HasTag(GameTags.StoredPrivate) ||
-                   (forbidden!=null && item.KPrefabID.HasAnyTags(forbidden)) || !inventory.IsReachable(item)) continue;
-                float units=item.TotalAmount;
-                float free=ProductionMath.Available(units,item.ReservedAmount);
-                result.Total+=units;
-                result.Free+=free;
-                if(weights && units>0) {
-                    var pe=item.PrimaryElement;
-                    float per=pe==null?0:pe.MassPerUnit;
-                    result.AllWeight.Add(units,pe==null?0:pe.Mass,per);
-                    if(free>0) result.FreeWeight.Add(free,(double)free*per,per);
-                    if(free<units) result.ReservedWeight.Add(units-free,(double)(units-free)*per,per);
-                }
+            // The game's local inventory is a HashSet. Enumerate its struct
+            // iterator directly, keeping the ICollection path for other mods.
+            var set=members as HashSet<Pickupable>;
+            if(set!=null) {
+                foreach(var item in set) CountItem(ref result,inventory,world,tag,forbidden,item);
+            } else {
+                foreach(var item in members) CountItem(ref result,inventory,world,tag,forbidden,item);
             }
             return result;
+        }
+        static void CountItem(ref Count result,WorldInventory inventory,int world,Tag tag,Tag[] forbidden,Pickupable item) {
+            if(item==null) return;
+            var id=item.KPrefabID;
+            if(id==null || id.PrefabTag!=tag || !Grid.IsValidCell(item.cachedCell) || Grid.WorldIdx[item.cachedCell]!=world ||
+                id.HasTag(GameTags.StoredPrivate) || (forbidden!=null && id.HasAnyTags(forbidden)) ||
+                !inventory.IsReachable(item)) return;
+            float units=item.TotalAmount;
+            float free=ProductionMath.Available(units,item.ReservedAmount);
+            result.Total+=units;
+            result.Free+=free;
+            if(weights && units>0) {
+                var pe=item.PrimaryElement;
+                float per=pe==null?0:pe.MassPerUnit;
+                result.AllWeight.Add(units,pe==null?0:pe.Mass,per);
+                if(free>0) result.FreeWeight.Add(free,(double)free*per,per);
+                if(free<units) result.ReservedWeight.Add(units-free,(double)(units-free)*per,per);
+            }
         }
     }
 }

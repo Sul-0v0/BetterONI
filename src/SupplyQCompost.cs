@@ -30,7 +30,6 @@ namespace OxygenOptional {
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed class SupplyCompostItem : KMonoBehaviour {
         [Serialize] bool manual;
-        bool pending;
         protected override void OnPrefabInit() {
             base.OnPrefabInit();
             Subscribe((int)GameHashes.SplitFromChunk,OnSplit);
@@ -38,7 +37,7 @@ namespace OxygenOptional {
         }
         protected override void OnSpawn() {
             base.OnSpawn();
-            Schedule(null);
+            if(!manual) SupplyCompostQueue.Schedule(this,true);
         }
         void OnSplit(object sender) {
             var source=sender as Pickupable;
@@ -47,18 +46,14 @@ namespace OxygenOptional {
             manual=source.HasTag(GameTags.Compostable) || (previous!=null && previous.manual);
         }
         internal void Schedule(object data) {
-            if(pending || manual || !isSpawned || !SupplyCompost.HasMatch(this)) return;
-            pending=true;
-            StartCoroutine(Deferred());
-        }
-        IEnumerator Deferred() {
-            yield return null;
-            pending=false;
-            if(this!=null && !manual && SupplyCompost.HasMatch(this)) Mark();
+            // OnStore(Storage) is an entry notification. A drop sends OnStore(null).
+            if(data is Storage || manual || !isSpawned) return;
+            SupplyCompostQueue.Schedule(this,false);
         }
         internal Pickupable Mark() {
+            if(manual || !isSpawned) return null;
             var p=GetComponent<Pickupable>();
-            if(manual || !SupplyQuality.Loose(p)) return null;
+            if(!SupplyQuality.Loose(p)) return null;
             var c=GetComponent<Compostable>();
             if(c==null || c.isMarkedForCompost || c.compostPrefab==null || p.HasTag(GameTags.Compostable)) return null;
             return EntitySplitter.Split(p,p.TotalAmount,c.compostPrefab);
@@ -67,48 +62,56 @@ namespace OxygenOptional {
 
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed class SupplyCompost : KMonoBehaviour {
-        static readonly List<SupplyCompost> active=new List<SupplyCompost>();
         [Serialize] List<string> chosen=new List<string>();
+        SupplyCompostQueue queue;
+        int world;
+        bool waiting;
 
         protected override void OnSpawn() {
             base.OnSpawn();
             Subscribe((int)GameHashes.RefreshUserMenu,OnMenu);
-            if(chosen.Count!=0) {
-                active.Add(this);
-                StartCoroutine(LoadExisting());
-            }
+            if(chosen.Count==0) return;
+            Register(chosen,true);
         }
-        IEnumerator LoadExisting() {
+        IEnumerator RetryWorld(Game game) {
+            // A mod can spawn the building before placing it on a valid grid.
+            // Only unplaced piles with selections need to wait for a world.
             yield return null;
-            if(this!=null) QueueExisting(chosen);
+            WaitForSecondsRealtime delay=null;
+            while(this!=null && waiting && queue==null && chosen.Count!=0 && ReferenceEquals(game,Game.Instance)) {
+                if(this.GetMyWorldId()>=0) {
+                    Register(chosen,false);
+                    break;
+                }
+                if(delay==null) delay=new WaitForSecondsRealtime(.5f);
+                yield return delay;
+            }
+            waiting=false;
         }
-        protected override void OnCleanUp() { active.Remove(this); base.OnCleanUp(); }
-        internal static bool HasMatch(SupplyCompostItem item) {
-            if(active.Count==0) return false;
-            var id=item.GetComponent<KPrefabID>().PrefabTag.Name;
-            foreach(var pile in active)
-                if(pile!=null && pile.chosen.Contains(id) && pile.GetMyWorldId()==item.GetMyWorldId()) return true;
-            return false;
+        protected override void OnForcedCleanUp() {
+            // KMonoBehaviour skips OnCleanUp during scene changes.
+            if(queue!=null) queue.Detach(world,chosen);
+            queue=null;
+            waiting=false;
+            base.OnForcedCleanUp();
+        }
+        void Register(List<string> ids,bool loading) {
+            int here=this.GetMyWorldId();
+            // Acquire first to keep running work for unchanged choices.
+            var next=here<0 || ids.Count==0 ? null : SupplyCompostQueue.Attach(here,ids,
+                queue!=null && world==here ? chosen : null,loading);
+            if(queue!=null) queue.Detach(world,chosen);
+            world=here;
+            queue=next;
+            chosen=ids;
+            if(here<0 && ids.Count!=0 && !waiting) {
+                waiting=true;
+                StartCoroutine(RetryWorld(Game.Instance));
+            }
         }
         internal void Apply(List<string> ids) {
-            var added=ids.FindAll(id=>!chosen.Contains(id));
-            active.Remove(this);
-            chosen=new List<string>(ids);
-            if(chosen.Count!=0) active.Add(this);
-            QueueExisting(added);
+            Register(new List<string>(ids),false);
             Game.Instance.userMenu.Refresh(gameObject);
-        }
-        void QueueExisting(List<string> ids) {
-            var world=this.GetMyWorld();
-            if(world==null || world.worldInventory==null) return;
-            foreach(var id in ids) {
-                var items=world.worldInventory.GetPickupables((Tag)id,false);
-                if(items==null) continue;
-                foreach(var p in items) if(p!=null && p.KPrefabID.PrefabTag==(Tag)id) {
-                    var i=p.GetComponent<SupplyCompostItem>();
-                    if(i!=null) i.Schedule(null);
-                }
-            }
         }
         void OnMenu(object data) {
             SupplyQuality.ActionButton(this,"action_compost","自动收料","按种类为本星地面物品添加堆肥标记。当前选中 "+chosen.Count+" 种。",Open);

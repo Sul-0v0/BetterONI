@@ -151,7 +151,7 @@ namespace OxygenOptional {
                 queue.Trigger((int)GameHashes.FabricatorOrdersUpdated,(object)this);
             }
         }
-        float Stock(out bool enough) {
+        float Stock(out bool enough,bool needTotal) {
             var inventory=this.GetMyWorld().worldInventory;
             float required=row[0].ingredients[0].amount;
             if(filter==null) {
@@ -164,7 +164,12 @@ namespace OxygenOptional {
             foreach(Tag metal in filter.GetTags()) {
                 float kg=Available(inventory,metal);
                 total+=kg;
-                if(kg>=required) enough=true;
+                // The indicator only asks whether one checked metal suffices.
+                // The description still needs the sum across all checked metals.
+                if(kg>=required) {
+                    enough=true;
+                    if(!needTotal) break;
+                }
             }
             return total;
         }
@@ -175,7 +180,7 @@ namespace OxygenOptional {
         static bool HasMetal(ComplexFabricator ___targetFab,ref bool __result) {
             var view=___targetFab as StationRecipeView;
             if(view==null || view.filter==null) return true;
-            view.Stock(out __result);
+            view.Stock(out __result,needTotal:false);
             return false;
         }
         static bool IngredientDescription(ComplexFabricator ___target,ComplexRecipe.RecipeElement __0,
@@ -183,7 +188,7 @@ namespace OxygenOptional {
             var view=___target as StationRecipeView;
             if(view==null) return true;
             int n=view.filter==null?1:view.filter.GetTags().Count;
-            float available=view.Stock(out __1);
+            float available=view.Stock(out __1,needTotal:true);
             string name=n==1 && (view.filter==null || view.filter.ContainsTag(__0.material))
                 ? Assets.GetPrefab(__0.material).GetProperName() : "精炼金属";
             string text=n==0?"未勾选精炼金属":String.Format(RecipeStrings.RECIPE_AVAILABLE,GameUtil.GetFormattedMass(available));

@@ -10,7 +10,9 @@ namespace OxygenOptional {
     // No compile-time dependency on Better Info Cards or PinHover.
     internal static class InfoCardWeights {
         internal static bool Detected { get; private set; }
-        static FieldInfo selectable, textInfos, drawer;
+        static FieldInfo drawer;
+        static Func<object,KSelectable> readSelectable;
+        static Func<object,IDictionary> readTextInfos;
         static Type newLine;
         static MethodInfo drawAction;
         static bool warned;
@@ -44,17 +46,37 @@ namespace OxygenOptional {
             var group = typeof(List<>).MakeGenericType(card);
             var draw = card.GetMethod("Draw", new[] { group, typeof(int) });
             drawAction = actions.GetMethod("Draw", new[] { group });
-            selectable = card.GetField("selectable");
-            textInfos = card.GetField("textInfos");
+            var selectable = card.GetField("selectable");
+            var textInfos = card.GetField("textInfos");
             drawer = assembly.GetType("BetterInfoCards.InterceptHoverDrawer", true).GetField("drawerInstance");
-            if (draw == null || draw.IsStatic || draw.ReturnType != typeof(void) ||
+            if (card.IsValueType || draw == null || draw.IsStatic || draw.ReturnType != typeof(void) ||
                 drawAction == null || drawAction.IsStatic || drawAction.ReturnType != typeof(void) ||
                 !actions.IsAssignableFrom(newLine) ||
                 selectable == null || selectable.IsStatic || selectable.FieldType != typeof(KSelectable) ||
-                textInfos == null || textInfos.IsStatic || !typeof(IDictionary).IsAssignableFrom(textInfos.FieldType) ||
+                textInfos == null || textInfos.IsStatic || textInfos.FieldType.IsValueType ||
+                !typeof(IDictionary).IsAssignableFrom(textInfos.FieldType) ||
                 drawer == null || !drawer.IsStatic || drawer.FieldType != typeof(HoverTextDrawer))
                 throw new MissingMemberException("Unrecognized InfoCard.Draw or card fields");
+            readSelectable = Getter<KSelectable>(selectable);
+            readTextInfos = Getter<IDictionary>(textInfos);
             return draw;
+        }
+
+        // Bind only validated reference fields, once. Keep the reflective path
+        // available on runtimes which restrict dynamic methods.
+        static Func<object,T> Getter<T>(FieldInfo field) where T : class {
+            try {
+                var read = new DynamicMethod("OxygenOptional_" + field.Name, typeof(T),
+                    new[] { typeof(object) }, typeof(InfoCardWeights), true);
+                var il = read.GetILGenerator();
+                il.Emit(OpCodes.Ldarg_0);
+                il.Emit(OpCodes.Castclass, field.DeclaringType);
+                il.Emit(OpCodes.Ldfld, field);
+                il.Emit(OpCodes.Ret);
+                return (Func<object,T>)read.CreateDelegate(typeof(Func<object,T>));
+            } catch (Exception) {
+                return delegate(object card) { return (T)field.GetValue(card); };
+            }
         }
 
         // Registering an AddConverter<T> doesn't create a row. Adding a textInfo
@@ -95,7 +117,7 @@ namespace OxygenOptional {
             attempted = true;
             try {
                 if (target == null || cards == null || cards.Count == 0) return;
-                var rows = (IDictionary)textInfos.GetValue(visible);
+                var rows = readTextInfos(visible);
                 if (rows == null || !rows.Contains("Title")) return;
                 bool hasTotal = rows.Contains(Db.Get().MiscStatusItems.OreMass.Id);
                 string suffix = Weight(cards, hasTotal);
@@ -108,15 +130,17 @@ namespace OxygenOptional {
         }
 
         static string Weight(IList cards, bool hasTotal) {
-            var group = cards.Count == 1 ? null : new List<GameObject>(cards.Count);
-            for (int i = 0; i < cards.Count; ++i) {
-                if (cards[i] == null) return null;
-                var member = (KSelectable)selectable.GetValue(cards[i]);
-                if (member == null || member.gameObject == null) return null;
-                if (group == null) return ItemWeights.Suffix(member.gameObject, hasTotal);
-                group.Add(member.gameObject);
-            }
-            return ItemWeights.Suffix(group, hasTotal);
+            var value = new WeightReading();
+            try {
+                int count = cards.Count;
+                for (int i = 0; i < count; ++i) {
+                    var card = cards[i];
+                    if (card == null) return null;
+                    var member = readSelectable(card);
+                    if (member == null || !ItemWeights.Read(member.gameObject, ref value, count > 1)) return null;
+                }
+                return cards.Count == count ? value.Suffix(hasTotal) : null;
+            } finally { value.ReleaseMembers(); }
         }
     }
 }

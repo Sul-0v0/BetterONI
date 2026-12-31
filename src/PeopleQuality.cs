@@ -17,6 +17,7 @@ namespace OxygenOptional {
             });
             if(s.Get("DietScroll")==1) Entry.Attempt("food scroll",delegate {
                 h.Patch(AccessTools.Method(typeof(TableScreen),"RefreshRows"),prefix:Patch("BeforeFoodRefresh"),postfix:Patch("AfterFoodRefresh"));
+                h.Patch(AccessTools.Method(typeof(TableScreen),"OnShow"),postfix:Patch("FoodVisibility"));
                 foreach(var nested in typeof(TableRow).GetNestedTypes(BindingFlags.NonPublic|BindingFlags.Public)){
                     if(AccessTools.Field(nested,"screen")==null) continue;
                     foreach(var callback in AccessTools.GetDeclaredMethods(nested)){
