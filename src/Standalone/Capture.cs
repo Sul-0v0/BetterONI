@@ -122,6 +122,7 @@ namespace NewEffects {
             if (width < 1 || height < 1) return null;
             var previous = RenderTexture.active;
             bool previousSRGB = GL.sRGBWrite;
+            bool rendered=false;
             capturing = true;
             try {
                 PrepareObjects(parent, source);
@@ -153,6 +154,7 @@ namespace NewEffects {
                 draw.SetPropertyBlock(properties);
                 draw.enabled = true;
                 camera.Render();
+                rendered=true;
                 warned = false;
                 return signal;
             } catch (Exception e) {
@@ -161,15 +163,23 @@ namespace NewEffects {
                 return null;
             } finally {
                 try {
-                    if (draw != null) draw.enabled = false;
-                    if (camera != null) {
-                        camera.enabled = false;
-                        camera.targetTexture = null;
+                    try {
+                        if (draw != null) draw.enabled = false;
+                    } finally {
+                        if (camera != null) {
+                            try { camera.enabled = false; }
+                            finally { camera.targetTexture = null; }
+                        }
                     }
                 } finally {
                     try {
-                        RenderTexture.active = previous;
-                        GL.sRGBWrite = previousSRGB;
+                        // Moono's Camera.Render normally restores this binding.
+                        // Setting it again rebinds the GPU target and viewport.
+                        // Force restoration on failures and changed references.
+                        try {
+                            if (!rendered || !ReferenceEquals(RenderTexture.active,previous))
+                                RenderTexture.active = previous;
+                        } finally { GL.sRGBWrite = previousSRGB; }
                     } finally { capturing = false; }
                 }
             }

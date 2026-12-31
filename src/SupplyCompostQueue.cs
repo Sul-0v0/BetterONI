@@ -52,10 +52,12 @@ namespace OxygenOptional {
             if(worlds.Count==0 && active==this) active=null;
         }
 
-        bool Matches(SupplyCompostItem item) {
+        bool Matches(SupplyCompostItem item,out Pickupable pickup) {
+            pickup=null;
             Dictionary<string,Selection> choices;
             if(!worlds.TryGetValue(item.GetMyWorldId(),out choices)) return false;
-            var prefab=item.GetComponent<KPrefabID>();
+            pickup=item.GetComponent<Pickupable>();
+            var prefab=pickup==null?item.GetComponent<KPrefabID>():SupplyQuality.Identity(pickup);
             return prefab!=null && !prefab.pendingDestruction && prefab.PrefabTag.Name!=null &&
                 choices.ContainsKey(prefab.PrefabTag.Name);
         }
@@ -68,12 +70,10 @@ namespace OxygenOptional {
                 queue.pending[item]=Time.frameCount;
                 return;
             }
-            if(!queue.Matches(item)) return;
+            Pickupable pickup;
+            if(!queue.Matches(item,out pickup)) return;
             // A release callback may run before Pickupable.OnStore clears its old storage.
-            if(spawning) {
-                var pickup=item.GetComponent<Pickupable>();
-                if(pickup==null || pickup.storage!=null) return;
-            }
+            if(spawning && (pickup==null || pickup.storage!=null)) return;
             queue.pending.Add(item,Time.frameCount);
             queue.drops.Enqueue(item);
             if(queue.drops.Count>2048) queue.trimDrops=true;
@@ -118,6 +118,7 @@ namespace OxygenOptional {
                 // Alternate new drops and inventory work. Never split a new item in its event frame.
                 try {
                     SupplyCompostItem item;
+                    Pickupable p;
                     if(available!=0 && (!canScan || (check&1)==0)) {
                         --available;
                         item=drops.Dequeue();
@@ -126,21 +127,21 @@ namespace OxygenOptional {
                             continue;
                         }
                         pending.Remove(item);
-                        if(item==null || !Matches(item)) continue;
+                        if(item==null || !Matches(item,out p)) continue;
                     } else if(canScan) {
                         if(scanning==null) {
                             ++copies;
                             Capture(scans.Dequeue());
                             continue;
                         }
-                        var p=snapshot[cursor];
+                        p=snapshot[cursor];
                         snapshot[cursor++]=null; // Do not retain wrappers after processing a large batch.
                         if(p==null || p.storage!=null || p.KPrefabID==null || p.KPrefabID.pendingDestruction ||
                            p.KPrefabID.PrefabTag.Name!=scanning.tag.Name || p.GetMyWorldId()!=scanning.world) continue;
                         item=p.GetComponent<SupplyCompostItem>();
                         if(item==null || pending.ContainsKey(item)) continue;
                     } else break;
-                    if(item.Mark()!=null) ++splits;
+                    if(item.Mark(p)!=null) ++splits;
                 } catch(Exception e) {
                     // A broken third-party prefab must not strand the remaining queue.
                     ++splits;

@@ -17,11 +17,22 @@ namespace OxygenOptional {
             if(__result!=null && __0!=null && __0.GetComponent<Pickupable>()!=null &&
                __0.GetComponent<Compostable>()!=null) __0.AddOrGet<SupplyCompostItem>();
         }
-        internal static bool Loose(Pickupable p) {
-            return p!=null && p.isSpawned && p.gameObject.activeInHierarchy && p.storage==null &&
-                !p.HasTag(GameTags.Stored) && !p.HasTag(GameTags.StoredPrivate) &&
-                !p.HasTag(GameTags.MarkedForMove) && p.ReservedAmount<=0 && p.TotalAmount>0 &&
-                Grid.IsValidCell(p.cachedCell) && Grid.IsVisible(p.cachedCell);
+        // Pickupable already holds its required KPrefabID. The Component.HasTag
+        // extension would cross into Unity again for every individual tag.
+        internal static KPrefabID Identity(Pickupable p) {
+            var id=p.KPrefabID;
+            return id!=null?id:p.GetComponent<KPrefabID>();
+        }
+        internal static bool Loose(Pickupable p) { return LooseIdentity(p)!=null; }
+        internal static KPrefabID LooseIdentity(Pickupable p) {
+            if(p==null || !p.isSpawned || p.storage!=null || !p.gameObject.activeInHierarchy) return null;
+            var id=Identity(p);
+            if(id==null || id.HasTag(GameTags.Stored) || id.HasTag(GameTags.StoredPrivate) ||
+                id.HasTag(GameTags.MarkedForMove)) return null;
+            // Stock TotalAmount dereferences the required primary element.
+            if(!(p.ReservedAmount<=0) || p.PrimaryElement==null || !(p.TotalAmount>0) ||
+                !Grid.IsValidCell(p.cachedCell) || !Grid.IsVisible(p.cachedCell)) return null;
+            return id;
         }
     }
 
@@ -30,10 +41,14 @@ namespace OxygenOptional {
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed class SupplyCompostItem : KMonoBehaviour {
         [Serialize] bool manual;
+        // The native event entry already stores a context. Share two handlers
+        // across all items, retaining their pre-spawn subscription order.
+        static readonly System.Action<object,object> split=(owner,data)=>((SupplyCompostItem)owner).OnSplit(data);
+        static readonly System.Action<object,object> store=(owner,data)=>((SupplyCompostItem)owner).Schedule(data);
         protected override void OnPrefabInit() {
             base.OnPrefabInit();
-            Subscribe((int)GameHashes.SplitFromChunk,OnSplit);
-            Subscribe((int)GameHashes.OnStore,Schedule);
+            Subscribe((int)GameHashes.SplitFromChunk,split,this);
+            Subscribe((int)GameHashes.OnStore,store,this);
         }
         protected override void OnSpawn() {
             base.OnSpawn();
@@ -42,20 +57,22 @@ namespace OxygenOptional {
         void OnSplit(object sender) {
             var source=sender as Pickupable;
             if(source==null) return;
+            var id=SupplyQuality.Identity(source);
+            if(id!=null && id.HasTag(GameTags.Compostable)) { manual=true; return; }
             var previous=source.GetComponent<SupplyCompostItem>();
-            manual=source.HasTag(GameTags.Compostable) || (previous!=null && previous.manual);
+            manual=previous!=null && previous.manual;
         }
         internal void Schedule(object data) {
             // OnStore(Storage) is an entry notification. A drop sends OnStore(null).
             if(data is Storage || manual || !isSpawned) return;
             SupplyCompostQueue.Schedule(this,false);
         }
-        internal Pickupable Mark() {
+        internal Pickupable Mark(Pickupable p) {
             if(manual || !isSpawned) return null;
-            var p=GetComponent<Pickupable>();
-            if(!SupplyQuality.Loose(p)) return null;
+            var id=SupplyQuality.LooseIdentity(p);
+            if(id==null || id.HasTag(GameTags.Compostable)) return null;
             var c=GetComponent<Compostable>();
-            if(c==null || c.isMarkedForCompost || c.compostPrefab==null || p.HasTag(GameTags.Compostable)) return null;
+            if(c==null || c.isMarkedForCompost || c.compostPrefab==null) return null;
             return EntitySplitter.Split(p,p.TotalAmount,c.compostPrefab);
         }
     }

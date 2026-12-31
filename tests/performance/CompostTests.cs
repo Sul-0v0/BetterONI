@@ -16,10 +16,11 @@ namespace UnityEngine {
     public class WaitForSecondsRealtime { public WaitForSecondsRealtime(float seconds){} }
     public static class Debug { public static int warnings; public static void LogWarning(string text){ ++warnings; } }
     public class GameObject {
+        public static int lookups;
         public bool activeInHierarchy=true;
-        public int world;
+        public int world,cell;
         readonly Dictionary<Type,object> parts=new Dictionary<Type,object>();
-        public T GetComponent<T>() where T:class { object obj; return parts.TryGetValue(typeof(T),out obj)?(T)obj:null; }
+        public T GetComponent<T>() where T:class { ++lookups; object obj; return parts.TryGetValue(typeof(T),out obj)?(T)obj:null; }
         public T AddOrGet<T>() where T:KMonoBehaviour,new() {
             var part=GetComponent<T>()??new T{gameObject=this};
             parts[typeof(T)]=part;
@@ -30,14 +31,25 @@ namespace UnityEngine {
 public class KMonoBehaviour {
     public GameObject gameObject;
     public bool isSpawned;
-    readonly Dictionary<int,Action<object>> handlers=new Dictionary<int,Action<object>>();
+    struct Entry {
+        public Action<object> bound;
+        public Action<object,object> shared;
+        public object owner;
+    }
+    readonly Entry[] handlers=new Entry[3];
     protected virtual void OnPrefabInit() {}
     protected virtual void OnSpawn() {}
     protected virtual void OnForcedCleanUp() {}
-    public void Spawn() { OnPrefabInit(); isSpawned=true; OnSpawn(); }
+    public void Init(){ OnPrefabInit(); }
+    public void SpawnPrepared(){ isSpawned=true; OnSpawn(); }
+    public void Spawn() { Init(); SpawnPrepared(); }
     public void Destroy() { OnForcedCleanUp(); }
-    public void Subscribe(int key,Action<object> action) { handlers.Add(key,action); }
-    public void Send(GameHashes key,object value) { handlers[(int)key](value); }
+    public void Subscribe(int key,Action<object> action) { handlers[key]=new Entry{bound=action}; }
+    public void Subscribe(int key,Action<object,object> action,object owner) { handlers[key]=new Entry{shared=action,owner=owner}; }
+    public void Send(GameHashes key,object value) {
+        var h=handlers[(int)key];
+        if(h.shared!=null) h.shared(h.owner,value); else h.bound(value);
+    }
     public T GetComponent<T>() where T:class { return gameObject.GetComponent<T>(); }
     public int GetMyWorldId() { return gameObject.world; }
     public void StartCoroutine(IEnumerator e){ Game.Instance.StartCoroutine(e); }
@@ -46,33 +58,65 @@ public enum GameHashes { SplitFromChunk,OnStore,RefreshUserMenu }
 public enum GameTags { Stored,StoredPrivate,MarkedForMove,Compostable }
 public class Tag {
     public string Name;
+    public string ProperNameStripLink(){return Name;}
     public static explicit operator Tag(string id){return new Tag{Name=id};}
     public static bool operator ==(Tag a,Tag b){return a.Name==b.Name;}
     public static bool operator !=(Tag a,Tag b){return a.Name!=b.Name;}
     public override bool Equals(object other){return other is Tag && this==(Tag)other;}
     public override int GetHashCode(){return Name.GetHashCode();}
 }
-public class KPrefabID:KMonoBehaviour { public Tag PrefabTag; public bool pendingDestruction; }
+public class KPrefabID:KMonoBehaviour {
+    public Tag PrefabTag;
+    public bool pendingDestruction;
+    public GameTags? tag;
+    public bool HasTag(GameTags test){return tag==test;}
+}
 public class Storage {}
 public class Compost:KMonoBehaviour {}
 public class Compostable:KMonoBehaviour { public bool isMarkedForCompost; public GameObject compostPrefab=new GameObject(); }
 public class Pickupable:KMonoBehaviour {
     public Storage storage;
-    public float ReservedAmount,TotalAmount=1;
+    public float ReservedAmount;
+    public float TotalAmount { get{return PrimaryElement.Units;} set{PrimaryElement.Units=value;} }
     public int cachedCell=1;
     public KPrefabID KPrefabID;
-    public GameTags? tag;
-    public bool HasTag(GameTags test) { return test==tag; }
+    public PrimaryElement PrimaryElement;
+    public GameTags? tag {set{KPrefabID.tag=value;}}
+    // Like KPrefabIDExtensions.HasTag(Component,Tag) in the game.
+    public bool HasTag(GameTags test) { return GetComponent<KPrefabID>().HasTag(test); }
     public SupplyCompostItem Item { get { return GetComponent<SupplyCompostItem>(); } }
 }
 public static class Grid {
+    public static int PosToCell(GameObject go){return go.cell;}
     public static bool IsValidCell(int id){return id>=0;}
     public static bool IsVisible(int id){return id>0;}
 }
 public class ClusterManager {
     public static ClusterManager Instance=new ClusterManager();
+    public int activeWorldId;
     public World[] worlds={new World(),new World()};
     public World GetWorld(int id){return worlds[id];}
+}
+public enum SimHashes { Water, SaltWater }
+public static class Elements { public static Tag CreateTag(this SimHashes hash){return (Tag)hash.ToString();} }
+public class Element { public bool IsLiquid=true; }
+public class PrimaryElement:KMonoBehaviour {
+    public Element Element=new Element();
+    public SimHashes ElementID;
+    public float Mass=3,Units=1;
+}
+public class Dumpable:KMonoBehaviour {
+    public bool isMarkedForDumping;
+    public void ToggleDumping(){isMarkedForDumping=!isMarkedForDumping;}
+}
+public enum Controls { Title,Light,Rose }
+public class SupplyDialog {
+    public static Action confirm;
+    public bool interactable;
+    public void Deactivate(){}
+    public static void Show(string title,int height,Action<SupplyDialog> draw){draw(new SupplyDialog());}
+    public void Line(string text,int x,int y,int w,Controls style,int size,bool bold=false){}
+    public SupplyDialog Btn(string label,int x,int w,Controls color,Action action){confirm=action;return this;}
 }
 public class World {
     public World worldInventory {get { return this; }}
@@ -130,6 +174,7 @@ static class Tests {
     static Pickupable New(int world=0,string id="seed",bool stored=false){
         var go=new GameObject{world=world};
         var p=go.AddOrGet<Pickupable>();
+        p.PrimaryElement=go.AddOrGet<PrimaryElement>();
         p.KPrefabID=go.AddOrGet<KPrefabID>();
         p.KPrefabID.PrefabTag=(Tag)id;
         if(stored) p.storage=new Storage();
@@ -300,10 +345,122 @@ static class Tests {
         Assert(ok.TotalAmount==0 && Debug.warnings==1,"bounded faults, one warning, remaining items still processed");
         pile.Destroy();
     }
+    static void EarlySplit(){
+        ClusterManager.Instance=new ClusterManager();
+        var source=New();
+        source.tag=GameTags.Compostable;
+        var pile=Pile(0,"seed");
+        Runner.Finish();
+        var go=new GameObject();
+        var child=go.AddOrGet<Pickupable>();
+        child.PrimaryElement=go.AddOrGet<PrimaryElement>();
+        child.KPrefabID=go.AddOrGet<KPrefabID>();
+        child.KPrefabID.PrefabTag=(Tag)"seed";
+        child.Spawn();
+        go.AddOrGet<Compostable>();
+        World(0).inventory["seed"].Add(child);
+        var receiver=go.AddOrGet<SupplyCompostItem>();
+        receiver.Init();
+        receiver.Send(GameHashes.OnStore,null);
+        Assert(!receiver.isSpawned,"release before spawn");
+        receiver.Send(GameHashes.SplitFromChunk,source);
+        receiver.SpawnPrepared();
+        var unrelated=New();
+        Runner.Finish();
+        Assert(child.TotalAmount==1 && unrelated.TotalAmount==0,"pre-spawn manual split and handler isolation");
+        var fallback=New();
+        var id=fallback.KPrefabID;
+        fallback.KPrefabID=null;
+        Assert(SupplyQuality.Loose(fallback),"component fallback before cached field is ready");
+        id.tag=GameTags.Stored;
+        Assert(!SupplyQuality.Loose(fallback),"fallback still checks storage tags");
+        fallback.KPrefabID=id;
+        var invalid=New();
+        invalid.ReservedAmount=float.NaN;
+        Runner.Finish();
+        Assert(invalid.TotalAmount==1 && fallback.TotalAmount==1,"invalid reservation or stored tag");
+        pile.Destroy();
+    }
+    static Dumpable Bottle(){
+        var p=New(0,"bottle");
+        return p.gameObject.AddOrGet<Dumpable>();
+    }
+    static void BottleChecks(){
+        var group=new Dumpable[10];
+        for(int i=0;i<group.Length-1;i++)group[i]=Bottle();
+        group[9]=group[0];
+#if CURRENT
+        var p=group[0].GetComponent<Pickupable>();
+        p.PrimaryElement=null;
+        Assert(!SupplyBottleTool.CanDump(group[0],SimHashes.Water,0),"broken required primary element");
+        p.PrimaryElement=p.GetComponent<PrimaryElement>();
+#endif
+        SupplyBottleTool.Preview(group,SimHashes.Water,0);
+        group[1].gameObject.cell++;
+        group[2].gameObject.world=1;
+        group[3].GetComponent<PrimaryElement>().Mass++;
+        group[4].GetComponent<PrimaryElement>().ElementID=SimHashes.SaltWater;
+        group[5].GetComponent<Pickupable>().tag=GameTags.StoredPrivate;
+        group[6].GetComponent<Pickupable>().ReservedAmount=1f;
+        group[7].GetComponent<PrimaryElement>().Element.IsLiquid=false;
+        group[8].isMarkedForDumping=true;
+        SupplyDialog.confirm();
+        for(int i=0;i<group.Length;i++) Assert(group[i].isMarkedForDumping==(i==0||i==8||i==9),"bottle check "+i);
+        var other=Bottle();
+        SupplyBottleTool.Preview(new[]{other},SimHashes.Water,0);
+        ClusterManager.Instance.activeWorldId=1;
+        SupplyDialog.confirm();
+        Assert(!other.isMarkedForDumping,"changed world cancels confirmation");
+    }
+    static void Cost(){
+        // Isolate handler allocations from GameObject construction and event table storage.
+        const int n=4096;
+        var handlers=new SupplyCompostItem[n];
+        for(int i=0;i<n;i++)handlers[i]=new SupplyCompostItem();
+        long start=GC.GetAllocatedBytesForCurrentThread();
+        foreach(var receiver in handlers) receiver.Init();
+        long bytes=GC.GetAllocatedBytesForCurrentThread()-start;
+        ClusterManager.Instance=new ClusterManager();
+        for(int i=0;i<n;i++) New();
+        int before=EntitySplitter.count;
+        var pile=Pile(0,"seed");
+        GameObject.lookups=0;
+        Runner.Finish();
+        int scan=GameObject.lookups;
+        Assert(EntitySplitter.count==before+n,"all loose scanned items processed");
+        var drops=new Pickupable[n];
+        for(int i=0;i<n;i++) {
+            drops[i]=New(0,"seed",true);
+            handlers[i]=drops[i].Item;
+        }
+        GameObject.lookups=0;
+        for(int i=0;i<n;i++) {
+            handlers[i].Send(GameHashes.OnStore,null);
+            drops[i].storage=null;
+        }
+        Runner.Finish();
+        int drop=GameObject.lookups;
+        Assert(EntitySplitter.count==before+2*n,"all releases marked");
+        pile.Destroy();
+        var bottles=new Dumpable[n];
+        for(int i=0;i<n;i++)bottles[i]=Bottle();
+        GameObject.lookups=0;
+        foreach(var bottle in bottles) Assert(SupplyBottleTool.CanDump(bottle,SimHashes.Water,0),"bottle drag");
+        SupplyBottleTool.Preview(bottles,SimHashes.Water,0);
+        SupplyDialog.confirm();
+        int bottleReads=GameObject.lookups;
+        foreach(var bottle in bottles) Assert(bottle.isMarkedForDumping,"bottle confirmed");
+        Console.WriteLine("Per {0} items: handler bytes={1}, GetComponent calls scan={2}, release={3}, bottles (3 phases)={4}",
+            n,bytes,scan,drop,bottleReads);
+#if CURRENT
+        Assert(bytes==0 && scan<=2*n && drop<=3*n && bottleReads<=3*n,"steady component and delegate budget");
+#endif
+    }
     public static void Main(){
         Load(); Filters(); Mutations(); Backlog();
+        EarlySplit(); BottleChecks(); Cost();
         Assert(Debug.warnings==0,"no worker errors");
         Faults();
-        Console.WriteLine("PASS compost queue: load, live inventory mutation, manual undo, filters, cancellation, multiple worlds and reload.");
+        Console.WriteLine("PASS compost and bottles: load, live mutation, pre-spawn and late undo, cancellation, multiple worlds, reload, confirmation.");
     }
 }

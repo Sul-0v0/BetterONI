@@ -9,7 +9,7 @@ namespace OxygenOptional {
         static void BottleMenu(Dumpable __instance) {
             var item=__instance.GetComponent<Pickupable>();
             if(!Loose(item)) return;
-            var pe=__instance.GetComponent<PrimaryElement>();
+            var pe=item.PrimaryElement;
             if(pe==null || pe.Element==null || !pe.Element.IsLiquid) return;
             ActionButton(__instance,"action_empty_contents","框选同种液瓶",
                 "以这瓶"+pe.Element.tag.ProperNameStripLink()+"为样本。框选地面液瓶，确认后下达清空指令。",
@@ -79,10 +79,16 @@ namespace OxygenOptional {
             base.OnKeyDown(e);
         }
         internal static bool CanDump(Dumpable d,SimHashes sample,int worldId) {
-            if(d==null || Marked==null || (bool)Marked.GetValue(d) || d.GetMyWorldId()!=worldId) return false;
+            return ReadBottle(d,sample,worldId)!=null;
+        }
+        // Re-read the live component for each phase. Preview and confirmation
+        // use the mass from that same check, never a cached drag-time value.
+        static PrimaryElement ReadBottle(Dumpable d,SimHashes sample,int worldId) {
+            if(d==null || Marked==null || (bool)Marked.GetValue(d) || d.GetMyWorldId()!=worldId) return null;
             var p=d.GetComponent<Pickupable>();
-            var pe=d.GetComponent<PrimaryElement>();
-            return SupplyQuality.Loose(p) && pe!=null && pe.ElementID==sample && pe.Element.IsLiquid && pe.Mass>0;
+            if(!SupplyQuality.Loose(p)) return null;
+            var pe=p.PrimaryElement;
+            return pe!=null && pe.ElementID==sample && pe.Element!=null && pe.Element.IsLiquid && pe.Mass>0?pe:null;
         }
         protected override void OnDragTool(int cell,int distance) {
             if(Grid.WorldIdx[cell]!=world) return;
@@ -106,8 +112,10 @@ namespace OxygenOptional {
         internal static void Preview(Dumpable[] selected,SimHashes sample,int worldId) {
             var rows=new Dictionary<Dumpable,KeyValuePair<int,float>>();
             double total=0;
-            foreach(var d in selected) if(CanDump(d,sample,worldId) && !rows.ContainsKey(d)) {
-                float mass=d.GetComponent<PrimaryElement>().Mass;
+            foreach(var d in selected) {
+                var pe=ReadBottle(d,sample,worldId);
+                if(pe==null || rows.ContainsKey(d)) continue;
+                float mass=pe.Mass;
                 rows.Add(d,new KeyValuePair<int,float>(Grid.PosToCell(d.gameObject),mass));
                 total+=mass;
             }
@@ -119,8 +127,9 @@ namespace OxygenOptional {
                     if(ClusterManager.Instance.activeWorldId!=worldId) return;
                     foreach(var pair in rows) {
                         var d=pair.Key;
-                        if(CanDump(d,sample,worldId) && Grid.PosToCell(d.gameObject)==pair.Value.Key &&
-                           d.GetComponent<PrimaryElement>().Mass==pair.Value.Value) d.ToggleDumping();
+                        var pe=ReadBottle(d,sample,worldId);
+                        if(pe!=null && Grid.PosToCell(d.gameObject)==pair.Value.Key &&
+                           pe.Mass==pair.Value.Value) d.ToggleDumping();
                     }
                 }).interactable=rows.Count>0;
             });
