@@ -1,113 +1,213 @@
 # 更顺手的缺氧 | v0.10 测试版
 
-[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3867515019) · [下载 v0.10 测试版](https://github.com/Sul-0v0/BetterONI/releases/download/v0.10/OxygenOptional-v0.10.zip) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3867515019) · [下载 v0.10 测试版](https://github.com/Sul-0v0/BetterONI/releases/download/v0.10/OxygenOptional-v0.10.zip) · [安装和设置](#安装和设置) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
 
-《更顺手的缺氧》是一个《缺氧》模组，把日常操作和游戏规则的设置放在同一个窗口里。每项功能都能单独开启。
+《更顺手的缺氧》是一款《缺氧》模组。想让拆除工具记住上次勾选的管线，或找出整条电路里藏着的那一截细线？下面按游戏菜单列出「生活质量」里的实用功能，挑自己需要的开启就好。
 
-可以收藏常用建筑、记住默认建材，让挖掘和拆除分别记住上次的筛选，少翻菜单，少做重复选择。
+<details>
+<summary>English · BetterONI | v0.10 Beta · 52 quality-of-life features</summary>
 
-想调整游戏节奏时，还能修改挖掘掉落比例、储存容量和电线负载上限。只开便利功能，就能保留原版数值。
+BetterONI brings building, colony management and troubleshooting tools to Oxygen Not Included. Pick the ones you want, from remembering your deconstruction filter to finding the one low-rated wire hidden in a circuit.
+
+Open Mods, find BetterONI and select Options → Quality of Life. Search by name and open the example images or Details where available. Save your settings and restart the game.
+
+### General
+
+1. **Favorite buildings** Pin up to 10 buildings above the build menu, five per page. Favorites carry over between saves.
+2. **Preferred materials** Save a material for each building type and reuse it the next time you build.
+3. **Default skins** Choose a default skin in the build preview. Copying an existing building keeps its look.
+4. **Copy skins** Copy one bed’s settings across a barracks to give all beds of that type the same look.
+5. **Copy rebuild orders** Queue a material change on one ladder, then copy the order to a whole row.
+6. **Natural tiles** Choose a material in Base and drag to lay natural terrain you can dig up later.
+7. **Natural backwalls** Fill gaps in the background while keeping the foreground clear. Set material per cell separately for tiles and backwalls.
+8. **Build search** In Simplified Chinese, search by alias, English name, pinyin or initials. Try zndc for Smart Battery.
+9. **Tool filters** Dig and Deconstruct keep separate filters across restarts. Temporary overlay choices leave them intact.
+10. **Dig fallen material** When a Duplicant digs out a support, fallen sand or snow gets a new dig order at the original priority.
+11. **Empty bottles in bulk** Pick one bottle as a sample, drag over the area and confirm the count and mass. Only matching liquids are selected.
+12. **Hide icons in bulk** With both Bulk Settings Change and Hide Icons enabled, drag over several buildings to hide their icons together.
+13. **Selection labels** Keep width, height and tile count on screen while dragging. Customize label size, text color and selection color.
+14. **Usable room area** Plan a stable or farm with a count next to the cursor that excludes doors and solid tiles.
+15. **Edge scrolling** Pan while dragging near the edge of the screen. Choose how close to the edge and how fast to scroll.
+16. **Colony objectives** Scroll through all objectives and their progress in a fixed-height Printing Pod panel.
+17. **Find the Printerceptor** After unlocking its passcode, jump to it from the Printing Pod selection screen.
+
+### Graphics
+
+18. **Night tint and glare** Soften dark nights and lamp halos separately. Compare the previews in Details. Actual light levels stay the same.
+19. **Liquid styles** With Moono on Vulkan, OpenGL Core or Direct3D 11, pick U58 or current visuals per supported liquid. No old files needed.
+20. **Jump to the Printing Pod** Use the home shortcut to return at bookmark speed.
+21. **Return camera** Keep the return button available longer after the game moves your camera to an event.
+22. **Mass per item** See count, total mass and mass per item together. Grouped info cards add up the actual items.
+23. **Text corrections** Fill gaps in supported Simplified Chinese mod translations and correct selected game text and English tooltips.
+
+### Production
+
+24. **Station orders** Queue a fixed amount or continuous production of Micronutrient Fertilizer and Microchips. The Farm Station and Power Control Station need orders once enabled.
+25. **Available stock** Check reachable, reserved and available quantities of both products when placing orders.
+26. **Stop deliveries on red** A red signal stops Duplicants and Auto-Sweepers from delivering more to a Conveyor Loader. Existing stock stays inside.
+27. **Refinery coolant** Preview outlet temperature and phase change risks for the next Metal Refinery batch. Mixed coolants show a range.
+
+### Farming
+
+28. **Wild planting** Choose the Bristle Blossom icon in Food and place a blueprint. A wild plant takes root when the seed or fruit arrives.
+29. **Mutant seeds** Harvesting a mutant crop can yield an extra seed with the same mutation. Set the base chance and toggle the Agriculture bonus.
+30. **Auto-compost** Select item types at a Compost. Matching items on the ground on that planetoid get marked now and as they drop.
+31. **Critter Sensors** Count adults, young and eggs separately by species. You can count only the eggs of a single species.
+
+### Duplicants
+
+32. **Idle nearby** Idle Duplicants favor comfortable spots close to their last job.
+33. **Suit return** With Idle Nearby, wait for another job before returning an Atmo Suit. Choose how long to wait.
+34. **Panel height** Vitals and Consumables resize to the colony and scroll for longer lists.
+35. **Food table position** Keep the current food column in view when the table refreshes.
+36. **Pill animation** Play the pill-taking motion once without interruption. Medicine effects stay the same.
+37. **Radiation reaction** Adjust when Duplicants flinch from radiation. Absorbed dose and sickness still work as usual.
+38. **Neural Vacillator** Pause when the treatment finishes and choose a new trait or roll randomly.
+
+### Overlays
+
+39. **Nature Reserve checks** After placing a Park Sign, check missing requirements, Laboratory conflicts or room priority in the Room Overlay.
+40. **Starving critter alerts** Optionally hide the sidebar notice. Critter status and Duplicant hunger alerts remain visible.
+41. **Radbolt injuries** Click the alert to find the injured Duplicant. Repeated hits on the same person are grouped.
+42. **Conveyor direction** Turn on Flow Direction in the Shipping Overlay. Green arrows show which way cargo can travel.
+43. **Filter outputs** Select a gas or liquid filter in its pipe overlay to see what leaves each outlet.
+44. **Find the weakest wire** Select a wire or bridge on a mixed circuit and cycle through its lowest-rated parts.
+45. **High gas pressure** In the Oxygen Overlay, enable High Pressure. Pink dashed lines follow gas above 4 kg per tile, keeping breathability colors visible.
+
+### Rocketry
+
+46. **Launch obstructions** In the base game, click the blocked flight path warning to jump to the obstructing tile, outlined in red.
+47. **Rename planetoids** Right-click a discovered planetoid’s name in the list to rename it for this save.
+48. **Engine icons** Identify each rocket’s engine by the icon under it on the starmap.
+49. **Reclaim beds** Returning crew reclaim their original bed if it is free and reachable and they have no new bed.
+50. **Unload artifacts** After landing, issue unload orders for several artifacts in one confirmation.
+51. **Return payloads** Review unsent cargo and drop it beside the Interplanetary Launcher. Stored Radbolts stay put.
+52. **Rocket loading diagnostics** Check ports, cargo filters and free space on the platform to see why loading or unloading has stopped.
+
+### Before you play
+
+Items 29, 41 and 47–52 require Spaced Out! Item 37 needs radiation enabled. Item 46 is for the base game.
+
+Smart Drag Tool takes over drag selection when active. Before uninstalling, finish or cancel natural tile, backwall and wild planting blueprints and save your game.
+
+Explore the Game Rules tab in-game at your own pace.
+
+</details>
 
 <img src="docs/Settings-v0.10.png" width="660" alt="更顺手的缺氧 v0.10 设置实机，展开建造偏好">
 
-[反馈 Bug](https://github.com/Sul-0v0/BetterONI/issues/new?template=bug_report.md) · [查看已有问题](https://github.com/Sul-0v0/BetterONI/issues)
+## 生活质量 · 52 条功能清单
+
+在「模组」里找到「更顺手的缺氧」，点「选项」进入「生活质量」。可用中文、英文或拼音搜索，点图片图标或「查看详细」看示例。保存设置后请重启游戏。
+
+[通用](#通用) · [画面](#画面) · [生产](#生产) · [耕牧](#耕牧) · [复制人](#复制人) · [概览](#概览) · [航天](#航天)
+
+### 通用
+
+1. **常用建筑收藏**　选中建筑，点左上角「收藏」。建造菜单上方每页放 5 个，最多 2 页，跨存档保留。
+2. **记住默认建材**　选材后点「设为默认建材」，下次从菜单建造同类建筑时会自动选好。
+3. **记住建筑外观**　在建造预览里选好默认外观，复制已有建筑时优先沿用它的外观。
+4. **复制设置同步外观**　选一张床复制设置，再框选同类床，就能统一整间宿舍的床铺外观。
+5. **复制安排重建**　给一段梯子安排换料重建，再复制给整排梯子，免去逐段选材。
+6. **自然土块**　在「基地」选材并拖动连铺，完工后得到可以再挖开的天然地形。
+7. **自然背景墙**　补上缺失的天然背景，前面仍可通行。土块和背景墙能分别设置每格用料。
+8. **建造模糊搜索**　简体中文下可搜别名、英文、拼音和首字母。输入 zndc 就能找到智能蓄电池。
+9. **记住工具筛选**　挖掘和拆除各记一套筛选，重启后保留。概览里的临时选择不会覆盖它们。
+10. **坠落物补挖**　复制人挖掉支撑，沙子或雪落到下层时，自动按原优先级在落点补挖。
+11. **批量清空地面液瓶**　选一瓶水作样本，点「框选同种液瓶」，核对瓶数和总重后下令清空，跳过其他液体。
+12. **批量隐藏图标**　配合「批量操作工具」和「隐藏图标」两个模组，框选多座建筑，一次隐藏它们的图标。
+13. **框选尺寸**　挖掘、拆除或取消时，让宽、高和总格数留在屏内。可改字号、文字和选框颜色。
+14. **可用房间面积**　规划畜舍或农场时，鼠标旁直接显示扣除门和实心方块后的可用格数。
+15. **贴边自动移镜**　框选时把鼠标移向屏幕边缘，镜头会跟着移动。可调整触发范围和速度。
+16. **打印舱目标列表**　在固定高度的列表里滚动查看全部目标和进度。
+17. **定位截能仪**　解锁密码后，可从打印舱的候选页直接跳到截能仪。
+
+### 画面
+
+18. **夜间亮度与灯光**　让夜晚看得更清楚，也能单独减弱灯具光晕。点「查看详细」对照效果，实际照度保持原样。
+19. **液体外观**　用 Moono 启动后，可为支持的液体逐种选择 U58 或当前外观。支持 Vulkan、OpenGL Core 和 Direct3D 11，无需旧版文件。
+20. **快速返回打印舱**　按返回打印舱快捷键时，用书签跳转的速度移回基地。
+21. **镜头返回按钮**　游戏自动把镜头带到别处后，可延长返回按钮的保留时间，方便看完再回去。
+22. **按件物品显示重量**　保留件数，同时查看总重和每件重量。合并的信息卡按实际物品合计。
+23. **翻译修正**　补全已适配模组的简体中文，修正部分游戏说明和英文提示。
+
+### 生产
+
+24. **微肥与微芯片订单**　在农业站和电控站手动指定制作份数，或安排持续生产。启用后记得先下单。
+25. **核对可用库存**　查看微肥和微芯片的可达库存，扣除已预留的部分，按实际可用量安排生产。
+26. **运输装载器红灯停收**　收到红色信号时，复制人和机械臂停止送入新物料，已有库存保留。
+27. **精炼器出液预估**　在金属精炼器配方里查看下一批冷却液的预计出口温度和相变风险，混液显示温度范围。
+
+### 耕牧
+
+28. **自然植株**　在耕牧菜单点毛刺花图标，选种后放置蓝图。种子或果实送到就能种下野生植株。
+29. **变异种子收获**　收获变异作物时有机会得到同变异种子。可设基础几率，并选择是否计入农业属性加成。
+30. **按种类持续堆肥**　在堆肥堆勾选种类，本星地面上已有和后来掉落的同类物品都会自动标记。
+31. **小动物传感器筛选**　按物种分别勾选成体、幼体和蛋。例如只数某一种小动物的蛋。
+
+### 复制人
+
+32. **空闲时就近走动**　复制人暂时没活干时，优先在附近舒适的位置走动，减少来回跑。
+33. **空闲时归还气压服**　配合就近走动，让复制人等一会儿，仍没新任务再归还气压服。
+34. **人员面板自适应**　状态和饮食面板跟随人数调整高度，长名单可以滚动查看。
+35. **饮食表记住位置**　表格刷新时尽量停在正在查看的食物列，少拖几次滚动条。
+36. **服药动画修正**　复制人取药后连续完成一次服药动作，药效照旧。
+37. **辐射接触反应**　调整复制人何时做出不适动作，实际吸收剂量和辐射病机制照旧。
+38. **神经振荡选择**　振荡完成后暂停，可指定一项尚未获得的特质，也可随机抽取。
+
+### 概览
+
+39. **自然保护区判定**　放好公园标识后，到房间概览查缺少的条件、与实验室的冲突或其他房型的优先级。
+40. **去除小动物饥饿提醒**　默认关闭，开启后只隐藏左侧通知，小动物的饥饿状态和复制人的饥饿警报仍在。
+41. **高能粒子击伤提醒**　点击提醒定位受伤的复制人，短时间内同一人的多次受伤会合并提示。
+42. **轨道流向**　在运输概览选「管道流向」，沿绿色箭头检查轨道允许的运输方向。
+43. **筛选器出口标注**　在通风或水管概览选中筛选器，两个出口旁会标明分别送走什么。
+44. **定位电路薄弱处**　选中混接电路上的电线或桥，逐处跳转到额定功率最低的部件。
+45. **高压气体概览**　在氧气概览勾选「高压气体」，淡红虚线随气体移动，圈出每格超过 4 千克的区域，底色仍显示能否呼吸。
+
+### 航天
+
+46. **定位发射阻挡**　本体火箭无法发射时，点通道受阻提示，镜头会移到挡路的格子并用红框标出。
+47. **星球改名**　右键点击星球列表里的名称，给已发现的星球改名，随当前存档保存。
+48. **星图显示火箭引擎**　看火箭下方的图标，就能分辨它装了哪种引擎。
+49. **返航找回原床**　复制人还没分到新床，原床又空着且能到达时，返航后自动重新分配。
+50. **集中卸下工艺品**　火箭落地后确认一次，就能给多件工艺品下达卸载命令。
+51. **星际发射器退料**　发射前核对清单，确认后物料落在发射器旁，已储存的辐射粒子保留。
+52. **火箭装卸诊断**　在火箭平台分别查看装货和卸货受阻的原因，核对端口、货舱筛选和剩余空间。
+
+### 使用提示
+
+第 29、41、47～52 项需要「眼冒金星！」，第 37 项需要启用辐射机制。第 46 项供本体玩家使用。
+
+已启用 Smart Drag Tool 时，框选功能由它接管。卸载模组前，请先完成或取消自然建造和自然植株的蓝图并保存游戏。
+
+「规则调整」留给你在游戏里自己探索。
+
+## 安装和设置
+
+1. 在 Steam 创意工坊订阅，或手动安装 GitHub 发布包。手动安装时请退出游戏，把压缩包里的 `OxygenOptional` 文件夹放到文档下的 `Klei/OxygenNotIncluded/mods/Local` 目录。相同模组 ID 只启用一份。
+2. 在游戏的模组列表里启用“更顺手的缺氧”，重启游戏后点击该行的“选项”。
+3. 输入关键词搜索设置，或点击“查看详细”了解效果。还原和重置只修改草稿。点击“保存设置”写入，点击“取消”放弃未保存的修改。大部分选项在重启后生效。
+
+自然植株、坠落物补挖和神经振荡选择都可以独立使用。与 Wild Planting 一起启用时会出现两个种植入口。已启用 Falling Sand 时补挖由它处理。与 ChooseNeuralVacillator 一起使用时沿用它的选择窗口。
 
 <details>
-<summary>展开查看功能和设置位置</summary>
+<summary>设置用法与模组兼容性</summary>
 
-## 常用功能
+### 菜单与图例
 
-| 设置位置 | 可以做什么 |
-| --- | --- |
-| 生活质量 → 通用 | 记住默认建材和建筑外观，按拼音或别名搜索建筑，批量清空液瓶，在沙、雪等方块坠落后按原优先级补挖。 |
-| 生活质量 → 画面 | 调整夜间亮度、灯具眩光和镜头返回，选择每种液体的外观，给按件计数的物品补充重量。 |
-| 生活质量 → 生产 | 在农业站、电控站安排微肥和微芯片订单，并核对可用库存。 |
-| 生活质量 → 耕牧 | 选择自然植株、调整变异种子收获、按种类持续堆肥。 |
-| 生活质量 → 复制人 | 设置空闲走动与归还气压服的等待时间，调整人员面板，在神经振荡完成后暂停并选择特质。 |
-| 生活质量 → 概览、航天 | 查看房间类型变化原因和轨道运输方向，设置通知、星图与返航安排。 |
-| 规则调整 | 按分类调整发电、储存、温控、运输、种植和生产等数值。试用版中，改过的参数下方会出现绿色回转箭头。点击箭头或原版数值，即可单独还原该项并取消勾选。 |
-
-“通用”位于分类首位。取消和拆除工具沿用原版筛选操作。旧设置里的快捷切换开关会被忽略，下次主动保存后清除。
-
-### 1.7.0 规则调整
-
-新增 66 个配置字段，包括「畜牧」和「航天」两个分类。新增项默认沿用原版，保存设置并重启后生效。可直接搜索建筑名。快捷倍率以原版值为基准，选完后仍可单独修改。
-
-| 分类 | 可调整的内容 |
-| --- | --- |
-| 电力 | 小型和大型变压器的输出上限、内部储电和充电速率一起变化。煤炭、木材、天然气、石油发电机可让副产物随燃料变化，或分别指定排量。 |
-| 温控 | 反熵中和器单独调耗氢，按总制冷量预览每千克氢的制冷效果。 |
-| 制氧 | 电解器按原配比一键调整水、氧、氢，功耗、产热、超压和排温保持原值。空气净化器按处理倍率换算过滤介质、氧气和粘土，基准量、功耗和产热也可单独调整。 |
-| 气液输送 | 脱盐器的盐水、浓盐水、污染浓盐水各有处理倍率，保留对应的出水类型和出盐比例。 |
-| 信号 | 过滤门和缓冲门分别设置延时上限，最高 1,200 秒。调低上限前先将使用长延时的门调回范围。 |
-| 种植 | 10 种作物按实际需求调灌溉和施肥。开启「保持每茬投入」后，缩短生长期会增加每周期用量。预览按连续生长、无加速计算。 |
-| 生产 | 金属精炼器、碎石机、玻璃熔炉、窑炉、分子熔炉按各自倍率调整专属配方的基础耗时。聚合物压塑器可调整塑料单体消耗、蒸汽和二氧化碳产量。 |
-
-**四项试做功能** 均可单独启用。
-
-- **固体运输** 运输存放器可逐台设限。严格限量会让放不下的整包留在轨道上，开启「允许末包超额」后，只要还有余量就接收最后一包。缩小限额保留已有库存。
-- **储存** 自动采矿机可额外开采天然及流星沉积的铀矿，深渊晶石、黑曜石不变。
-- **畜牧** 只调整普通成年好吃哈奇的矿物食量与转煤率。预览为基础代谢下的平均产量，实际仍分批排泄。
-- **航天** 「眼冒金星！」的固体、液体和气体大小货舱可分别改容量，也可同类两档同步调整。扩容后已有单舱限额会保留，缩容后超出新容量的限额会降至新上限，货物保留。
-
-### 1.7.0 生活质量
-
-- **常用建筑收藏** 在「生活质量 → 通用 → 建造偏好」开启。选中建筑后点「收藏」，下次点收藏栏图标即可建造。每页 5 个，最多 2 页，随建造菜单一起展开和收起。满 10 个后，先选中一项点「移除」，再添加新收藏。旧版超过 10 个的收藏仍会保留，移除后由后面的可用项目补位。
-- **记住工具筛选** 切换工具或重启游戏后，挖掘和拆除各自恢复上次的选择。概览中的临时筛选不会覆盖已保存的选择。在「生活质量 → 通用」开启，点图片图标可查看实机示例。普通视图中，已选项不再弹出重复名称的提示，取消选择后提示恢复。
-- **高压气体概览** 在「生活质量 → 概览」开启，再到氧气概览图例勾选「高压气体」。淡红虚线圈出每格超过 4 千克的区域，底色仍表示能否呼吸。实机示例中，每格正好 4 千克的氧气没有标记，右侧房间只有达到 4.01 千克的部分被圈出。
-- **自然建造** 在「生活质量 → 通用」分别开启「自然土块」和「自然背景墙」，保存后重启。在「基地」找砂岩图标，右上角的砖块代表自然土块，干板墙代表自然背景墙。选择材料后，按住拖动即可连铺。砂岩外框和花岗岩斜纹用于区分蓝图，完工后的地形采用实际投料。卸载模组或退回旧版前，先完成或取消在建蓝图并另存。
-- **每格用量** 两个局外默认值分别为 2,000 和 250 千克，可设为 1～5,000 千克。建造时在选材栏拖动滑块或输入数值。每一类单独记住到退出游戏，点「恢复默认」可提前恢复。已放下的工地保留原有用量，读档后继续补齐所需材料。
-- **辐射接触反应** 在「生活质量 → 复制人」设置标准难度的吸收速率阈值。原版为 133 拉德/周期，可设为 133～1,200 之间的整数。难度系数、吸收剂量、辐射病和反应冷却时间均沿用游戏机制。
-- **模组设置** 配置页默认跟随游戏语言，也可固定为简体中文或 English。两个板块默认允许同时展开多组，初次进入分类时收起，点击时直接展开。已有偏好保留，点「恢复显示默认」再应用即可切回。原来的「数值更改」改称「规则调整」或 Game Rules，旧名称仍可搜索。
-- **光线修改** 点「查看详细」比较同一房间的明暗效果，点「采用数值」写入设置草稿。
-- **通知与警报** 「去除小动物饥饿提醒」默认关闭，开启后只隐藏左侧通知，保留小动物的饥饿状态和复制人的饥饿警报。
-- **翻译修正** 在「生活质量 → 画面 → 显示与文字」开启。简体中文游戏补全已适配模组的英文，英文游戏仅做英文校正。修正跟随游戏语言，保留其他译者已经改写的文字。小纸箱的「满载自动移除」和「移除时释放气液」显示当前状态，绿色为开启，红色为关闭。
-
-### 1.6.2 性能与兼容
-
-本次不增加设置。饮食表在刷新前记住当前食物，保留 Moono 的表格延迟刷新。普通视图停止调度高压气体和筛选器出口的逐帧更新。切回对应概览时，镜头不动就省去重复定位。小动物传感器只索引需要过滤的设备，仍按当前房间成员计数。
-
-轨道流向只在进入概览或配色变化时写入颜色。若其他模组接管流向参数，退出概览时保留对方的修改。若其他模组更换水面网格或着色器，U58 绘制会让步。U58 仍需额外采样，尤其在高分辨率和新旧液体相邻时。追求最低绘制开销时，可将液体外观设为「跟随最新」。
-
-### 1.6.1 界面与图例
+设置页默认跟随游戏语言，也可以固定为简体中文或 English。两个板块均可选择是否允许同时展开多组、进入分类时是否展开首组，以及展开时是否播放动画。
 
 「生活质量」里，标题和说明保持常规字色。右侧状态和组内修改数用绿色标出与默认值不同的设置，滑块表示实际开关状态。查看未保存的修改时，琥珀色表示与上次保存的差异。
 
-「通用 → 批量隐藏图标」中的两个白色模组名可分别打开原模组的 Steam 创意工坊页面。示意图中的箭头使用游戏原有图标，左右两组说明按内容高度居中。
+点击示例图片可以放大，按 Esc 返回。查看「光线修改」示例时，点「采用数值」可将选中的效果写入草稿。
 
-点图片图标可查看实机示例，再点图片放大，按 Esc 返回。概览里可以对照筛选器的两个出口、沿电路逐个定位薄弱处，也能对比每格 4 千克和 4.01 千克的气体标记。建造偏好、精炼器出液预估、小动物传感器物种筛选和航天物流也补了示例。
+### 常见问题
 
-### 1.6 试用功能
-
-新增的 10 个生活质量开关默认关闭。在模组选项中保存并重启游戏后使用。已有的「建造模糊搜索」和「翻译修正」沿用原先的开关。
-
-| 设置位置 | 用法 |
-| --- | --- |
-| 通用 → 建造偏好 | 开启「常用建筑收藏」，选中建筑点「收藏」，再选中可移除。收藏跨存档保留，当前不可建的项目暂时隐藏。 |
-| 通用 | 「记住工具筛选」分别保存你为挖掘和拆除选择的筛选。管线概览的临时选择不会覆盖偏好。建造模糊搜索补上「超冷」「黏胶」等乳化器别名。 |
-| 生产 | 「运输装载器红灯停止收货」阻止机械臂和复制人继续送货，保留已有库存，绿灯或断开信号线后按原规则收货。「精炼器出液预估」在金属精炼器的配方效果中显示预计温度和相变风险，混液显示范围。 |
-| 耕牧 | 开启「小动物传感器物种筛选」后，在传感器侧栏按物种分别勾选成体、幼体和蛋。默认全选，沿用原版计数，全部取消则计 0。原版「计小动物数量」和「计蛋数量」仍控制各自的计数。 |
-| 概览 | 选中混接电路上的电线或桥可逐处定位最低额定功率。气液管道概览可标注所选筛选器的两个出口。在氧气概览图例勾选「高压气体」，淡红虚线圈出每格超过 4 千克的连片区域。所有气体都适用，底色仍表示能否呼吸。 |
-| 航天 → 航天物流 | 《眼冒金星！》中可在星际发射器上预览和退回未发射库存。火箭装卸诊断分方向列出端口、货舱、筛选、余量和阻塞原因，只读，不代为搬运。 |
-| 画面 → 显示与文字 | 「翻译修正」区分指向这处间歇泉和实际生效的地质调谐仪数量，食盐相关说明补上公用餐桌。 |
-
-**规则调整 → 间歇泉** 提供气体喷孔、液体泉与裂缝、火山与金属火山三组，按当前可用内容显示，最多 27 种。分析完成后，详情显示计入该泉修正的实际停喷阈值。每种可独立把基础值设为原版的 0.1～10 倍，支持一位小数，单位为千克/格。未调整时使用原版值，单项还原不影响其他泉。此设置会影响实际喷发。高压气体标记、排放口和传感器均使用各自的判断条件。
-
-### 1.5.3 试用功能 · 量程与超压
-
-全新配置下，「规则调整」的所有选项都不勾选，沿用游戏原值。传感器在「信号」里调整量程，排放口在「气液输送」里调整超压阈值。保存设置并重启游戏后生效。
-
-| 建筑 | 原版 | 可输入范围 |
-| --- | ---: | ---: |
-| 气压传感器 | 20 kg | 20～1,000 kg |
-| 液压传感器 | 2,000 kg | 2,000～100,000 kg |
-| 排气口 | 2 kg | 1～20 kg |
-| 高压排气口 | 20 kg | 2～200 kg |
-| 排液口 | 1,000 kg | 100～10,000 kg |
-
-**三种排放口**各自有一档「永不超压」。拖到原版阈值的十倍后，再往右拉或点一次「+」即可选中。点「−」回到十倍，点「原版」只还原这一项。出口格达到有限阈值后停止继续排放，最后一包可能让质量略超阈值。「永不超压」只取消出口格质量限制，堵塞和自动化控制仍然有效。注意复制人耳膜破裂和液压损坏。
-
-**两种传感器**可以分别调节量程上限。旧版「生活质量 → 通用」里的「气压传感器高压量程」已开启时，升级会沿用 1,000 kg，液压传感器不受影响。量程设置不会改写各台传感器的触发值。调低量程前，请先把已有触发值调到新上限以内并保存游戏。还原或停用前，气压请调回 20 kg 以内，液压请调回 2,000 kg 以内。
+- **旧版收藏超过 10 个怎么办？** 超出的收藏仍会保留。选中一项点「移除」，后面的可用建筑会按顺序补位。
+- **如何区分自然土块和自然背景墙？** 在「基地」菜单找砂岩图标。右上角带砖块的是自然土块，带干板墙的是自然背景墙。两种蓝图分别记住当次使用的材料用量，直到退出游戏。已下单的工地会按原用量继续收料。
+- **在哪里找批量隐藏图标需要的模组？** 在「通用 → 批量隐藏图标」中点击两个白色模组名，就能打开对应的 Steam 创意工坊页面。
+- **液体外观为什么没有变化？** 先确认使用 Moono 和支持的图形接口启动，在「选择液体」中勾选想切换的液体。如果其他模组已接管水面网格或着色器，游戏会保留对方的效果。高分辨率下新旧液体相邻可能增加绘制开销，可选「跟随最新」降低开销。
 
 ### 框选辅助
 
@@ -122,15 +222,10 @@
 
 </details>
 
-## 安装和设置
+[反馈 Bug](https://github.com/Sul-0v0/BetterONI/issues/new?template=bug_report.md) · [查看已有问题](https://github.com/Sul-0v0/BetterONI/issues)
 
-1. 在 Steam 创意工坊订阅，或手动安装 GitHub 发布包。手动安装时请退出游戏，把压缩包里的 `OxygenOptional` 文件夹放到文档下的 `Klei/OxygenNotIncluded/mods/Local` 目录。相同模组 ID 只启用一份。
-2. 在游戏的模组列表里启用“更顺手的缺氧”，重启游戏后点击该行的“选项”。
-3. 输入关键词搜索设置，或点击“查看详细”了解效果。还原和重置只修改草稿。点击“保存设置”写入，点击“取消”放弃未保存的修改。大部分选项在重启后生效。
-
-**自然植株**开启后，在耕牧菜单点毛刺花图标，选择种子或果实，再放置蓝图。复制人送达材料后直接种植。卸载模组前，请先完成或取消未完成的自然植株订单并保存游戏。
-
-自然植株、坠落物补挖和神经振荡选择都可以独立使用。与 Wild Planting 一起启用时会出现两个种植入口。已启用 Falling Sand 时补挖由它处理。与 ChooseNeuralVacillator 一起使用时沿用它的选择窗口。
+<details>
+<summary>开发、构建与离线检查</summary>
 
 ## 换台电脑继续开发
 
@@ -182,6 +277,8 @@ pwsh -NoProfile -File ./tests/performance/Panels.ps1
 pwsh -NoProfile -File ./tests/performance/Drag.ps1
 pwsh -NoProfile -File ./tests/performance/DragRooms.ps1
 ```
+
+</details>
 
 ## 反馈问题
 
