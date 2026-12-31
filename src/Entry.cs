@@ -64,6 +64,9 @@ namespace OxygenOptional {
             // save also need their cancellation path after the option is turned off.
             foreach(var o in Option.All) if(o.IsQuality && !Available(o)) s.Set(o,o.Off);
             BuildQuality.Install(harmony,s);
+            Attempt("natural construction",delegate { NaturalTerrain.Install(harmony,s.Get("NaturalTile")==1,s.Get("NaturalWall")==1); });
+            if(DlcManager.FeatureRadiationEnabled() && s.Get("RadiationThreshold")>133)
+                Attempt("radiation reaction",delegate { RadiationReaction.Install(harmony,s.Get("RadiationThreshold")); });
             Attempt("build preferences",delegate { BuildPreferences.Install(harmony,s); });
             Attempt("overlay tools",delegate { ColonyOverlays.Install(harmony,s); });
             Attempt("logistics",delegate { ColonyLogistics.Install(harmony,s); });
@@ -92,6 +95,7 @@ namespace OxygenOptional {
         internal static bool Available(Option o) {
             if(o.Category==Categories.Springs) return SpringLimits.Available(o.Key);
             switch(o.Key) {
+                case "RadiationThreshold": return DlcManager.FeatureRadiationEnabled();
                 case "RailGunReturn": case "CargoReasons":
                 case "RenameWorld": case "ParticleInjury": case "EngineIcons":
                 case "UnloadArtifacts": case "ReturnBed": return DlcManager.IsExpansion1Active();
@@ -138,6 +142,8 @@ namespace OxygenOptional {
                 var rows=field==null?null:field.GetValue(__instance) as IList;
                 if(rows==null) throw new MissingFieldException("ModsScreen.displayedMods");
                 var mods=Global.Instance.modManager.mods;
+                if(Running!=null && Running.Get("TranslationFix")==1)
+                    Attempt("mod titles",delegate { ModLanguage.TranslateTitles(rows,mods); });
                 int target=own==null?-1:mods.IndexOf(own);
                 if(target<0) target=mods.FindIndex(m=>m.staticID=="Hj341.OxygenOptional");
                 if(target<0) return;
@@ -154,7 +160,8 @@ namespace OxygenOptional {
                     if(font==null) throw new InvalidOperationException("No mod menu font");
                     var ui=new Controls(font);
                     var anchor=toggle!=null && toggle.transform.parent==manage.transform.parent?toggle.transform:manage.transform;
-                    var btn=ui.Button(anchor.parent,"OO-Options","选项",0,0,50,40,Controls.Rose,
+                    bool zh=Localization.GetCurrentLanguageCode()=="zh_klei";
+                    var btn=ui.Button(anchor.parent,"OO-Options",zh?"选项":"Options",0,0,zh?50:73,40,Controls.Rose,
                         delegate { Attempt("settings window",delegate { OptionsWindow.Open(__instance,font); }); },14);
                     // The stock mod list uses rectangular controls, with the toggle beside the manage button.
                     btn.GetComponent<Image>().sprite=null;
@@ -165,7 +172,7 @@ namespace OxygenOptional {
                     btn.gameObject.AddComponent<OptionsMarker>();
                     btn.transform.SetSiblingIndex(anchor.GetSiblingIndex());
                     var layout=btn.gameObject.AddComponent<LayoutElement>();
-                    layout.minWidth=layout.preferredWidth=50;
+                    layout.minWidth=layout.preferredWidth=zh?50:73;
                     layout.minHeight=layout.preferredHeight=40;
                     return;
                 }

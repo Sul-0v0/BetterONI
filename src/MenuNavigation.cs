@@ -40,6 +40,10 @@ namespace OxygenOptional {
             int count=PendingCount(),hidden=0;
             // A global reset also restores preferences exclusive to the other DLC mode.
             foreach(var o in unavailableRows) if(Differs(o)) hidden++;
+            if(MenuText.English) {
+                string label=count==1?"1 change":count+" changes";
+                return label+(hidden!=0?", "+hidden+" unavailable in this mode.":Reviewing?". Click again to return.":". Click to review.");
+            }
             if(hidden!=0) return count+" 项修改，其中 "+hidden+" 项不适用于当前游戏模式。";
             return count+" 项修改"+(Reviewing?"，再次点击返回。":"，点击查看。");
         }
@@ -48,8 +52,8 @@ namespace OxygenOptional {
             adjustedFilter=ui.Button(panel,"AdjustedFilter","",758,67,148,42,Controls.Tab,delegate { SetFilter(1); });
             SectionView.Mark(Controls.Box(adjustedFilter.transform,"Status",14,14,15,15,Controls.White),false);
             adjustedLabel=FitLabel(ui.Text(adjustedFilter.transform,"",32,0,108,42,16,Controls.Title,true,TextAlignmentOptions.Center));
-            adjustedFilter.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(
-                "只看与默认值不同的设置，包括已保存的调整。再次点击取消筛选。");
+            adjustedFilter.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T(
+                "只看与默认值不同的设置，包括已保存的调整。再次点击取消筛选。"));
         }
         void BuildPendingLink() {
             var link=Controls.Rect(panel,"PendingFilter",151,716,64,41);
@@ -60,8 +64,8 @@ namespace OxygenOptional {
             Controls.FocusStyle(pendingFilter,label);
             NativeUI.Click(pendingFilter);
             pendingFilter.onClick.AddListener(delegate { SetFilter(2); });
-            link.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(
-                "查看两个板块中尚未保存的修改。再次点击返回之前的位置。");
+            link.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T(
+                "查看两个板块中尚未保存的修改。再次点击返回之前的位置。"));
             link.gameObject.SetActive(false);
         }
         void RestoreOrigin() {
@@ -142,7 +146,7 @@ namespace OxygenOptional {
             returnLabel=clearResults.GetComponentInChildren<TextMeshProUGUI>(true);
             foldAll=ui.Button(panel,"FoldAll","展开全部选项组",742,130,161,33,Controls.Neutral,ToggleAll,15);
             foldAllText=foldAll.GetComponentInChildren<TextMeshProUGUI>(true);
-            foldAll.gameObject.AddComponent<ToolTip>().SetSimpleTooltip("仅操作当前列表中允许同时展开多组的板块。");
+            foldAll.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T("仅操作当前列表中允许同时展开多组的板块。"));
         }
         bool Adjusted(Option o) {
             if(o.Key=="StationOrders" || o.Key=="StationInventory")
@@ -181,7 +185,7 @@ namespace OxygenOptional {
                 if(o.Key!="StationInventory" && Adjusted(o)) count++;
             }
             if(count!=lastAdjusted) {
-                adjustedLabel.text="已调整 "+count+" 项";
+                adjustedLabel.text=MenuText.English?"Changed: "+count:"已调整 "+count+" 项";
                 lastAdjusted=count;
             }
         }
@@ -193,9 +197,9 @@ namespace OxygenOptional {
             qualitySwitch.targetGraphic.color=scope==quality?Controls.Rose:Controls.Tab;
             adjustedFilter.targetGraphic.color=filter==1?Controls.Rose:Controls.Tab;
             clearResults.gameObject.SetActive(InResults);
-            returnLabel.text=Reviewing?"返回上一页":"返回原分类";
-            ((TMP_Text)search.placeholder).text=Reviewing?"搜索未保存的修改":filter==1?
-                "搜索已调整的设置":"搜索全部设置 · 支持拼音";
+            returnLabel.text=MenuText.T(Reviewing?"返回上一页":"返回原分类");
+            ((TMP_Text)search.placeholder).text=MenuText.T(Reviewing?"搜索未保存的修改":filter==1?
+                "搜索已调整的设置":"搜索全部设置 · 支持拼音");
             visibleCategories.Clear();
             order.Clear();
             List<int> items;
@@ -215,14 +219,14 @@ namespace OxygenOptional {
                 if(resultCategory!=null) filteredItems.RemoveAll(i=>Option.All[i].Category!=resultCategory);
                 items=filteredItems;
                 string title=Reviewing?"未保存的修改":filter==1?"已调整":"搜索结果";
-                listTitle.text=title+(scope==null?"":" · "+(scope==quality?Option.QualityTitle:Option.DataTitle))+
-                    (resultCategory==null?"":" · "+resultCategory)+"　"+QualityMatchCount(items)+" 项";
+                listTitle.text=MenuText.T(title+(scope==null?"":" · "+(scope==quality?Option.QualityTitle:Option.DataTitle))+
+                    (resultCategory==null?"":" · "+resultCategory)+ItemCount(items));
             } else {
                 if(!localViews.TryGetValue(nav.Active,out view))
                     localViews.Add(nav.Active,view=new MenuFolds());
                 foreach(var g in nav.Groups) order.Add(g.Name);
                 items=OptionLayout.DisplayRows(nav.Active.Items);
-                listTitle.text=nav.Active.Name+"　"+QualityMatchCount(items)+" 项";
+                listTitle.text=MenuText.T(nav.Active.Name+ItemCount(items));
             }
             int gap=order.Count>11?4:7;
             int h=Math.Min(48,(556+gap)/order.Count-gap);
@@ -277,7 +281,7 @@ namespace OxygenOptional {
                     var link=ui.Button(related,"GoTo"+o.Key,"",0,52+66*i,712,59,Controls.Tab,delegate { JumpTo(o); });
                     Row.Icon(link.transform,o.Icon,14,8,42);
                     ui.Text(link.transform,o.BuildingTitle+" · "+o.Parameter,72,4,380,27,17,Controls.Title,true);
-                    ui.Text(link.transform,"数值更改 / "+o.Category,72,29,385,23,14,Controls.Light);
+                    ui.Text(link.transform,Option.DataTitle+" / "+o.Category,72,29,385,23,14,Controls.Light);
                     relatedValues[i]=ui.Text(link.transform,"",470,0,180,59,16,Controls.Label,true,TextAlignmentOptions.Right);
                     var pivot=Controls.Rect(link.transform,"Next",680,30,0,0);
                     MenuGlyphs.Chevron(pivot);
@@ -288,7 +292,7 @@ namespace OxygenOptional {
             related.anchoredPosition=new Vector2(16,-top);
             for(int i=0;i<productionKeys.Length;i++) {
                 var o=Option.ByKey(productionKeys[i]);
-                relatedValues[i].text=o.Format(draft.GetOrStock(o),false)+" "+o.Unit;
+                relatedValues[i].text=MenuText.T(o.Format(draft.GetOrStock(o),false)+" "+o.Unit);
                 relatedValues[i].color=draft.Changed(o)?Controls.Success:Controls.Label;
             }
             return 186;
@@ -322,12 +326,16 @@ namespace OxygenOptional {
             string target="全部选项组";
             if(InResults && resultSection==null && preferences.Quality.Single!=preferences.Data.Single)
                 target="「"+(preferences.Quality.Single?Option.DataTitle:Option.QualityTitle)+"」各组";
-            foldAllText.text=(view.AnyBulkOpen?"收起":"展开")+target;
+            foldAllText.text=MenuText.T((view.AnyBulkOpen?"收起":"展开")+target);
         }
         bool FoldOpen(string id) { return view.IsOpen(id); }
         void PositionList(float y) {
             view.Scroll=Mathf.Clamp(y,0,Mathf.Max(0,list.content.sizeDelta.y-ListHeight));
             list.content.anchoredPosition=new Vector2(0,view.Scroll);
+        }
+        string ItemCount(List<int> items) {
+            int count=QualityMatchCount(items);
+            return "　"+count+(MenuText.English?(count==1?" item":" items"):" 项");
         }
         void ToggleAll() {
             if(!view.CanToggleAll) return;

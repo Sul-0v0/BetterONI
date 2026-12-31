@@ -49,7 +49,19 @@ namespace OxygenOptional {
             Original=RGB(199,105,152), Focus=Original, Adjusted=RGB(96,195,152),
             White=Color.white, Black=RGB(11,13,20);
         internal static Color RGB(int r,int g,int b) { return new Color32((byte)r,(byte)g,(byte)b,255); }
-        internal Controls(TMP_FontAsset font) { Font=font; }
+        readonly bool settings;
+        readonly TMP_FontAsset headingFont;
+        internal Controls(TMP_FontAsset font,bool settings=false) {
+            this.settings=settings;
+            headingFont=Font=font;
+            if(!settings) return;
+            // ModsScreen can supply the narrow display face used by ONI's
+            // headings. Use the game's body face for labels and numerical input.
+            string body=MenuText.English?"NotoSans-Regular":"NotoSansCJKsc-Regular";
+            if(font!=null && font.name==body) return;
+            foreach(var face in Resources.FindObjectsOfTypeAll<TMP_FontAsset>())
+                if(face.name==body) { Font=face; break; }
+        }
 
         static Sprite Round(bool disk) {
             if(disk && circle!=null) return circle;
@@ -111,10 +123,17 @@ namespace OxygenOptional {
                 bool bold=false,TextAlignmentOptions align=TextAlignmentOptions.Left) {
             var rt=Rect(p,"Label",x,y,w,h);
             var t=rt.gameObject.AddComponent<TextMeshProUGUI>();
-            t.font=Font; t.fontSize=size; t.color=color; t.alignment=align;
+            t.font=settings && MenuText.English && bold && size>=19 && headingFont!=null?headingFont:Font;
+            t.fontSize=size; t.color=color; t.alignment=align;
             t.fontStyle=bold?FontStyles.Bold:FontStyles.Normal;
             t.enableAutoSizing=false; t.textWrappingMode=TextWrappingModes.NoWrap; t.richText=false; t.raycastTarget=false;
-            t.overflowMode=TextOverflowModes.Overflow; t.text=text; return t;
+            t.overflowMode=TextOverflowModes.Overflow;
+            if(settings && MenuText.English) {
+                t.enableAutoSizing=true; t.fontSizeMin=Mathf.Min(size,11); t.fontSizeMax=size;
+                t.overflowMode=TextOverflowModes.Ellipsis;
+                text=MenuText.T(text);
+            }
+            t.text=text; return t;
         }
         internal static void FocusStyle(Selectable s,Graphic target) {
             s.targetGraphic=target;

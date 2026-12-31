@@ -9,6 +9,7 @@ namespace OxygenOptional {
         const int W=922, H=770, firstRow=171, ListHeight=523, Column=175;
         static OptionsWindow instance;
         Controls ui;
+        TMP_FontAsset menuFont;
         RectTransform panel;
         TextMeshProUGUI message,listTitle;
         Button save,foldAll,undo;
@@ -33,6 +34,9 @@ namespace OxygenOptional {
 
         internal static void Open(ModsScreen menu,TMP_FontAsset font) {
             if(instance!=null) return;
+            BuildWindow(menu,font,null);
+        }
+        static void BuildWindow(ModsScreen menu,TMP_FontAsset font,OptionsWindow previous) {
             var rt=Controls.Rect(menu.transform.parent,"OO-Window",0,0,0,0);
             rt.gameObject.SetActive(false);
             try {
@@ -41,13 +45,14 @@ namespace OxygenOptional {
                 instance=rt.gameObject.AddComponent<OptionsWindow>();
                 instance.menu=menu;
                 instance.activateOnSpawn=false; instance.fadeIn=false; instance.ConsumeMouseScroll=true;
-                instance.Create(font);
+                instance.Create(font,previous);
                 instance.Activate();
                 instance.Fit();
             } catch {
                 if(instance!=null && instance.IsActive()) instance.Deactivate();
                 else UnityEngine.Object.Destroy(rt.gameObject);
-                instance=null;
+                instance=previous;
+                if(previous!=null) MenuText.Configure(previous.preferences.Language);
                 throw;
             }
         }
@@ -97,12 +102,26 @@ namespace OxygenOptional {
             if(r.width<=0 || r.height<=0) return;
             panel.localScale=Vector3.one*Mathf.Min(1,(r.width-24)/W,(r.height-30)/panel.rect.height);
         }
-        void Create(TMP_FontAsset font) {
-            ui=new Controls(font);
-            session=new OptionsSession(Entry.Running);
-            data=CategoryNavigation.ForSection(false,Entry.Available);
-            OrderPowerMenu();
-            quality=CategoryNavigation.ForSection(true,Entry.Available);
+        void Create(TMP_FontAsset font,OptionsWindow previous) {
+            preferences=MenuPreferences.Load();
+            MenuText.Configure(preferences.Language);
+            menuFont=font;
+            ui=new Controls(font,true);
+            if(previous==null) {
+                session=new OptionsSession(Entry.Running);
+                data=CategoryNavigation.ForSection(false,Entry.Available);
+                OrderPowerMenu();
+                quality=CategoryNavigation.ForSection(true,Entry.Available);
+                nav=quality;
+            } else {
+                session=previous.session;
+                data=previous.data; quality=previous.quality; nav=previous.nav;
+                invalidInput=previous.invalidInput; invalidTip=previous.invalidTip;
+                filter=previous.filter; matches=previous.matches; origin=previous.origin;
+                resultCategory=previous.resultCategory; resultSection=previous.resultSection;
+                resultsView=previous.resultsView;
+                foreach(var pair in previous.localViews) localViews.Add(pair.Key,pair.Value);
+            }
             var available=new List<int>();
             for(int i=0;i<Option.All.Length;i++) {
                 var o=Option.All[i];
@@ -110,8 +129,6 @@ namespace OxygenOptional {
                 else if(o.Parent==null && o.Key!="StationInventory") unavailableRows.Add(o);
             }
             allRows=OptionLayout.DisplayRows(available);
-            preferences=MenuPreferences.Load();
-            nav=quality;
             panel=Controls.Rect(transform,"Settings",0,0,W,H);
             panel.anchorMin=panel.anchorMax=panel.pivot=Vector2.one*.5f;
             panel.anchoredPosition=Vector2.zero;
@@ -120,14 +137,18 @@ namespace OxygenOptional {
             Controls.Box(panel,"Heading",3,3,W-6,50,Controls.Heading);
             Controls.Line(panel,W/2,54,W-6,2,0,Controls.Black);
             SectionView.Brand(ui,panel);
-            var prefs=ui.Button(panel,"InterfaceOptions","",W-192,10,127,36,Controls.Neutral,OpenPreferences);
+            var prefs=ui.Button(panel,"InterfaceOptions","",W-222,10,157,36,Controls.Neutral,OpenPreferences);
             MenuGlyphs.Icon(prefs.transform,"设置",11,7,22);
-            ui.Text(prefs.transform,"界面设置",41,0,82,36,16,Controls.Title,true);
+            ui.Text(prefs.transform,"模组设置",41,0,112,36,16,Controls.Title,true);
             CloseButton(panel,W-53,10,RequestClose);
             Controls.Box(panel,"Toolbar",3,55,W-6,66,Controls.Tile);
             qualitySwitch=SectionView.Tab(ui,panel,true,delegate { SwitchTo(quality); });
             dataSwitch=SectionView.Tab(ui,panel,false,delegate { SwitchTo(data); });
             BuildSearch();
+            if(previous!=null) {
+                search.SetTextWithoutNotify(previous.search.text);
+                clearSearch.SetActive(search.text.Length>0);
+            }
             BuildFilters();
             Controls.Line(panel,W/2,122,W-6,2,0,Controls.Black);
             BuildNavigation();
@@ -139,7 +160,7 @@ namespace OxygenOptional {
             message=FitLabel(ui.Text(panel,"",158,710,435,52,15,Controls.Light));
             undo=ui.Button(panel,"Cancel","撤销本次修改",603,717,139,39,Controls.Neutral,RequestUndo);
             save=ui.Button(panel,"Save","保存设置",751,717,155,39,Controls.Rose,Save,18);
-            ShowPage();
+            ShowPage(previous==null?0:previous.list.content.anchoredPosition.y);
         }
         void CloseButton(Transform root,int x,int y,System.Action click) {
             ui.Button(root,"Close","×",x,y,38,36,Controls.Neutral,click,27);
@@ -148,7 +169,7 @@ namespace OxygenOptional {
             var tab=(RectTransform)dataSwitch.transform;
             float top=-tab.anchoredPosition.y, height=tab.sizeDelta.y;
             search=ui.Search(panel,332,top,411,height);
-            ((TMP_Text)search.placeholder).text="搜索全部设置 · 支持拼音";
+            ((TMP_Text)search.placeholder).text=MenuText.T("搜索全部设置 · 支持拼音");
             var clear=Controls.Rect(panel,"ClearSearch",713,top+(height-28)*.5f,28,28);
             Controls.Paint(clear,Color.clear,false,true).raycastTarget=true;
             var button=clear.gameObject.AddComponent<Button>();
@@ -247,8 +268,8 @@ namespace OxygenOptional {
                 RegisterFold(id);
                 i+=OptionLayout.BuildingCount(items,i,GroupId);
             }
-            noMatches.GetComponent<TextMeshProUGUI>().text=matches!=null?"没有匹配的设置，试试其他关键词。":
-                Reviewing?"当前范围没有未保存的修改。":"当前范围没有已调整的设置。";
+            noMatches.GetComponent<TextMeshProUGUI>().text=MenuText.T(matches!=null?"没有匹配的设置，试试其他关键词。":
+                Reviewing?"当前范围没有未保存的修改。":"当前范围没有已调整的设置。");
             noMatches.SetActive(items.Count==0 && qualityHeight==0);
             RefreshBulkButton();
             int gap=items.Count>0 && qualityHeight>0?10:0;
@@ -401,8 +422,8 @@ namespace OxygenOptional {
                 else if(!draft.Same(Entry.Running)) tip="设置已保存，重启游戏后生效。";
             }
             message.color=success?Controls.Success:tip!=null?Controls.Tip:Controls.Light;
-            message.text=dirty?"·  "+tip:tip??(InResults?"切换板块可缩小范围，再次点击可查看两个板块。":
-                nav==quality?"保存设置并重启游戏后生效。":"点击原版数值可还原。保存并重启游戏后生效。");
+            message.text=MenuText.T(dirty?"·  "+tip:tip??(InResults?"切换板块可缩小范围，再次点击可查看两个板块。":
+                nav==quality?"保存设置并重启游戏后生效。":"点击原版数值可还原。保存并重启游戏后生效。"));
         }
 
         // Use the same open state in both sections. The inset is behind the
@@ -435,6 +456,7 @@ namespace OxygenOptional {
         }
 
         static string ChangeCaption(int adjusted) {
+            if(MenuText.English) return adjusted==0?"Default":adjusted+" changed";
             return adjusted==0?"未修改":"已修改 "+adjusted+" 项";
         }
 
@@ -452,7 +474,7 @@ namespace OxygenOptional {
                 var background=Controls.Panel(parent,"Building-"+o.GroupId,0,0,712,OptionLayout.BuildingHeader,Controls.Tile);
                 Root=(RectTransform)background.transform.parent;
                 int textX=Row.Icon(Root,o.Icon,16,7,38)?66:18;
-                title=FitLabel(ui.Text(Root,o.BuildingTitle,textX,1,300,50,19,Controls.Title,true),14);
+                title=FitLabel(ui.Text(Root,o.BuildingTitle,textX,1,300,50,19,Controls.Title,true),MenuText.English?11:14);
                 if(o.ExpansionOnly && !DlcManager.IsExpansion1Active())
                     ui.Text(Root,"需启用「眼冒金星！」扩展包",370,1,276,50,15,Controls.Secondary,false,TextAlignmentOptions.Right);
                 else if(!o.IsQuality)
@@ -474,7 +496,7 @@ namespace OxygenOptional {
             internal int Show(IList<int> ordered,int slot,int count,bool open,bool results) {
                 Count=count;
                 var o=Option.All[ordered[slot]];
-                title.text=(results?o.Category+" · ":"")+o.BuildingTitle;
+                title.text=MenuText.T((results?o.Category+" · ":"")+o.BuildingTitle);
                 if(fold==null) return count;
                 style.SetOpen(open);
                 items=ordered;
@@ -496,17 +518,19 @@ namespace OxygenOptional {
                     summary.color=Controls.Tip;
                     if(style.IsOpen && Count==1 && !o.IsToggle && o.Children==null) {
                         int before=Store.Saved.GetOrStock(o);
-                        summary.text=o.Display(before)+"  →  "+o.Display(value);
-                    } else summary.text=Count+" 项未保存";
+                        summary.text=MenuText.T(o.Display(before)+"  →  "+o.Display(value));
+                    } else summary.text=MenuText.T(Count+" 项未保存");
                     return;
                 }
                 summary.color=adjusted>0?Controls.Success:style.IsOpen?Controls.Label:Controls.Secondary;
-                if(!style.IsOpen) summary.text=ChangeCaption(adjusted);
+                if(!style.IsOpen) summary.text=MenuText.T(ChangeCaption(adjusted));
                 else if(Count==1 && !o.IsToggle && o.Children==null) {
                     var stock=o.Display(o.Stock);
-                    summary.text=adjusted>0?stock+"  →  "+o.Display(value):o.Parameter+"   "+stock;
-                } else summary.text=adjusted>0?"已调整 "+adjusted+" / "+Count+" 项":
-                    Count>1?o.Parameter+" · "+Option.All[items[start+1]].Parameter+(Count>2?" 等 "+Count+" 项":""):o.Parameter;
+                    summary.text=MenuText.T(adjusted>0?stock+"  →  "+o.Display(value):o.Parameter+"   "+stock);
+                } else if(MenuText.English && Count>1) {
+                    summary.text=adjusted>0?adjusted+" / "+Count+" changed":Count+" settings";
+                } else summary.text=MenuText.T(adjusted>0?"已调整 "+adjusted+" / "+Count+" 项":
+                    Count>1?o.Parameter+" · "+Option.All[items[start+1]].Parameter+(Count>2?" 等 "+Count+" 项":""):o.Parameter);
             }
         }
 
@@ -555,7 +579,11 @@ namespace OxygenOptional {
                     mark.preserveAspect=true;
                 } else ui.Text(tick,"✓",0,0,26,26,18,Controls.Label,true,TextAlignmentOptions.Center);
                 var name=ui.Text(card,o.Parameter,62,center-29,141,31,18,Controls.Title,true);
-                name.enableAutoSizing=true; name.fontSizeMin=14; name.fontSizeMax=18;
+                name.enableAutoSizing=true; name.fontSizeMin=MenuText.English?11:14; name.fontSizeMax=18;
+                if(MenuText.English && name.text.Length>22) {
+                    name.textWrappingMode=TextWrappingModes.Normal;
+                    name.fontSizeMax=13;
+                }
                 name.overflowMode=TextOverflowModes.Ellipsis;
                 stock=ui.Text(card,"",62,center+2,141,24,14,Controls.Secondary);
                 stock.enableAutoSizing=true; stock.fontSizeMin=11; stock.fontSizeMax=14;
@@ -692,7 +720,7 @@ namespace OxygenOptional {
             }
             void Submit(string value) {
                 int n;
-                if(o.Parse(value,alt,out n)) { Set(n,false); return; }
+                if(o.Parse(MenuText.Input(value),alt,out n)) { Set(n,false); return; }
                 Refresh(false);
                 owner.ReportInvalid(o,"请输入 "+o.Format(o.Min,alt)+" 到 "+o.Format(o.NumericMax,alt)+" "+(alt?o.Alt:o.Unit)+" 之间的数值，已保留原值。");
             }
@@ -705,7 +733,7 @@ namespace OxygenOptional {
                     restoreIcon=MenuGlyphs.Icon(stock.transform,"RestoreStock",0,(stock.rectTransform.sizeDelta.y-size)*.5f,size);
                     restoreIcon.color=Controls.Success;
                     restoreTip=stock.gameObject.AddComponent<ToolTip>();
-                    restoreTip.SetSimpleTooltip("还原此项");
+                    restoreTip.SetSimpleTooltip(MenuText.T("还原此项"));
                 }
                 restoreIcon.gameObject.SetActive(show);
                 restoreTip.enabled=show;
@@ -726,29 +754,31 @@ namespace OxygenOptional {
                     check.GetComponent<Image>().color=enabled?Controls.Black:Controls.Edge;
                     ShowRestore(enabled);
                     if(o.IsToggle) {
-                        stock.text="原版关闭";
+                        stock.text=MenuText.T("原版关闭");
                         unit.targetGraphic.color=enabled?Controls.Mint:Controls.Neutral;
-                        unit.GetComponentInChildren<TextMeshProUGUI>(true).text=enabled?"已开启":"已关闭";
+                        unit.GetComponentInChildren<TextMeshProUGUI>(true).text=MenuText.T(enabled?"已开启":"已关闭");
                         return;
                     }
                     string suffix=alt?o.Alt:o.Unit;
                     bool modDefault=o.Key=="MutantSeedChancePercent" || o.Key=="SuitReturnSeconds";
                     stock.color=enabled?Controls.Success:Controls.Secondary;
-                    stock.text=(o.Key=="JoyPercent"?"原版约":modDefault?"默认":"原版")+o.Format(o.Stock,alt)+" "+suffix;
+                    string prefix=MenuText.English?(o.Key=="JoyPercent"?"Default: ~":"Default: "):
+                        o.Key=="JoyPercent"?"原版约":modDefault?"默认":"原版";
+                    stock.text=prefix+MenuText.T(o.Format(o.Stock,alt))+" "+MenuText.T(suffix);
                     if(bypass!=null) {
                         bool off=Bypassed;
                         bypass.Set(off);
                         amount.interactable=amount.blocksRaycasts=!off;
                         help.color=off?Controls.Success:Controls.Light;
-                        help.text=off?"已保留日志，运行期间不再扣除":o.Help;
+                        help.text=MenuText.T(off?"已保留日志，运行期间不再扣除":o.Help);
                         if(gasChoice!=null) {
-                            stock.text="原版氧气 "+o.Format(o.Stock,alt)+" "+suffix;
+                            stock.text=MenuText.T("原版氧气 "+o.Format(o.Stock,alt)+" "+suffix);
                             gasChoice.interactable=!off;
-                            gasLabel.text=Option.GasName(SelectedGas);
+                            gasLabel.text=MenuText.T(Option.GasName(SelectedGas));
                             gasLabel.color=off?Controls.Secondary:Controls.Label;
-                            if(off) help.text="无需连接进气管，已保留气体和流量设置";
+                            if(off) help.text=MenuText.T("无需连接进气管，已保留气体和流量设置");
                             else if(ProductionDream.AvailableGas(SelectedGas)==null) {
-                                help.text="当前游戏没有这种气体，将使用氧气。点击上方选择其他气体";
+                                help.text=MenuText.T("当前游戏没有这种气体，将使用氧气。点击上方选择其他气体");
                                 help.color=Controls.Tip;
                             }
                         }
@@ -757,21 +787,21 @@ namespace OxygenOptional {
                         if(o.Field==MachineField.VentPressure) {
                             bool unlimited=o.Unlimited(n);
                             fixedUnit.enabled=!unlimited;
-                            help.text=!unlimited?o.Help:o.BuildingId=="LiquidVent"?
+                            help.text=MenuText.T(!unlimited?o.Help:o.BuildingId=="LiquidVent"?
                                 "出口格质量不再限制排液。液压过高可能损坏砖块":
-                                "出口格质量不再限制排气。气压过高可能导致复制人耳膜破裂";
+                                "出口格质量不再限制排气。气压过高可能导致复制人耳膜破裂");
                             help.color=unlimited?Controls.Tip:Controls.Light;
                         }
-                        if(o.Key=="MiningPercent") help.text=Option.MiningHint(n);
-                        if(o.Key=="CoolingKDTU") help.text="总制冷量包含自身 64 kDTU/s，另为环境制冷 "+(n-64)+" kDTU/s";
-                        if(o.Key=="WheelW") help.text="持续跑动 1 周期可发电 "+(n*.6m).ToString("0.#")+" kJ";
-                        if(o.Key=="ReservoirKg") help.text="储液与进液上限同步设为 "+o.Format(n,!alt)+" "+(alt?o.Unit:o.Alt);
-                        if(o.Key=="BatteryKJ") help.text="满电可为 1 kW 负载供电 "+n+" 秒，未计入自放电";
-                        if(o.Key=="BatteryLossJPerCycle") help.text=n==0?"已关闭自放电，电池舱闲置时不损失电量":"自然损耗 "+o.Format(n,!alt)+" "+(alt?o.Unit:o.Alt)+"，填 0 可关闭损耗";
+                        if(o.Key=="MiningPercent") help.text=MenuText.T(Option.MiningHint(n));
+                        if(o.Key=="CoolingKDTU") help.text=MenuText.T("总制冷量包含自身 64 kDTU/s，另为环境制冷 "+(n-64)+" kDTU/s");
+                        if(o.Key=="WheelW") help.text=MenuText.T("持续跑动 1 周期可发电 "+(n*.6m).ToString("0.#")+" kJ");
+                        if(o.Key=="ReservoirKg") help.text=MenuText.T("储液与进液上限同步设为 "+o.Format(n,!alt)+" "+(alt?o.Unit:o.Alt));
+                        if(o.Key=="BatteryKJ") help.text=MenuText.T("满电可为 1 kW 负载供电 "+n+" 秒，未计入自放电");
+                        if(o.Key=="BatteryLossJPerCycle") help.text=MenuText.T(n==0?"已关闭自放电，电池舱闲置时不损失电量":"自然损耗 "+o.Format(n,!alt)+" "+(alt?o.Unit:o.Alt)+"，填 0 可关闭损耗");
                     }
-                    if(unit!=null) unit.GetComponentInChildren<TextMeshProUGUI>(true).text=suffix+"  ⇄";
-                    left.text=o.Format(o.Min,alt); right.text=o.Format(o.Max,alt);
-                    input.SetTextWithoutNotify(o.Format(n,alt));
+                    if(unit!=null) unit.GetComponentInChildren<TextMeshProUGUI>(true).text=MenuText.T(suffix+"  ⇄");
+                    left.text=MenuText.T(o.Format(o.Min,alt)); right.text=MenuText.T(o.Format(o.Max,alt));
+                    input.SetTextWithoutNotify(MenuText.T(o.Format(n,alt)));
                     if(!sliding || n==o.Min || n==o.Max) slider.SetValueWithoutNotify(o.Position(n));
                     fill.color=n!=o.Stock?Controls.Adjusted:Controls.Original;
                 } finally { updating=false; }

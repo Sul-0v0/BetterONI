@@ -17,9 +17,10 @@ namespace OxygenOptional {
         }
         public Mode Quality=new Mode();
         public Mode Data=new Mode();
+        public string Language="auto";
         internal Mode For(bool quality) { return quality?Quality:Data; }
         internal MenuPreferences Copy() {
-            return new MenuPreferences { Quality=Quality.Copy(), Data=Data.Copy() };
+            return new MenuPreferences { Quality=Quality.Copy(), Data=Data.Copy(), Language=Language };
         }
         static string FileName { get { return Path.Combine(Path.GetDirectoryName(Store.FilePath),"menu.json"); } }
         internal static MenuPreferences Load() {
@@ -27,7 +28,10 @@ namespace OxygenOptional {
                 if(!File.Exists(FileName)) return new MenuPreferences();
                 if(new FileInfo(FileName).Length>8192) throw new InvalidDataException("Bad menu file size");
                 var p=JsonConvert.DeserializeObject<MenuPreferences>(File.ReadAllText(FileName));
-                if(p!=null && p.Quality!=null && p.Data!=null) return p;
+                if(p!=null && p.Quality!=null && p.Data!=null) {
+                    if(p.Language!="zh" && p.Language!="en") p.Language="auto";
+                    return p;
+                }
             } catch(Exception e) { Debug.LogWarning("[OxygenOptional] Menu preferences: "+e.Message); }
             return new MenuPreferences();
         }
@@ -48,6 +52,8 @@ namespace OxygenOptional {
         MenuPreferences pending;
         TextMeshProUGUI prefsHint;
         readonly Button[,] choices=new Button[2,6];
+        static readonly string[] languages={"auto","zh","en"};
+        readonly Button[] languageChoices=new Button[3];
 
         bool EditingPreferences { get { return prefsBox!=null && prefsBox.gameObject.activeSelf; } }
         void OpenPreferences() {
@@ -56,15 +62,22 @@ namespace OxygenOptional {
                 prefsBox=Controls.Rect(panel,"MenuPreferences",0,0,0,0);
                 Controls.Stretch(prefsBox);
                 Controls.Paint(prefsBox,new Color(.025f,.034f,.065f,.78f),false,true).raycastTarget=true;
-                var box=(RectTransform)Controls.Panel(prefsBox,"Preferences",0,0,650,510,Controls.Dialog).transform.parent;
+                var box=(RectTransform)Controls.Panel(prefsBox,"Preferences",0,0,650,570,Controls.Dialog).transform.parent;
                 box.anchorMin=box.anchorMax=box.pivot=Vector2.one*.5f;
                 box.anchoredPosition=Vector2.zero;
                 Controls.Box(box,"Heading",2,2,646,48,Controls.Heading);
                 MenuGlyphs.Icon(box,"设置",17,13,25);
-                ui.Text(box,"界面设置",52,1,320,48,20,Controls.Title,true);
+                ui.Text(box,"模组设置",52,1,320,48,20,Controls.Title,true);
                 CloseButton(box,600,8,ClosePreferences);
+                ui.Text(box,"配置页语言",34,63,167,39,16,Controls.Title,true);
+                for(int i=0;i<languages.Length;i++) {
+                    string code=languages[i];
+                    string caption=new[]{"跟随游戏","简体中文","English"}[i];
+                    languageChoices[i]=ui.Button(box,"Language-"+code,caption,210+139*i,65,131,36,Controls.Neutral,
+                        delegate { pending.Language=code; UpdatePreferences(); },15);
+                }
                 for(int row=0;row<2;row++) {
-                    int top=64+row*174;
+                    int top=119+row*174;
                     var card=Controls.Rect(box,"Section"+row,16,top,618,164);
                     Controls.Panel(card,"Frame",0,0,618,164,Controls.Tile);
                     ui.Text(card,row==0?Option.QualityTitle:Option.DataTitle,18,3,360,37,18,Controls.Title,true);
@@ -80,14 +93,14 @@ namespace OxygenOptional {
                         }
                     }
                 }
-                prefsHint=ui.Text(box,"",20,410,614,32,14,Controls.Light);
-                Controls.Line(box,325,445,646,2,0,Controls.Black);
-                ui.Button(box,"Default","恢复界面默认",18,457,134,38,Controls.Neutral,delegate {
+                prefsHint=ui.Text(box,"",20,470,614,32,14,Controls.Light);
+                Controls.Line(box,325,505,646,2,0,Controls.Black);
+                ui.Button(box,"Default","恢复显示默认",18,517,134,38,Controls.Neutral,delegate {
                     pending=new MenuPreferences();
                     UpdatePreferences();
                 },15);
-                ui.Button(box,"Cancel","取消",383,457,110,38,Controls.Neutral,ClosePreferences);
-                ui.Button(box,"Apply","应用",503,457,128,38,Controls.Rose,ApplyPreferences);
+                ui.Button(box,"Cancel","取消",383,517,110,38,Controls.Neutral,ClosePreferences);
+                ui.Button(box,"Apply","应用",503,517,128,38,Controls.Rose,ApplyPreferences);
             }
             pending=preferences.Copy();
             UpdatePreferences();
@@ -106,6 +119,8 @@ namespace OxygenOptional {
             UpdatePreferences();
         }
         void UpdatePreferences() {
+            for(int i=0;i<languages.Length;i++)
+                languageChoices[i].targetGraphic.color=pending.Language==languages[i]?Controls.Rose:Controls.Neutral;
             for(int s=0;s<2;s++) {
                 var m=pending.For(s==0);
                 for(int i=0;i<6;i++) {
@@ -114,13 +129,13 @@ namespace OxygenOptional {
                 }
             }
             prefsHint.color=Controls.Light;
-            prefsHint.text="仅影响设置窗口。应用后立即生效，不会保存其他修改，无需重启。";
+            prefsHint.text=MenuText.T("仅影响设置窗口。应用后立即生效，不会保存其他修改，无需重启。");
         }
         void ApplyPreferences() {
             try { pending.Save(); }
             catch(Exception e) {
                 prefsHint.color=Controls.Tip;
-                prefsHint.text="界面设置保存失败，请检查配置目录权限。";
+                prefsHint.text=MenuText.T("模组设置保存失败，请检查配置目录权限。");
                 Debug.LogWarning("[OxygenOptional] Menu save: "+e);
                 return;
             }
@@ -135,6 +150,12 @@ namespace OxygenOptional {
                 }
                 resultsView.Forget(section==quality);
                 if(origin!=null) origin.Results.Forget(section==quality);
+            }
+            if(MenuText.UseEnglish(pending.Language)!=MenuText.English) {
+                // Construct the replacement first so any failed rebuild leaves the draft accessible.
+                BuildWindow(menu,menuFont,this);
+                Deactivate();
+                return;
             }
             preferences=pending;
             ClosePreferences();

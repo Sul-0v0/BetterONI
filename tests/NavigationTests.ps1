@@ -79,7 +79,7 @@ namespace NavigationTests {
                     Check(trimmed.Active.Name=="画面" && trimmed.Groups.Count==5,"empty quality tabs are skipped");
                     var general=quality.Active;
                     var generalKeys=new HashSet<string>{"FacadeDefaults","LockMaterials","BuildPinyin",
-                        "CopyRebuild","CopyFacade","FallingSand","BulkHideIcons",
+                        "CopyRebuild","CopyFacade","FallingSand","BulkHideIcons","NaturalTile","NaturalWall","NaturalTileKg","NaturalWallKg",
                         "EmptyBottles","PodGoals","LocateHijack","BuildFavorites","RememberToolFilters",
                         "DragKeepVisible","DragRoomArea","DragFontPercent","DragTextContrast","DragTextRGB","DragTintRGB",
                         "DragEdgePan","DragEdgeRange","DragEdgeSpeed"};

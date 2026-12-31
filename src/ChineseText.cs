@@ -7,12 +7,12 @@ namespace OxygenOptional {
     internal static class ChineseText {
         const string Log = "[OxygenOptional] Chinese text: ";
         const string Root = "STRINGS.";
+        static Harmony patcher;
 
         // Do not initialize the language or fonts here. Global.Awake does that after loading mods.
         internal static void Install(Harmony harmony) {
             try {
-                Entry.Attempt("Move This Here",delegate { HaulingLanguage.Install(harmony); });
-                if (LegacyLoaded()) return;
+                patcher=harmony;
                 var target=AccessTools.DeclaredMethod(typeof(Localization),"Initialize",Type.EmptyTypes);
                 if (target==null || !target.IsStatic || target.ReturnType!=typeof(void))
                     throw new MissingMethodException("Localization.Initialize()");
@@ -33,18 +33,25 @@ namespace OxygenOptional {
 
         static void AfterInitialize() {
             try {
+                string language=Localization.GetCurrentLanguageCode();
+                Entry.Attempt("mod text",delegate { ModLanguage.Apply(patcher,language); });
                 // A mod loaded after us may already own these translations.
-                if (!LegacyLoaded()) ApplyIfChinese();
+                if (!ModLanguage.Supported(language) || LegacyLoaded()) return;
+                if(language=="zh_klei") {
+                    if(Localization.GetSelectedLanguageType()!=Localization.SelectedLanguageType.Preinstalled) return;
+                    var locale=Localization.GetLocale();
+                    if(locale!=null && locale.Code=="zh") ApplyRules(ChineseRules.All,Log);
+                } else ApplyRules(new[]{
+                    new[]{"STRINGS.COLONY_ACHIEVEMENTS.ACTIVATEGEOTHERMALPLANT.STATUSITEMS.VENT.READY_TOOLTIP",
+                        "This geo vent is ready to recieve materials","This geo vent is ready to receive materials"},
+                    new[]{"STRINGS.UI.BUILDINGEFFECTS.TOOLTIPS.TRANSFORMER_OUTPUT_WIRE",
+                        "The <style=\"KKeyword\">Power</style> provided by the the small <style=\"KKeyword\">Output</style> will be limited to {0}.",
+                        "The <style=\"KKeyword\">Power</style> provided by the small <style=\"KKeyword\">Output</style> will be limited to {0}."}
+                },"[OxygenOptional] English text: ");
             } catch (Exception e) { UnityEngine.Debug.LogWarning(Log+"skipped. "+e.Message); }
         }
 
-        static void ApplyIfChinese() {
-            if (Localization.GetSelectedLanguageType()!=Localization.SelectedLanguageType.Preinstalled ||
-                Localization.GetCurrentLanguageCode()!="zh_klei") return;
-            var locale=Localization.GetLocale();
-            if (locale==null || locale.Code!="zh") return;
-
-            var rules=ChineseRules.All;
+        static void ApplyRules(string[][] rules,string log) {
             int applied=0, unmatched=0, rejected=0, errors=0;
             foreach (string[] rule in rules) {
                 try {
@@ -67,12 +74,13 @@ namespace OxygenOptional {
                         continue;
                     }
                     field.SetValue(null,new LocString(newText,key));
+                    ModLanguage.Registered(key,oldText,newText);
                     applied++;
                 } catch (Exception e) {
-                    if (++errors==1) UnityEngine.Debug.LogWarning(Log+"failed at "+rule[0]+". "+e.Message);
+                    if (++errors==1) UnityEngine.Debug.LogWarning(log+"failed at "+rule[0]+". "+e.Message);
                 }
             }
-            UnityEngine.Debug.Log(Log+"total="+rules.Length+" applied="+applied+" unmatched="+unmatched+
+            UnityEngine.Debug.Log(log+"total="+rules.Length+" applied="+applied+" unmatched="+unmatched+
                 " rejected="+rejected+" errors="+errors);
         }
 

@@ -48,6 +48,27 @@ namespace OxygenOptional
             Console.WriteLine("PASS defaults and all {0} override switches", Option.All.Length);
         }
 
+        static void TerrainAndRadiation()
+        {
+            var tile=Option.ByKey("NaturalTileKg");
+            var wall=Option.ByKey("NaturalWallKg");
+            var rate=Option.ByKey("RadiationThreshold");
+            var s=new Settings();
+            Check(tile.Stock==2000 && wall.Stock==250 && tile.Min==1 && wall.Max==5000,"terrain mass defaults");
+            Check(rate.IsQuality && rate.ExpansionOnly && rate.Stock==133 && rate.Min==133 &&
+                rate.Example==480 && rate.Max==1200,"radiation reaction range");
+            s.Set(tile,1250); s.Set(wall,137); s.Set(rate,480);
+            Store.Save(s);
+            var loaded=Store.Read(Store.FilePath);
+            Check(loaded.Same(s) && loaded.Get(tile)==1250 && loaded.Get(wall)==137 && loaded.Get(rate)==480,
+                "persist terrain and reaction presets");
+            Check(loaded.Get("NaturalTile")==0 && loaded.Get("NaturalWall")==0,"mass presets do not enable construction");
+            loaded.Set(tile,tile.Stock); loaded.Set(wall,wall.Stock); loaded.Set(rate,rate.Stock);
+            Store.Save(loaded);
+            Check(Store.Read(Store.FilePath).Count==0,"defaults remove preset keys");
+            Console.WriteLine("PASS independent saved terrain defaults and radiation reaction");
+        }
+
         static void Metadata()
         {
             string[] dataKeys = { "WheelW", "CoolingKDTU", "WireKW", "ReservoirKg", "BatteryKJ",
@@ -55,7 +76,7 @@ namespace OxygenOptional
             for (int i = 0; i < dataKeys.Length; i++)
             {
                 Option original = Option.All[i];
-                Check(original.Key == dataKeys[i] && !original.IsQuality && original.SectionTitle == "数值更改",
+                Check(original.Key == dataKeys[i] && !original.IsQuality && original.SectionTitle == "规则调整",
                     dataKeys[i] + " retains its index and section");
             }
             Option translation = Option.ByKey("TranslationFix");
@@ -627,6 +648,7 @@ namespace OxygenOptional
                 DragSettings();
                 PressureSettings();
                 ColonySettings();
+                TerrainAndRadiation();
             }
             finally { Thread.CurrentThread.CurrentCulture = original; }
         }

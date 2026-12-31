@@ -132,7 +132,7 @@ namespace OxygenOptional {
     internal sealed class Option {
         internal MachineField Field { get; private set; }
         Option For(MachineField field) { Field=field; return this; }
-        internal const string QualityTitle="生活质量", DataTitle="数值更改";
+        internal const string QualityTitle="生活质量", DataTitle="规则调整";
         internal readonly string Key, Category, Icon, Parameter, Help, Unit, Alt;
         internal readonly string BuildingId, BuildingTitle;
         // Every data item has a titled card, even when it has only one parameter.
@@ -395,7 +395,7 @@ namespace OxygenOptional {
             new Option("KeepJournals",BrainTank,"保留日志","启动仍需收集 25 本梦境日志，运行期间不再扣除",
                 0,1,0,1,1,"",isToggle:true),
 
-            new Option("TranslationFix",Categories.Text,"","翻译修正","修正建筑说明和操作提示，保留其他模组的译文。",
+            new Option("TranslationFix",Categories.Text,"","翻译修正","修正游戏与模组文字。简体中文下补译已适配的模组，英文下只校正英文。",
                 0,1,0,1,1,"",isToggle:true,isQuality:true),
 
             new Option("BasicWireKW",BasicWire,"负载上限","普通电线及同档电线桥的负载上限",
@@ -563,6 +563,10 @@ namespace OxygenOptional {
             Feature("CopyRebuild",Categories.General,"复制安排重建","从已安排重建的建筑复制设置时，对框选的同类建筑安排重建。"),
             new Option("CopyFacade",Categories.General,"","复制设置同步外观","复制设置时，同时应用来源建筑的外观蓝图。默认开启。",0,1,1,0,1,"",isToggle:true,isQuality:true),
             Feature("NaturalSeeds",Categories.Seeds,"自然植株","在耕牧菜单按植株蓝图安排野生种植。种子送达后直接种下，无需施工。"),
+            Feature("NaturalTile",Categories.General,"自然土块","在基地菜单选材铺设自然地形，完工后可挖掘。"),
+            TerrainMass("NaturalTileKg","自然土块默认质量",2000,1250),
+            Feature("NaturalWall",Categories.General,"自然背景墙","在基地菜单选材修补天然背景，保留前景空间。"),
+            TerrainMass("NaturalWallKg","自然背景墙默认质量",250,50),
             Feature("FallingSand",Categories.General,"坠落物补挖","复制人挖掘引发沙、雪等坠落时，按原优先级在落点补挖。"),
             Feature("NeuralVacillator","复制人","神经振荡选择","振荡完成后暂停游戏，可指定或随机获得新特质，确认后恢复原状态。"),
             Feature("BulkHideIcons",Categories.General,"批量隐藏图标","同时使用批量操作工具和隐藏图标模组时增加隐藏操作。"),
@@ -573,6 +577,8 @@ namespace OxygenOptional {
             new Option("SuitReturnSeconds","复制人","SuitLocker","空闲时归还气压服","开启「空闲时就近走动」后按游戏时间计时。设为 0 秒可取消等待。",
                 0,60,6,15,1,"秒",isQuality:true,parameter:"空闲等待时间"),
             Feature("PillAnimation","复制人","修正服药动画","服用药丸时使用一次连续的服药动作。"),
+            new Option("RadiationThreshold",Categories.Duplicants,"","辐射接触反应","吸收速率达到阈值时才做出不适动作。原版 133 拉德/周期。",
+                133,1200,133,480,1,"Rad",expansionOnly:true,isQuality:true,parameter:"不适动作触发阈值"),
             Feature("PodGoals",Categories.General,"打印舱目标列表","固定目标列表高度，滚动查看全部目标和进度。"),
             Feature("RenameWorld","航天","星球改名","为已发现的星球设置名称，随当前存档保存。"),
             Feature("DietScroll","复制人","饮食表保持滚动位置","刷新饮食表后尽量保持原来的食物列。"),
@@ -652,6 +658,12 @@ namespace OxygenOptional {
             Spring(SpringVolcano,"molten_niobium","铌火山",150),
             Spring(SpringVolcano,"molten_cobalt","钴火山",150)
         );
+        static Option TerrainMass(string key,string title,int initial,int sample) {
+            return new Option(key,Categories.General,"","自然建造","局内改值保留至退出游戏。",
+                1,5000,initial,sample,1,"kg",isQuality:true,parameter:title,
+                stops:new[]{1,50,250,500,1000,2000,3000,5000},
+                dragStep:n=>n<=50?1:n<=500?5:n<=1000?10:25);
+        }
         static Option Feature(string key,string category,string title,string help) {
             return new Option(key,category,"",title,help,0,1,0,1,1,"",isToggle:true,isQuality:true);
         }

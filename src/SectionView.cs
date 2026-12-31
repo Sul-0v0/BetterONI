@@ -132,25 +132,18 @@ namespace OxygenOptional {
             }
             // The track represents on/off. Label color represents a change from the default.
             internal void Set(bool on,Color ink,string text=null) {
-                label.text=text??caption??(on?"已开启":"已关闭");
+                label.text=MenuText.T(text??caption??(on?"已开启":"已关闭"));
                 label.color=ink;
                 knob.anchoredPosition=new Vector2(knobLeft+(on?26:0),knob.anchoredPosition.y);
                 track.color=on?Controls.Mint:Controls.Neutral;
             }
             internal void Mixed(string text,Color ink) {
-                label.text=text;
+                label.text=MenuText.T(text);
                 label.color=ink;
                 knob.anchoredPosition=new Vector2(knobLeft+13,knob.anchoredPosition.y);
                 track.color=Controls.Neutral;
             }
         }
 
-        // Short excerpts let players judge the correction without changing their language.
-        internal static readonly string[][] Samples={
-            new[]{"二氧化碳泉","滚烫的液态二氧化碳","低温的液态二氧化碳"},
-            new[]{"蓄电池","电力泄漏","电池自放电"},
-            new[]{"沙盒笔刷","噪声A","噪声 A · 疏密"},
-            new[]{"接合板说明","高负荷电线","高负荷导线"}
-        };
     }
 }

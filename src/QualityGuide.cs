@@ -29,6 +29,8 @@ namespace OxygenOptional {
         internal void Show(string key,Settings draft,System.Action<int,int> applyLight) {
             Close();
             if(key=="Light") Light(draft,applyLight);
+            else if(key=="Terrain") TerrainExample();
+            else if(key=="Radiation") RadiationExample(draft);
             else if(key=="Drag") DragDetails();
             else if(key=="LiquidAppearance") CompareLiquids();
             else if(key=="StationOrders") Orders();
@@ -38,8 +40,8 @@ namespace OxygenOptional {
 
         void CompareLiquids() {
             var root=Dialog("液体外观",425,"拖动滑块比较历史实机截图，实际效果以游戏画面为准。");
-            Caption(root,"往期版本",17,55,300,32,16,Controls.Success,true);
-            Caption(root,"最新版本",337,55,300,32,16,Controls.Title,true,TextAlignmentOptions.Right);
+            Caption(root,"U58 外观",17,55,300,32,16,Controls.Success,true);
+            Caption(root,"当前外观",337,55,300,32,16,Controls.Title,true,TextAlignmentOptions.Right);
             root.gameObject.AddComponent<LiquidReference>().Build(root);
             Caption(root,"熔融铌",17,279,155,30,15,Controls.Light,true,Center);
             Caption(root,"原油",172,279,155,30,15,Controls.Light,true,Center);
@@ -58,7 +60,7 @@ namespace OxygenOptional {
             Caption(root,"梯子、种植箱等普通设备所在的格子照算。遇到迷雾时只统计已探明的部分。",19,436,616,25,15,Controls.Label);
             Caption(root,"跨房间时显示框内合计。房间是否封闭、能否认定为畜舍或农场，请看房间概览。",19,461,616,25,15,Controls.Label);
             Caption(root,"外观和移镜",19,491,616,24,17,Controls.Title,true);
-            Caption(root,"尺寸文字默认跟随选框变色。锁定后默认白色，也可用色块或六位色码指定文字颜色。",19,515,616,24,15,Controls.Label);
+            Caption(root,"尺寸文字默认随选框变色。锁定后可单独选色或输入六位色码，默认白色。",19,515,616,24,15,Controls.Label);
             Caption(root,"开启贴边自动移镜后，拖得越靠近边缘，镜头移动越快。移回画面内就停。",19,539,616,24,15,Controls.Label);
         }
 
@@ -83,7 +85,9 @@ namespace OxygenOptional {
             root.anchoredPosition=Vector2.zero;
             root.GetComponent<Image>().raycastTarget=true;
             Controls.Box(root,"Header",3,3,Width-6,46,Controls.Heading);
-            ui.Text(root,details?title+" · 详细说明":title+"示意",18,2,546,46,18,Controls.Title,true);
+            string heading=MenuText.English?MenuText.T(title)+(details?" · Details":" · Example"):
+                (details?title+" · 详细说明":title+"示意");
+            ui.Text(root,heading,18,2,407,46,18,Controls.Title,true);
             ui.Button(root,"CloseGuide","×",606,9,34,33,Controls.Neutral,Close,25);
             return root;
         }
@@ -91,8 +95,9 @@ namespace OxygenOptional {
             root.sizeDelta=new Vector2(Width,height);
             Controls.Box(root,"Footer",3,height-60,Width-6,57,Controls.Dialog);
             Controls.Line(root,Width/2,height-60,Width-6,2,0,Controls.Black);
-            if(hint.Length>0) Caption(root,hint,18,height-56,apply?414:512,49,14,Controls.Light);
-            ui.Button(root,"DismissGuide","关闭",apply?444:542,height-49,94,36,Controls.Neutral,Close);
+            if(hint.Length>0)
+                Caption(root,hint,18,height-56,apply?414:512,49,14,Controls.Light).textWrappingMode=TextWrappingModes.Normal;
+            ui.Button(root,"DismissGuide",MenuText.English?"Close":"关闭",apply?444:542,height-49,94,36,Controls.Neutral,Close);
         }
         TextMeshProUGUI Caption(Transform p,string text,int x,int y,int w,int h,int size,Color color,
                 bool bold=false,TextAlignmentOptions align=TextAlignmentOptions.Left) {
@@ -114,7 +119,10 @@ namespace OxygenOptional {
         }
         void Light(Settings draft,System.Action<int,int> apply) {
             int night=draft.Get("NightLightPercent"),glare=draft.Get("LampGlarePercent");
-            if(night==0 && glare==0) { night=50; glare=70; }
+            if(night==0 && glare==0) {
+                night=Option.ByKey("NightLightPercent").Example;
+                glare=Option.ByKey("LampGlarePercent").Example;
+            }
             var root=Dialog("光线修改",460,"滑块在同一房间的实机截图之间渐变。照明范围和勒克斯值不变。",true);
             ui.Text(root,"原版夜晚",14,51,308,38,15,Controls.Light,true,Center);
             ui.Text(root,"调整后",332,51,308,38,15,Controls.Success,true,Center);
@@ -172,7 +180,7 @@ namespace OxygenOptional {
         }
 
         void Orders() {
-            var root=Dialog("微芯片与微肥",628,"下方是站点的实机配方。切换上方示例只演示订单与库存计算，不会实际下单。");
+            var root=Dialog("微芯片与微肥",628,"切换产品和生产方式，查看订单与可用库存的计算。示例不会实际下单。");
             var chipImage=Photo(root,"StationChip",18,326,618,230);
             var farmImage=Photo(root,"StationFarm",18,326,618,230);
             bool farm=false,continuous=false;
@@ -195,7 +203,7 @@ namespace OxygenOptional {
             var finite=ui.Button(root,"Finite","生产 5 枚",421,139,96,36,Controls.Rose,delegate { continuous=false; refresh(); },15);
             var repeat=ui.Button(root,"Continuous","持续生产",524,139,96,36,Controls.Neutral,delegate { continuous=true; refresh(); },15);
             var batch=finite.GetComponentInChildren<TMP_Text>();
-            var description=ui.Text(root,"",32,184,586,28,15,Controls.Light);
+            var description=Caption(root,"",32,184,586,28,15,Controls.Light);
             Controls.Box(root,"Inventory",18,234,618,80,Controls.Inset);
             var amounts=new TMP_Text[3];
             var captions=new[]{"可达库存","已预留","可用库存"};
@@ -214,35 +222,18 @@ namespace OxygenOptional {
                 products[1].gameObject.SetActive(farm);
                 chipImage.SetActive(!farm);
                 farmImage.SetActive(farm);
-                string unit=farm?" 份":" 枚",item=farm?"微肥":"微芯片";
-                station.text=farm?"农业站":"电控站";
-                product.text=item+"订单";
-                batch.text="生产 5"+unit;
-                description.text=continuous?"有原料时持续制作，订单设为 0 可停止。":"下单后制作 5"+unit+item+"，完成后自动停止。";
+                string unit=MenuText.English?"":farm?" 份":" 枚";
+                station.text=MenuText.T(farm?"农业站":"电控站");
+                product.text=MenuText.T(farm?"微肥订单":"微芯片订单");
+                batch.text=MenuText.T(farm?"生产 5 份":"生产 5 枚");
+                description.text=MenuText.T(continuous?"有原料时持续制作，订单设为 0 可停止。":
+                    farm?"制作 5 份微肥后自动停止。":"制作 5 枚微芯片后自动停止。");
                 int total=farm?8:10,reserved=farm?2:3;
                 amounts[0].text=total+unit;
                 amounts[1].text=reserved+unit;
                 amounts[2].text=(total-reserved)+unit;
             };
             refresh();
-        }
-        void TextSamples() {
-            var samples=SectionView.Samples;
-            int y=96+samples.Length*43;
-            var root=Dialog("显示与文字",y+179,"合并卡片保留件数，按实际重量合计。单件重量不同时会标明「单重不一」。");
-            ui.Text(root,"条目",28,54,130,39,15,Controls.Secondary,true);
-            ui.Text(root,"原版译文",172,54,200,39,15,Controls.Secondary,true);
-            ui.Text(root,"修正后",434,54,190,39,15,Controls.Success,true);
-            for(int i=0;i<samples.Length;i++) {
-                int top=96+43*i;
-                Controls.Line(root,327,top,616,1,0,Controls.Divider);
-                Caption(root,samples[i][0],28,top,138,43,16,Controls.Light,true);
-                Caption(root,samples[i][1],172,top,200,43,16,Controls.Light);
-                QualityIcons.Arrow(root,395,top+21,20,Controls.Secondary);
-                Caption(root,samples[i][2],434,top,190,43,16,Controls.Success,true);
-            }
-            Caption(root,"按件物品显示重量",18,y+4,618,32,16,Controls.Title,true);
-            Photo(root,"Text",18,y+43,618,61);
         }
 
         sealed class Example {
@@ -266,6 +257,8 @@ namespace OxygenOptional {
         }
         TextMeshProUGUI StepText(Transform row,string text,int left,int width,int size,Color color,bool bold) {
             var label=ui.Text(row,text,left,0,width,0,size,color,bold,TextAlignmentOptions.MidlineLeft);
+            label.enableAutoSizing=false;
+            label.overflowMode=TextOverflowModes.Overflow;
             label.textWrappingMode=TextWrappingModes.Normal;
             label.rectTransform.sizeDelta=new Vector2(width,Mathf.Ceil(label.preferredHeight));
             return label;
@@ -342,7 +335,7 @@ namespace OxygenOptional {
         }
         void SpeciesExample() {
             var root=Dialog("小动物传感器物种筛选",657,"默认全选，按原版规则计数。全部取消后计 0，勾选最上方一项可恢复全选。",details:true);
-            Caption(root,"选中传感器，在侧栏展开「小动物」或「小动物蛋」，分别勾选成体、幼体和蛋。",18,55,618,34,16,Controls.Title);
+            Caption(root,"选中传感器，展开「小动物」或「小动物蛋」，分别勾选成体、幼体和蛋。",18,55,618,34,16,Controls.Title);
             Caption(root,"只选好吃哈奇成体 · 2 只",18,91,302,34,17,Controls.Label,true,Center);
             Caption(root,"只选好吃哈奇蛋 · 1 枚",334,91,302,34,17,Controls.Label,true,Center);
             Photo(root,"Species",34,131,271,455);
@@ -389,7 +382,7 @@ namespace OxygenOptional {
                     new Example("CopyRebuild","安排重建","给一段梯子安排换料重建后复制","其他梯子也按相同材料安排重建"));
                 break;
             case "BuildPinyin":
-                Steps("建造模糊搜索","在建造菜单的搜索框中输入别名、英文、拼音或拼音首字母。",275,
+                Steps("建造模糊搜索","简体中文游戏中，可在建造菜单输入别名、英文、拼音或拼音首字母。",275,
                     new[]{"BuildPinyin","BuildAlias"},
                     new Example(key,"拼音首字母","输入 zndc","找到智能蓄电池"),
                     new Example(key,"常用别名","输入玻璃砖","找到窗户砖"));
@@ -403,7 +396,7 @@ namespace OxygenOptional {
                 bool particle=Entry.Available(Option.ByKey("ParticleInjury"));
                 Steps("通知与警报","关闭小动物饥饿提醒后，复制人的饥饿警报照常显示。",264,
                     particle?new[]{"Hunger","Notify"}:new[]{"Hunger"},
-                    new Example("CritterHunger","关闭小动物饥饿提醒","小动物即将饿死","保留饥饿状态，省去左侧通知"),
+                    new Example("CritterHunger","小动物饥饿提醒","选择「仅留状态」","保留饥饿状态，省去左侧通知"),
                     particle?new Example("ParticleInjury","高能粒子击伤提醒","同一人 8 秒内多次被击伤","合并提醒，点击可定位受伤者"):null);
                 break;
             case "Idle":
@@ -411,7 +404,7 @@ namespace OxygenOptional {
                     new[]{"Idle"},
                     new Example("NearIdle","就近走动","复制人暂时没有工作","优先在附近舒适的位置走动"),
                     new Example("SuitReturnSeconds","空闲时归还气压服","穿着气压服，暂无新任务",
-                        "按设定时长在附近等待新任务，\n而不是反复跑回家归还气压服"));
+                        "在附近等待设定的游戏秒数，\n仍无新任务再归还气压服"));
                 break;
             case "Space":
                 Steps("星图显示","新名称保存在当前存档中，最多可输入 24 个字符。",220,

@@ -264,7 +264,7 @@ Assert-SearchResults '自然方块 默认掉落' MiningPercent
 Assert-SearchResults '无损开采' MiningPercent
 Assert-SearchResults '梦境日志' KeepJournals,DreamGasType,DreamGasRateG,DreamJournalsPerCycle,NoDreamGas
 Assert-SearchResults '生活质量' $qualityKeys
-$buildKeys='FacadeDefaults','LockMaterials','BuildPinyin','CopyRebuild','CopyFacade','FallingSand','BulkHideIcons'
+$buildKeys='FacadeDefaults','LockMaterials','BuildPinyin','CopyRebuild','CopyFacade','NaturalTile','NaturalTileKg','NaturalWall','NaturalWallKg','FallingSand','BulkHideIcons'
 $dragKeys='DragKeepVisible','DragRoomArea','DragFontPercent','DragTextContrast','DragTextRGB','DragTintRGB','DragEdgePan','DragEdgeRange','DragEdgeSpeed'
 $generalKeys=$buildKeys+@('PodGoals','EmptyBottles','LocateHijack')+$dragKeys+@('BuildFavorites','RememberToolFilters')
 Assert-SearchResults '生活质量 通用' $generalKeys
@@ -335,6 +335,11 @@ Assert-SearchResults '神经震荡器' NeuralVacillator
 Assert-SearchResults '落沙' FallingSand
 Assert-SearchResults 'Falling Sand' FallingSand
 Assert-SearchResults '数值更改' $dataKeys
+Assert-SearchResults '规则调整' $dataKeys
+Assert-SearchResults '自然土块' NaturalTile,NaturalTileKg
+Assert-SearchResults '自然背景墙' NaturalWall,NaturalWallKg
+Assert-SearchResults '建造质量' NaturalTileKg,NaturalWallKg
+Assert-SearchResults '辐射接触反应' RadiationThreshold
 Assert-SearchResults '文本与界面'
 Assert-SearchResults '总重' RefrigeratorKg,RationBoxKg,SolidConduitInboxKg,SolidConduitOutboxKg,ItemWeights
 Assert-SearchResults '每个' DreamJournalsPerCycle,ItemWeights
@@ -395,7 +400,7 @@ foreach($q in 'chongjian','chong jian','fu zhi chong jian','fuzhianpaichongjian'
     Assert-SearchResults $q CopyRebuild
 }
 Assert-SearchResults 'zhongjian'
-Assert-SearchResults 'zhongliang' ItemWeights
+Assert-SearchResults 'zhongliang' ItemWeights,NaturalTileKg,NaturalWallKg
 Assert-SearchResults '文字与重量' TranslationFix,ItemWeights
 Assert-SearchResults '显示与文字' TranslationFix,ItemWeights
 Assert-SearchResults '按件显示重量' ItemWeights
@@ -422,7 +427,7 @@ foreach($q in '玻璃砖','bolizhuan','window tile','drywall'){
     Assert-SearchResults $q BuildPinyin
 }
 foreach($q in '背景墙','bei jing qiang'){
-    Assert-SearchResults $q BuildPinyin,RememberToolFilters
+    Assert-SearchResults $q BuildPinyin,NaturalWall,NaturalWallKg,RememberToolFilters
 }
 foreach($q in 'zhinengdc','zhinengdianci','Smart　Battery'){
     Assert-SearchResults $q SmartBatteryKJ,SmartBatteryLossJPerCycle
@@ -461,7 +466,7 @@ try {
     Assert-SearchResults '生活质量 翻译' TranslationFix
     Assert-SearchResults '翻译修正' TranslationFix
     Assert-SearchResults '建造偏好' BuildFavorites,LockMaterials,FacadeDefaults
-    Assert-SearchResults '背景墙' RememberToolFilters,BuildPinyin
+    Assert-SearchResults '背景墙' RememberToolFilters,NaturalWallKg,NaturalWall,BuildPinyin
     Assert-SearchResults '信号' LoaderRedStop,CritterSpecies,LiquidSensorMaxKg,GasSensorMaxKg
     Assert-SearchResults '间歇泉 低温' GeyserKg_slush_salt_water,GeyserKg_slush_water,GeyserKg_chlorine_gas_cool,GeyserKg_steam
 }

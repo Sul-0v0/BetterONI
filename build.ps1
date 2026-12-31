@@ -13,6 +13,9 @@ $icons='BrandIcon','QualityIcon','DataIcon','LiquidLatest','LiquidClassic' | For
 $icons+=Get-ChildItem -LiteralPath "$PSScriptRoot\assets\Colony" -File -Filter 'Guide*' |
     Where-Object { $_.Extension -in '.png','.jpg' } | Sort-Object Name |
     ForEach-Object { "/resource:$($_.FullName),OxygenOptional.$($_.Name)" }
+foreach($name in 'Sandstone','Granite','SandstoneIcon','GraniteIcon'){
+    $icons+="/resource:$PSScriptRoot\assets\Terrain\$name.png,OxygenOptional.Terrain.$name.png"
+}
 if ($Preview -and $QualityTest) {throw 'Choose one output directory.'}
 $outDir = if ($Q43) { "$PSScriptRoot\work\q43\package\OxygenOptional" } elseif ($LiquidLab) { "$PSScriptRoot\work\liquid\lab\OxygenOptional" } elseif ($Preview) { "$PSScriptRoot\work\preview-build" } elseif ($QualityTest) {
     "$PSScriptRoot\work\quality\package\OxygenOptional"

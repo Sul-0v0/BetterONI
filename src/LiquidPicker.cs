@@ -57,7 +57,7 @@ namespace OxygenOptional {
             ui.Text(root,"液体外观",20,1,230,48,19,Controls.Title,true);
             totals=ui.Text(root,"",244,1,429,48,15,Controls.Label,false,TextAlignmentOptions.Right);
             query=ui.Search(root,20,66,228);
-            ((TMP_Text)query.placeholder).text="名称、拼音或元素 ID";
+            ((TMP_Text)query.placeholder).text=MenuText.T("名称、拼音或元素 ID");
             clear=ui.Button(root,"Clear","×",218,68,28,28,Controls.Inset,delegate { query.text=""; },18);
             query.onValueChanged.AddListener(delegate { page=0; Render(); });
             string[] labels={"全部","已调整","未调整"};
@@ -104,7 +104,7 @@ namespace OxygenOptional {
                 string id=e.tag.Name;
                 if(!ids.Add(id)) continue;
                 string name=String.IsNullOrEmpty(e.name)?id:Regex.Replace(e.name,"<[^>]+>","");
-                all.Add(new Liquid(id,name));
+                all.Add(new Liquid(id,MenuText.Liquid(id,name)));
             }
             choices.IntersectWith(ids);
             all.Sort(delegate(Liquid a,Liquid b) {
@@ -148,11 +148,11 @@ namespace OxygenOptional {
             reset.interactable=selected>0;
             legacyAll.interactable=selected<visible.Count;
             bool narrowed=filter!=Filter.All || term.Length!=0;
-            scope.text=(narrowed?"仅筛选出的 ":"全部 ")+visible.Count+" 种";
+            scope.text=MenuText.T((narrowed?"仅筛选出的 ":"全部 ")+visible.Count+" 种");
             scope.color=narrowed?Controls.Tip:Controls.Light;
-            totals.text="已选 U58 "+choices.Count+" 种   ·   当前列表 "+visible.Count+" / "+all.Count+" 种";
-            empty.text=visible.Count>0?"":filter==Filter.Adjusted && choices.Count==0?
-                "所有液体均跟随最新。":"没有匹配的液体，请修改关键词或筛选条件。";
+            totals.text=MenuText.T("已选 U58 "+choices.Count+" 种   ·   当前列表 "+visible.Count+" / "+all.Count+" 种");
+            empty.text=MenuText.T(visible.Count>0?"":filter==Filter.Adjusted && choices.Count==0?
+                "所有液体均跟随最新。":"没有匹配的液体，请修改关键词或筛选条件。");
             for(int i=0;i<PageSize;i++) {
                 var row=lines[i]; int k=page*PageSize+i;
                 row.Root.gameObject.SetActive(k<visible.Count);

@@ -38,6 +38,11 @@
 !/assets/Colony/DataIcon.svg
 !/assets/Colony/QualityIcon.svg
 !/assets/Colony/DrawIcons.ps1
+!/assets/Terrain/
+/assets/Terrain/*
+!/assets/Terrain/*.png
+!/assets/Terrain/Bake.cjs
+!/assets/Terrain/Paths.js
 !/package/
 /package/*
 !/package/OxygenOptional/
@@ -61,6 +66,12 @@
 /tests/performance/*
 !/tests/performance/*.cs
 !/tests/performance/*.ps1
+!/tests/terrain17/
+!/tests/terrainArt/
+!/tests/radiation17/
+!/tests/translation17/
+!/tests/menu17/
+!/tests/language/
 !/work/
 /work/*
 !/work/CatalogSource.ps1

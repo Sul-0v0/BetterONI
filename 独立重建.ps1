@@ -14,9 +14,10 @@ Push-Location -LiteralPath $PSScriptRoot
 try {
     & ./build.ps1 -Game $gameDir
     # Use a separate process for each test to keep game assembly loads independent.
-    foreach ($suite in 'SettingsTests','InteractionTests','NavigationTests','SearchTests','MiningTests') {
+    foreach ($suite in 'SettingsTests','InteractionTests','NavigationTests','SearchTests','MiningTests','menu17/Check',
+                        'terrainArt/Check','radiation17/Check','translation17/Check','terrain17/Check') {
         $params = @('-NoProfile','-File',"./tests/$suite.ps1")
-        if ($suite -in 'SettingsTests','InteractionTests','MiningTests') {
+        if ($suite -in 'SettingsTests','InteractionTests','MiningTests','radiation17/Check','translation17/Check','terrain17/Check') {
             $params += @('-Game',$gameDir)
         }
         & pwsh @params

@@ -185,6 +185,11 @@ namespace OxygenOptional {
             { "SmartBatteryKJ", "储能 储电量" },
             { "MiningPercent", "采矿 挖矿 资源 按原方块质量计算 100% 即无损开采 原质量" },
             { "JoyPercent", "士气" },
+            { "NaturalTile", "自然建造 天然方块 自然砖 Natural Construction Tile" },
+            { "NaturalWall", "自然建造 天然背景墙 Natural Construction Backwall" },
+            { "NaturalTileKg", "自然建造 土块质量 土块重量 建造质量 Natural Tile Mass" },
+            { "NaturalWallKg", "自然建造 背景墙质量 背景墙重量 建造质量 Natural Backwall Mass" },
+            { "RadiationThreshold", "辐射接触反应 辐射表情 辐射动作 拉德 Radiation Exposure Rads" },
             { "TranslationFix", "显示与文字 翻译修正 汉化 简体中文修正 译文 小纸箱 Move This Here 地质调谐仪 食盐 公用餐桌" }
         };
 
@@ -198,6 +203,7 @@ namespace OxygenOptional {
             return new SearchWords(name,english,Alias(id),id);
         }
         static readonly Dictionary<Option,SearchWords> memo=new Dictionary<Option,SearchWords>();
+        internal static Dictionary<Option,string> EnglishLabels { get; set; }
         internal static List<int> Find(string query) {
             return FindIn(Option.All,query);
         }
@@ -215,6 +221,10 @@ namespace OxygenOptional {
                 }
                 bool matches=true;
                 foreach(string term in terms) {
+                    string english;
+                    if(!o.IsQuality && term=="数值更改") continue;
+                    if(EnglishLabels!=null && term.Length>=2 && !Units.Contains(term) &&
+                       EnglishLabels.TryGetValue(o,out english) && Has(english,term)) continue;
                     if(term=="文字与重量" && o.Key=="TranslationFix") continue;
                     if(Has(o.Parameter,term) || (o.BuildingTitle!=null && Has(o.BuildingTitle+o.Parameter,term)) ||
                        Has(o.Category,term) || Has(o.SectionTitle,term) || Has(o.Help,term) ||

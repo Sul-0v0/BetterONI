@@ -58,7 +58,7 @@ namespace OxygenOptional {
         }
         internal void Show(int current,System.Action<int> action) {
             selected=action;
-            currentGas.text="当前选择   "+Option.GasName(current);
+            currentGas.text=MenuText.T("当前选择   "+Option.GasName(current));
             foreach(var item in choices)
                 item.Value.targetGraphic.color=item.Key==current?Controls.Mint:Controls.Neutral;
             overlay.SetAsLastSibling();

@@ -66,15 +66,15 @@ namespace OxygenOptional {
             ShowChoices();
         }
         void ShowChoices() {
-            title.text="恢复默认设置";
-            body.text="请选择还原范围，下一步确认后才会修改。";
+            title.text=MenuText.T("恢复默认设置");
+            body.text=MenuText.T("请选择还原范围，下一步确认后才会修改。");
             detail.text=note.text="";
-            stay.text="继续编辑";
+            stay.text=MenuText.T("继续编辑");
             bool hasCategory=currentCategory!=null;
             if(hasCategory) {
                 var label=choices[0].GetComponentInChildren<TextMeshProUGUI>(true);
                 label.richText=true;
-                label.text="当前分类：<color=#72E399>"+currentCategory+"</color>";
+                label.text=MenuText.T("当前分类：<color=#72E399>"+currentCategory+"</color>");
             }
             for(int i=0;i<choices.Length;i++) choices[i].gameObject.SetActive(i!=0 || hasCategory);
             var all=(RectTransform)choices[3].transform;
@@ -88,31 +88,32 @@ namespace OxygenOptional {
             var apply=resetScope;
             string scope=section.HasValue?"「"+(section.Value?Option.QualityTitle:Option.DataTitle)+"」":"两个板块";
             if(category!=null) scope+="下的「"+category+"」分类";
-            title.text="确认恢复默认设置？";
-            body.text="将"+scope+"中的设置恢复为默认值。";
-            detail.text="仅修改本次草稿，点击「保存设置」后才会保存。";
-            note.text="所选范围内如有隐藏的扩展包设置，也会一并还原。";
-            stay.text="返回选择";
-            accept.text="确认还原";
+            title.text=MenuText.T("确认恢复默认设置？");
+            body.text=MenuText.T("将"+scope+"中的设置恢复为默认值。");
+            detail.text=MenuText.T("仅修改本次草稿，点击「保存设置」后才会保存。");
+            note.text=MenuText.T("所选范围内如有隐藏的扩展包设置，也会一并还原。");
+            stay.text=MenuText.T("返回选择");
+            accept.text=MenuText.T("确认还原");
             Show(delegate { apply(section,category); });
         }
         internal void ShowUndo(int count,System.Action undo) {
-            title.text="撤销本次修改？";
-            body.text=count>0?"将放弃 "+count+" 项未保存的修改，恢复到上次保存的设置。":
-                "将放弃未保存的输入，恢复到上次保存的设置。";
-            detail.text="此操作同时影响生活质量和数值更改两个板块。";
-            note.text="切换分类或使用筛选时，未显示的修改也会撤销。";
-            stay.text="继续编辑";
-            accept.text="确认撤销";
+            title.text=MenuText.T("撤销本次修改？");
+            body.text=MenuText.T(count>0?"将放弃 "+count+" 项未保存的修改，恢复到上次保存的设置。":
+                "将放弃未保存的输入，恢复到上次保存的设置。");
+            if(MenuText.English && count==1) body.text="Discard this change and restore your saved settings?";
+            detail.text=MenuText.T("此操作同时影响生活质量和规则调整两个板块。");
+            note.text=MenuText.T("切换分类或使用筛选时，未显示的修改也会撤销。");
+            stay.text=MenuText.T("继续编辑");
+            accept.text=MenuText.T("确认撤销");
             Show(undo);
         }
         internal void ShowClose(System.Action discard) {
-            title.text="尚未保存";
-            body.text="确定要放弃所有未保存的修改并关闭设置吗？";
-            detail.text="选择「继续编辑」可返回设置，保留本次修改。";
-            note.text="已保存的设置不受影响。";
-            stay.text="继续编辑";
-            accept.text="放弃并关闭";
+            title.text=MenuText.T("尚未保存");
+            body.text=MenuText.T("确定要放弃所有未保存的修改并关闭设置吗？");
+            detail.text=MenuText.T("选择「继续编辑」可返回设置，保留本次修改。");
+            note.text=MenuText.T("已保存的设置不受影响。");
+            stay.text=MenuText.T("继续编辑");
+            accept.text=MenuText.T("放弃并关闭");
             Show(discard);
         }
         void Show(System.Action apply) {

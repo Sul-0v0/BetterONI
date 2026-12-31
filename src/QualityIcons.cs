@@ -256,6 +256,17 @@ namespace OxygenOptional {
                 case "NaturalSeeds": id="PrickleFlower";fallback="PrickleFlowerSeed";badge="ui_icon_wildness";
                     bg=Controls.Success;ink=Controls.Black;break;
                 case "FallingSand": id="Sand";fallback="icon_action_dig";badge="icon_action_dig";break;
+                case "Terrain": case "NaturalTile": case "NaturalTileKg":
+                case "NaturalWall": case "NaturalWallKg":
+                    bool wall=key=="NaturalWall" || key=="NaturalWallKg";
+                    var terrain=NaturalTerrainArt.Icon(wall);
+                    if(terrain!=null) {
+                        Draw(p,terrain,size*.5f,size*.5f,size-8,Color.white,false);
+                        return;
+                    }
+                    id=wall?"Granite":"SandStone";fallback=wall?"ExteriorWall":"Tile";
+                    break;
+                case "Radiation": case "RadiationThreshold": id="icon_category_radiation";fallback="RadiationSensor";break;
                 case "NeuralVacillator": id="GeneShuffler";fallback="GeneShufflerRecharge";break;
                 case "AutoCompost": id="Compost";fallback="action_compost";break;
                 case "Build": id="icon_archetype_build";fallback="icon_errand_build";break;

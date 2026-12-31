@@ -1,42 +1,63 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
-using System.Reflection.Emit;
 
 namespace OxygenOptional {
     internal static class HaulingLanguage {
-        static readonly Dictionary<string,string> labels=new Dictionary<string,string> {
-            {"Enable Auto-Drop","开启满载自动移除"},
-            {"Disable Auto-Drop","关闭满载自动移除"},
-            {"When enabled, automatically remove hauling point and drop items when storage is full","装满后自动移除搬运点，把物品留在原地。"},
-            {"Cancel automatic emptying when full","装满后保留搬运点，等待手动移除。"},
-            {"Enable Auto-Spill","开启移除时释放气液"},
-            {"Disable Auto-Spill","关闭移除时释放气液"},
-            {"When enabled, automatically spill liquids and gasses instead of dropping bottles when hauling point is removed","移除搬运点时，将瓶内的液体和气体直接释放到环境中。"},
-            {"Drop bottles of liquids and gasses rather than spilling into the world","移除搬运点时保留瓶装液体和气体。"},
-            {"Remove","移除搬运点"},
-            {"Remove this hauling point and drop all items here","移除此搬运点，将物品留在原地。"},
-            {"Maximum Capacity","最大容量"},
-            {"Maximum mass to bring to this Hauling Point","要搬到此处的物品总质量上限"}
-        };
-        internal static void Install(Harmony h) {
-            foreach(string type in new[]{"MoveThisHere.HaulingPoint","MoveThisHere.DeconstructableHaulingPoint"}) {
-                var t=AccessTools.TypeByName(type);
-                if(t==null) continue;
-                foreach(var m in AccessTools.GetDeclaredMethods(t))
-                    if(m.Name=="OnRefreshUserMenu" || m.Name=="GetSliderTooltip" || m.Name=="get_SliderTitleKey")
-                        h.Patch(m,transpiler:new HarmonyMethod(typeof(HaulingLanguage),"Translate"){priority=Priority.Last});
-            }
+        const string Key="STRINGS.BUILDINGS.PREFABS.HAULINGPOINT.";
+        const string Description="Relocate selected items here, then deconstruct to drop them on the ground.";
+        const string Effect="A temporary designation to bring items to a specific place.";
+
+        // The source verbs say what a click will do, so "Enable" means currently OFF.
+        internal static Dictionary<string,string> Actions(bool zh) {
+            string drop=zh?"满载自动移除：":"Auto-Drop: ",spill=zh?"移除时释放气液：":"Auto-Spill: ";
+            return new Dictionary<string,string> {
+                {"Enable Auto-Drop",drop+ModLanguage.State(zh,false)},
+                {"Disable Auto-Drop",drop+ModLanguage.State(zh,true)},
+                {"Enable Auto-Spill",spill+ModLanguage.State(zh,false)},
+                {"Disable Auto-Spill",spill+ModLanguage.State(zh,true)},
+                {"When enabled, automatically remove hauling point and drop items when storage is full",
+                    zh?"点击开启。装满后自动移除小纸箱，将物品留在原地。":"Click to remove the Hauling Point automatically when full and leave the items here."},
+                {"Cancel automatic emptying when full",
+                    zh?"点击关闭。装满后保留小纸箱，等待手动移除。":"Click to keep the Hauling Point in place when full."},
+                {"When enabled, automatically spill liquids and gasses instead of dropping bottles when hauling point is removed",
+                    zh?"点击开启。移除小纸箱时，将瓶内的液体和气体释放到环境中。":"Click to release liquids and gases when the Hauling Point is removed."},
+                {"Drop bottles of liquids and gasses rather than spilling into the world",
+                    zh?"点击关闭。移除小纸箱时，液体和气体仍保留在瓶中。":"Click to keep liquids and gases bottled when the Hauling Point is removed."}
+            };
         }
-        static IEnumerable<CodeInstruction> Translate(IEnumerable<CodeInstruction> instructions) {
-            foreach(var i in instructions) {
-                yield return i;
-                if(i.opcode==OpCodes.Ldstr && labels.ContainsKey((string)i.operand))
-                    yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(HaulingLanguage),"Local"));
-            }
+
+        internal static void Install(Harmony h,Assembly assembly,bool zh) {
+            var point=assembly.GetType("MoveThisHere.HaulingPoint");
+            ModLanguage.Literals(h,point,"OnRefreshUserMenu",Actions(zh));
+            if(!zh) return;
+            ModLanguage.Literals(h,point,"get_SliderTitleKey",new Dictionary<string,string>{{"Maximum Capacity","最大容量"}});
+            ModLanguage.Literals(h,point,"GetSliderTooltip",new Dictionary<string,string>{
+                {"Maximum mass to bring to this Hauling Point","要搬到这个小纸箱的物品总质量上限。"}
+            });
+            ModLanguage.Literals(h,assembly.GetType("MoveThisHere.DeconstructableHaulingPoint"),"OnRefreshUserMenu",
+                new Dictionary<string,string>{
+                    {"Remove","移除小纸箱"},
+                    {"Remove this hauling point and drop all items here","移除小纸箱，将物品留在原地。"}
+                });
+            ModLanguage.Literals(h,assembly.GetType("MoveThisHere.MoveThisHere_Patch+MoveThisHerePatches+ResourceRemainingDisplayScreen_Patch"),
+                "Postfix",new Dictionary<string,string>{{"No resources required","无需材料"}});
+
+            // Move This Here registers the linked text in LoadGeneratedBuildings before
+            // this config runs. Update the exact entries before the game reads them.
+            var config=assembly.GetType("MoveThisHere.HaulingPointConfig");
+            var method=config==null?null:config.GetMethod("CreateBuildingDef",Type.EmptyTypes);
+            if(method!=null && method.DeclaringType==config && method.ReturnType==typeof(BuildingDef))
+                h.Patch(method,prefix:new HarmonyMethod(typeof(HaulingLanguage),"BeforeCreate"){priority=Priority.Last});
         }
-        internal static string Local(string value) {
-            string translated;
-            return Localization.GetCurrentLanguageCode()=="zh_klei" && labels.TryGetValue(value,out translated)?translated:value;
+        static void BeforeCreate() {
+            Entry.Attempt("Move This Here building text",delegate {
+                ModLanguage.Registered(Key+"NAME",STRINGS.UI.FormatAsLink("Hauling Point","HaulingPoint"),
+                    STRINGS.UI.FormatAsLink("小纸箱","HaulingPoint"));
+                ModLanguage.Registered(Key+"DESC",Description,"将选中的物品搬到这里。移除小纸箱后，物品会留在原地。");
+                ModLanguage.Registered(Key+"EFFECT",Effect,"临时指定一个接收物品的地点。");
+            });
         }
     }
 }

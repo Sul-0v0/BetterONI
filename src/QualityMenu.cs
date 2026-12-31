@@ -21,6 +21,7 @@ namespace OxygenOptional {
         static readonly QualityGroup[] groups={
             new QualityGroup("Build","建造偏好",true,"FacadeDefaults","LockMaterials","BuildFavorites"),
             new QualityGroup("Copy","复制设置",true,"CopyFacade","CopyRebuild"),
+            new QualityGroup("Terrain","自然建造",true,"NaturalTile","NaturalTileKg","NaturalWall","NaturalWallKg"),
             Item("BuildPinyin"),Item("BulkHideIcons"),Item("EmptyBottles"),
             Item("FallingSand"),Item("RememberToolFilters",false),
             new QualityGroup("Pod","打印舱",false,"PodGoals","LocateHijack"),
@@ -40,7 +41,7 @@ namespace OxygenOptional {
             Item("RailDirection",false),Item("FilterOutlets"),Item("WireLocator"),Item("HighGasOverlay"),
             new QualityGroup("Idle","空闲走动",true,"NearIdle","SuitReturnSeconds"),
             new QualityGroup("Staff","人员面板",false,"StaffSize","DietScroll"),
-            Item("PillAnimation"),Item("NeuralVacillator"),
+            Item("PillAnimation"),new QualityGroup("Radiation","辐射接触反应",true,"RadiationThreshold"),Item("NeuralVacillator"),
             new QualityGroup("Space","星图显示",true,"RenameWorld","EngineIcons"),
             new QualityGroup("Return","返航安排",true,"ReturnBed","UnloadArtifacts"),
             new QualityGroup("SpaceCargo","航天物流",true,"RailGunReturn","CargoReasons"),
@@ -71,6 +72,8 @@ namespace OxygenOptional {
         readonly Dictionary<string,QualityRow> qualityRows=new Dictionary<string,QualityRow>();
         static string QualityParent(string key) {
             switch(key) {
+                case "NaturalTileKg": return "NaturalTile";
+                case "NaturalWallKg": return "NaturalWall";
                 case "SuitReturnSeconds": return "NearIdle";
                 case "DragTextRGB": return "DragTextContrast";
                 case "DragEdgeRange": case "DragEdgeSpeed": return "DragEdgePan";
@@ -211,7 +214,7 @@ namespace OxygenOptional {
                 NativeUI.Click(button);
                 button.onClick.AddListener(delegate{owner.ToggleFold(FoldId);});
                 QualityIcons.Tile(fold,Spec.Id,14,center-23,46);
-                int labelWidth=Spec.Id=="Drag"?366:Spec.Guide?423:468;
+                int labelWidth=Spec.Id=="Radiation"?221:Spec.Id=="Drag"?366:Spec.Guide?423:468;
                 locked=selected[0].ExpansionOnly && !DlcManager.IsExpansion1Active();
                 bool deferred=Spec.Id=="Drag" && DragAssist.Deferred;
                 title=FitLabel(owner.ui.Text(fold,"",74,locked || deferred?3:center-13.5f,labelWidth,27,19,Controls.Title,true),15);
@@ -220,18 +223,35 @@ namespace OxygenOptional {
                     FitLabel(owner.ui.Text(fold,locked?"需启用「眼冒金星！」扩展包":"由 Smart Drag Tool 接管。停用它并重启后，本组设置生效。",
                         74,29,labelWidth,23,14,locked?Controls.Secondary:Controls.Tip));
                 status=FitLabel(owner.ui.Text(fold,"",StatusLeft,0,650-StatusLeft,QHeader,15,Controls.Secondary,true));
+                if(Spec.Id=="Radiation" && !locked) {
+                    var o=Option.ByKey("RadiationThreshold");
+                    owner.ui.Button(root,"StockRate","原版 133",302,11,99,34,Controls.Neutral,
+                        delegate{ApplyRate(o,o.Stock);},14);
+                    owner.ui.Button(root,"SuggestedRate","推荐 480",409,11,109,34,Controls.Neutral,
+                        delegate{ApplyRate(o,o.Example);},14);
+                }
                 if(Spec.Guide) owner.GuideButton(root,Spec.Id,center);
+            }
+            void ApplyRate(Option o,int value) {
+                owner.Commit();
+                owner.ClearInvalid(o);
+                owner.draft.Set(o,value);
+                QualityRow row;
+                if(owner.qualityRows.TryGetValue(o.Key,out row)) row.Refresh(false);
+                UpdateHeader();
+                owner.Info();
+                if(owner.Filtering) owner.refilter=true;
             }
             internal void UpdateHeader() {
                 if(status==null || selected.Count==0) return;
-                title.text=owner.QualityTitle(Spec.Title,selected[0]);
+                title.text=MenuText.T(MenuText.English && Spec.Id=="Radiation"?Spec.Title:owner.QualityTitle(Spec.Title,selected[0]));
                 int adjusted=0;
                 if(!locked) foreach(var option in selected)
                     if(owner.qualityMatches.Contains(option.Key) && owner.ChangedInView(option)) adjusted++;
                 // FoldStyle owns heading colors. Only the count reflects changes.
                 string caption=locked?"不可用":owner.Reviewing?adjusted+" 项未保存":ChangeCaption(adjusted);
                 status.color=adjusted>0?owner.QualityAccent:Controls.Secondary;
-                if(status.text!=caption) status.text=caption;
+                if(status.text!=caption) status.text=MenuText.T(caption);
             }
             QualityRow GetRow(string key,Transform parent) {
                 QualityRow row;
@@ -319,7 +339,7 @@ namespace OxygenOptional {
                     for(int i=0;i<swatches.Length;i++) {
                         int tint=swatches[i]+1;
                         var b=ui.Button(Root,"Swatch"+i,"",285+46*i,y+2,32,32,Tint(tint),delegate{Set(tint,false);});
-                        b.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(o.Format(tint,false));
+                        b.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T(o.Format(tint,false)));
                     }
                     input=ui.Number(Root,514,y,106);
                     input.onValidateInput=null;
@@ -328,7 +348,7 @@ namespace OxygenOptional {
                         if(refreshing) return;
                         owner.save.interactable=true;
                         int tint;
-                        PreviewTint(o.Parse(text,false,out tint)?tint:Value);
+                        PreviewTint(o.Parse(MenuText.Input(text),false,out tint)?tint:Value);
                     });
                     input.onEndEdit.AddListener(Submit);
                     tintReset=ui.Button(Root,"Original",o.Key=="DragTextRGB"?"白色":"原版",627,y,63,36,Controls.Neutral,delegate{Set(o.Stock,false);},15);
@@ -368,7 +388,7 @@ namespace OxygenOptional {
                     Controls.FocusStyle(button,label);
                     NativeUI.Click(button);
                     button.onClick.AddListener(open);
-                    label.gameObject.AddComponent<ToolTip>().SetSimpleTooltip("打开"+text+"的 Steam 创意工坊页面");
+                    label.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T("打开"+text+"的 Steam 创意工坊页面"));
                 }
                 return x+width;
             }
@@ -413,6 +433,7 @@ namespace OxygenOptional {
                 if(inactive) return "需启用「眼冒金星！」扩展包";
                 switch(o.Key) {
                     case "NightLightPercent": return "数值越高，夜色越浅";
+                    case "RadiationThreshold": return "按标准难度的每周期吸收量";
                     case "LampGlarePercent": return "减弱建筑灯光的光晕";
                     case "ReturnSeconds": return "自动定位后保留，默认 10 秒";
                     case "DragTextRGB": return s.Get("DragTextContrast")==0?"锁定后生效，可先选色":o.Help;
@@ -446,7 +467,7 @@ namespace OxygenOptional {
             void Submit(string text) {
                 if(refreshing || inactive)return;
                 int value;
-                if(o.Parse(text,false,out value)) { Set(value,false);return; }
+                if(o.Parse(MenuText.Input(text),false,out value)) { Set(value,false);return; }
                 Refresh(false);
                 if(o.Key=="DragTintRGB" || o.Key=="DragTextRGB") {
                     owner.ReportInvalid(o,"请输入六位颜色代码，如 #58D4FF。已保留原色。");
@@ -487,11 +508,11 @@ namespace OxygenOptional {
                 try {
                     int v=Value;
                     bool waiting=WaitingForParent(owner.draft,o.Key);
-                    title.text=card.Spec.Single?owner.QualityTitle(Title(),o):Title();
+                    title.text=MenuText.T(card.Spec.Single?owner.QualityTitle(Title(),o):Title());
                     bool changed=!inactive && owner.ChangedInView(o);
                     title.color=waiting || inactive?Controls.Light:Controls.Title;
                     if(help!=null) {
-                        help.text=Hint();
+                        help.text=MenuText.T(Hint());
                         help.color=waiting && !inactive?Controls.Tip:Controls.Light;
                     }
                     if(toggle!=null) {
@@ -502,11 +523,11 @@ namespace OxygenOptional {
                         else if(waiting && !inactive) toggle.Set(v==1,ink,v==1?"预设开启":"预设关闭");
                         else toggle.Set(v==1,ink);
                     } else if(tintReset!=null) {
-                        input.SetTextWithoutNotify(o.Format(v,false));
+                        input.SetTextWithoutNotify(MenuText.T(o.Format(v,false)));
                         PreviewTint(v);
                         tintReset.interactable=v!=o.Stock;
                     } else {
-                        input.SetTextWithoutNotify(o.Format(v,false));
+                        input.SetTextWithoutNotify(MenuText.T(o.Format(v,false)));
                         if(!sliding || v==o.Min || v==o.Max)slider.SetValueWithoutNotify(o.Position(v));
                         fill.color=v==o.Stock?Controls.Original:Controls.Adjusted;
                     }
