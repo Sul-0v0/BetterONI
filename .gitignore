@@ -14,6 +14,7 @@
 /docs/*
 !/docs/SHA256SUMS.txt
 !/docs/Settings-v0.10.png
+!/docs/Settings-v1.8.0.png
 !/LICENSE-pinyin-pro.txt
 !/build.ps1
 !/package.ps1

@@ -1,15 +1,15 @@
-# 更顺手的缺氧 | v1.0 发布准备版
+# 更顺手的缺氧 | v1.8.0
 
-[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3867515019) · [下载 v0.10 测试版](https://github.com/Sul-0v0/BetterONI/releases/download/v0.10/OxygenOptional-v0.10.zip) · [安装和设置](#安装和设置) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3867515019) · [下载 v1.8.0 正式版](https://github.com/Sul-0v0/BetterONI/releases/download/v1.8.0/OxygenOptional-v1.8.0.zip) · [安装和设置](#安装和设置) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
 
-**当前源码为 v1.0，内部构建号为 1.8.0。** 上方下载链接仍指向已发布的 v0.10 测试版。想试用新版可按[本地构建说明](#换台电脑继续开发)编译。
+**GitHub 正式版 v1.8.0** 的设置窗口沿用「更顺手的缺氧 | v1.0」。可在 `mod_info.yaml` 中核对构建号 `1.8.0`。本次更新仅发布到 GitHub。
 
 《更顺手的缺氧》是一款《缺氧》模组。想让拆除工具记住上次勾选的管线，或找出整条电路里藏着的那一截细线？下面按游戏菜单列出「生活质量」里的实用功能，挑自己需要的开启就好。
 
 <details>
-<summary>English · BetterONI | v1.0 in development</summary>
+<summary>English · BetterONI | v1.8.0</summary>
 
-The main branch targets v1.0 (build 1.8.0). The download above is the previous v0.10 beta.
+[Download BetterONI v1.8.0](https://github.com/Sul-0v0/BetterONI/releases/download/v1.8.0/OxygenOptional-v1.8.0.zip). The options window still shows v1.0. Check `mod_info.yaml` for build 1.8.0. This release is available on GitHub only.
 
 BetterONI brings building, colony management and troubleshooting tools to Oxygen Not Included. Pick the ones you want, from remembering your deconstruction filter to finding the one low-rated wire hidden in a circuit.
 
@@ -106,7 +106,7 @@ Explore the Game Rules tab in-game at your own pace.
 
 </details>
 
-<img src="docs/Settings-v0.10.png" width="660" alt="更顺手的缺氧 v0.10 设置实机，展开建造偏好">
+<img src="docs/Settings-v1.8.0.png" width="960" alt="更顺手的缺氧 v1.8.0 实机截图，通用分类下的自然建造和双层挖掘开关">
 
 ## 生活质量 · 功能清单
 
@@ -266,7 +266,7 @@ $game = 'E:\Steam\steamapps\common\OxygenNotIncluded'
 
 - **修改代码** 进入 [src](src) 编辑。只编译时执行 `./build.ps1 -Game $game`。将输出的 `package/OxygenOptional` 文件夹放到本地模组目录即可试用。
 - **维护资源** 三枚图标的 SVG、PNG 和重绘脚本均在 [assets/Colony](assets/Colony)。拼音字表已内嵌，日常编译无需 Node.js。如需更新字表，在根目录安装 `pinyin-pro@3.26.0` 后运行 `node ./work/integration/lexicon.cjs "$game"`。
-- **发布更新** 在 [mod_info.yaml](package/OxygenOptional/mod_info.yaml) 修改内部版本号，在 [SectionView.cs](src/SectionView.cs) 更新对外版本，保留 [mod.yaml](package/OxygenOptional/mod.yaml) 中的 `staticID`。重建并实机验证后，按对外版本命名 ZIP，更新日志和安装包校验值，提交并推送源码，再以对外版本标签创建 GitHub Release，附上验证过的 ZIP。
+- **发布更新** 在 [mod_info.yaml](package/OxygenOptional/mod_info.yaml) 修改内部版本号，在 [SectionView.cs](src/SectionView.cs) 更新对外版本，保留 [mod.yaml](package/OxygenOptional/mod.yaml) 中的 `staticID`。重建并实机验证后，使用构建版本号命名 GitHub 安装包和标签，更新日志、下载链接和校验值，提交并推送源码，再创建 GitHub Release，附上验证过的 ZIP。
 
 换机前请把需要保留的改动提交并推送到 GitHub。下载玩家安装包只能安装模组。游戏、个人存档、偏好设置和其他模组需单独管理。
 
