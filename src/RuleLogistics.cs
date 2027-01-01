@@ -94,15 +94,15 @@ namespace OxygenOptional {
                 h.Patch(AccessTools.DeclaredMethod(typeof(AutoMiner),"ValidDigCell",new[]{typeof(int)}),
                     transpiler:new HarmonyMethod(typeof(RuleLogistics),"AllowUranium"){priority=Priority.Last});
             });
-            if(!DlcManager.IsExpansion1Active()) return;
             bays.Clear();
-            foreach(var o in Option.All)
-                if(!o.IsQuality && o.Category==Categories.Space && o.Key==o.BuildingId+"Kg" && s.Changed(o))
-                    bays.Add(o.BuildingId,o);
-            // A save can still contain a large per-bay limit after the global
-            // override was turned off. Never change a valid limit or unload cargo.
+            foreach(var o in Option.All) {
+                if(o.IsQuality || o.Category!=Categories.Space || o.Key!=o.BuildingId+"Kg" || !s.Changed(o)) continue;
+                if(bays.Count==0 && !DlcManager.IsExpansion1Active()) return;
+                bays.Add(o.BuildingId,o);
+            }
+            if(bays.Count==0) return;
             Entry.Attempt("rocket bay capacity",delegate {
-                if(bays.Count!=0) h.Patch(AccessTools.DeclaredMethod(typeof(BuildingTemplates),"ExtendBuildingToClusterCargoBay",
+                h.Patch(AccessTools.DeclaredMethod(typeof(BuildingTemplates),"ExtendBuildingToClusterCargoBay",
                     new[]{typeof(GameObject),typeof(float),typeof(List<Tag>),typeof(List<Tag>),typeof(CargoBay.CargoType)}),
                     prefix:new HarmonyMethod(typeof(RuleLogistics),"BaySize"){priority=Priority.Last});
                 h.Patch(AccessTools.DeclaredMethod(typeof(CargoBayCluster),"OnSpawn"),
@@ -112,7 +112,7 @@ namespace OxygenOptional {
         static void BaySize(GameObject __0,ref float __1) {
             var id=__0.GetComponent<KPrefabID>();
             Option option;
-            if(id==null || !bays.TryGetValue(id.PrefabTag.Name,out option)) return;
+            if(id==null || id.PrefabTag.Name==null || !bays.TryGetValue(id.PrefabTag.Name,out option)) return;
             if(!Mathf.Approximately(__1,option.Stock)) {
                 Debug.LogWarning("[OxygenOptional] Skipped changed cargo bay "+option.Key);
                 return;
@@ -120,12 +120,13 @@ namespace OxygenOptional {
             __1=config.Get(option);
         }
         static void ClampSavedLimit(CargoBayCluster __instance) {
-            if(__instance.UserMaxCapacity<=__instance.MaxCapacity) return;
             var id=__instance.GetComponent<KPrefabID>();
-            if(id==null || Option.CargoPair(id.PrefabTag.Name)==null) return;
-            var o=Option.ByKey(id.PrefabTag.Name+"Kg");
-            if(__instance.MaxCapacity==config.GetOrStock(o))
-                __instance.UserMaxCapacity=__instance.MaxCapacity;
+            Option option;
+            // A disabled rule has no claim on limits stored by vanilla or other mods.
+            if(id==null || id.PrefabTag.Name==null || !bays.TryGetValue(id.PrefabTag.Name,out option)) return;
+            float capacity=__instance.MaxCapacity;
+            if(capacity==config.Get(option) && __instance.UserMaxCapacity>capacity)
+                __instance.UserMaxCapacity=capacity;
         }
         static void AddLimit(GameObject __0) {
             var consumer=__0.GetComponent<SolidConduitConsumer>();

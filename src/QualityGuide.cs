@@ -30,12 +30,48 @@ namespace OxygenOptional {
             Close();
             if(key=="Light") Light(draft,applyLight);
             else if(key=="Terrain") TerrainExample();
+            else if(key=="WallCover") WallExample(draft);
+            else if(key=="ExuberantEffect") ExuberantExample(draft);
             else if(key=="Radiation") RadiationExample(draft);
             else if(key=="Drag") DragDetails();
             else if(key=="LiquidAppearance") CompareLiquids();
             else if(key=="StationOrders") Orders();
             else if(key=="Text") TextSamples();
             else Examples(key,draft);
+        }
+
+        // Both captures use the same camera. Each wall spans two of the
+        // seven columns. The exposed column is a fixed reference.
+        void WallExample(Settings draft){
+            var root=Dialog("墙板遮挡管线",625,"点击上方墙板名称试切换。示例不会修改设置。");
+            var visible=root.gameObject.AddComponent<GuidePhoto>().Load("WallVisible");
+            var masked=root.gameObject.AddComponent<GuidePhoto>().Load("WallMasked");
+            if(visible==null || masked==null) return;
+            Caption(root,"无墙",19,59,88,43,15,Controls.Light,true,Center);
+            Controls.Box(root,"PhotoBorder",17,109,620,444,Controls.Black);
+            var reference=Controls.Rect(root,"Exposed",19,111,88,440).gameObject.AddComponent<RawImage>();
+            reference.texture=visible;
+            reference.uvRect=new Rect(0,0,1f/7f,1);
+            reference.raycastTarget=false;
+            bool wall=draft.Get("WallHidesUtilities")==1,plate=draft.Get("PlateHidesUtilities")==1;
+            bool glass=draft.Get("GlassHidesUtilities")==1;
+            WallSample(root,visible,masked,0,"干板墙",wall);
+            WallSample(root,visible,masked,1,"变温板",plate);
+            WallSample(root,visible,masked,2,"玻璃背景墙",glass || (!wall && !plate));
+        }
+        void WallSample(RectTransform root,Texture visible,Texture masked,int i,string title,bool hide){
+            int x=107+i*176;
+            var image=Controls.Rect(root,"WallSample"+i,x,111,176,440).gameObject.AddComponent<RawImage>();
+            image.uvRect=new Rect((1+2*i)/7f,0,2f/7f,1);
+            image.raycastTarget=false;
+            Button button=null;
+            System.Action draw=delegate {
+                image.texture=hide?masked:visible;
+                button.targetGraphic.color=hide?Controls.Mint:Controls.Neutral;
+            };
+            button=ui.Button(root,"WallButton"+i,"",x+2,59,172,43,Controls.Neutral,delegate{hide=!hide;draw();});
+            Caption(button.transform,title,2,0,168,43,16,Controls.Title,true,Center);
+            draw();
         }
 
         void CompareLiquids() {
@@ -290,7 +326,7 @@ namespace OxygenOptional {
             var root=Dialog("建造偏好",492,"复制已有建筑时，优先沿用它的外观和建材。收藏栏跨存档保留。",details:true);
             var keys=new[]{"Facade","Material","Favorites"};
             var titles=new[]{"记住默认外观","记住默认建材","收藏常用建筑"};
-            var actions=new[]{"选外观，点「设为默认」","选材后点「设为默认建材」","选中砖块，点左上角「收藏」"};
+            var actions=new[]{"选外观，点「设为默认」","选材后点「设为默认建材」","选中砖块，点左下角「收藏」"};
             var results=new[]{"再造干板墙时沿用外观","再造梯子时沿用建材","每页 5 个，最多 2 页"};
             for(int i=0;i<keys.Length;i++) {
                 int x=18+210*i;
@@ -326,13 +362,13 @@ namespace OxygenOptional {
         void PressureExample() {
             var root=Dialog("高压气体概览",461,"在氧气概览勾选「高压气体」即可显示。",details:true);
             Photo(root,"GasKey",18,63,268,52);
-            var pink=Controls.RGB(255,170,174);
-            Caption(root,"淡红虚线圈出每格超过 4 千克的气体",302,59,337,30,18,pink,true);
+            var green=GasRange.DashColor;
+            Caption(root,"绿色虚线圈出每格超过 4 千克的气体",302,59,337,30,18,green,true);
             Caption(root,"气体流动时，虚线跟着高压区域移动。",302,90,337,28,16,Controls.Label);
             Photo(root,"HighGas",18,130,618,204);
-            Caption(root,"氢气  6 千克/格",18,343,206,36,16,pink,true,Center);
+            Caption(root,"氢气  6 千克/格",18,343,206,36,16,green,true,Center);
             Caption(root,"氧气  4 千克/格",224,343,206,36,16,Controls.Label,true,Center);
-            Caption(root,"氧气  局部 4.01 千克/格",430,343,206,36,16,pink,true,Center);
+            Caption(root,"氧气  局部 4.01 千克/格",430,343,206,36,16,green,true,Center);
         }
         void SpeciesExample() {
             var root=Dialog("小动物传感器物种筛选",657,"默认全选，按原版规则计数。全部取消后计 0，勾选最上方一项可恢复全选。",details:true);
@@ -403,7 +439,7 @@ namespace OxygenOptional {
                     new Example(key,"常用别名","输入玻璃砖","找到窗户砖"));
                 break;
             case "BulkHideIcons":
-                Steps("批量隐藏图标","需同时开启「批量操作工具」和「隐藏图标」模组。",326,
+                Steps("批量隐藏图标","需同时开启「批量操作工具」和「隐藏提示」模组。",326,
                     new[]{"BulkHideIcons"},
                     new Example(key,"批量操作工具","选择「隐藏图标」并框选建筑","一次隐藏多座建筑的图标"));
                 break;

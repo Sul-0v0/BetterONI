@@ -10,7 +10,7 @@ $run = Join-Path $root ("work\settings\" + [Guid]::NewGuid().ToString('N'))
 $dll = Join-Path $run 'SettingsTests.dll'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $refs = 'mscorlib','System','System.Core','netstandard','Newtonsoft.Json' | ForEach-Object { "/reference:$managed\$_.dll" }
-& $compiler /nologo /noconfig /nostdlib /target:library /codepage:65001 /utf8output /optimize+ @refs "/out:$dll" "$root\src\Settings.cs" "$PSScriptRoot\SettingsTests.cs"
+& $compiler /nologo /noconfig /nostdlib /target:library /codepage:65001 /utf8output /optimize+ @refs "/out:$dll" "$root\src\Settings.cs" "$root\src\RanchCatalog.cs" "$PSScriptRoot\SettingsTests.cs"
 if ($LASTEXITCODE) { throw 'Settings test compilation failed' }
 
 # Use the exact Json.NET supplied by ONI instead of the version loaded by PowerShell.

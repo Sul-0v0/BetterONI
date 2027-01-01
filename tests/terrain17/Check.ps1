@@ -14,6 +14,22 @@ $type=$mod.GetType('OxygenOptional.NaturalTerrain',$true)
 $amount=$mod.GetType('OxygenOptional.NaturalTerrainMass',$true)
 if($mod.GetReferencedAssemblies().Name -contains 'NaturalConstruction'){throw 'Workshop mod dependency'}
 
+$art=$mod.GetType('OxygenOptional.NaturalTerrainArt',$true)
+foreach($name in 'NaturalTileIcon','NaturalWallIcon'){
+    $resource="OxygenOptional.Terrain.$name.png"
+    $stream=$mod.GetManifestResourceStream($resource)
+    if(!$stream){throw "Missing $resource"}
+    try {$actual=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash}finally{$stream.Dispose()}
+    if($actual -ne (Get-FileHash -LiteralPath "$PSScriptRoot/../../assets/Terrain/$name.png").Hash){
+        throw "Stale embedded sprite $name"
+    }
+}
+foreach($name in 'PlanIcon','FavoriteIcon','FacadeIcon'){
+    $calls=[HarmonyLib.PatchProcessor]::GetOriginalInstructions($art.GetMethod($name,$flags)).operand.Name
+    if($calls -notcontains 'Icon' -or $calls -contains 'Badge'){throw "Unexpected menu icon path $name"}
+}
+'PASS natural terrain menu PNGs, plan, favorite and facade bindings'
+
 foreach($item in @(@('OONaturalTile',$false,2000),@('OONaturalWall',$true,250))){
     $id,$wall,$mass=$item
     if(!$type.GetMethod('Own',$flags).Invoke($null,@($id)) -or

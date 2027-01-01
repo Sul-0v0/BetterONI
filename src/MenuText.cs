@@ -86,6 +86,11 @@ namespace OxygenOptional {
             string name;
             return chineseLiquids.TryGetValue(id,out name)?T(name):fallback;
         }
+        internal static string ExuberantName(int index) {
+            // Other settings use "Default" for the same Chinese label.
+            if(English && index==0) return "Original";
+            return T(Option.ByKey("ExuberantEffect").Format(index,false));
+        }
         internal static string Input(string value) {
             if(!English) return value;
             if(value=="Unlimited") return Option.UnlimitedLabel;

@@ -5,6 +5,7 @@ namespace OxygenOptional {
     // labels, never save keys, mod titles, building IDs or player input.
     internal static class MenuEnglish {
         internal static void Fill(Dictionary<string,string> d) {
+            RanchCatalog.Translate(d);
             d["U58 版本需要 Moono，当前启动方式将跟随最新。"]="U58 visuals require Moono. Current visuals are active.";
             d["当前图形接口暂不支持，已跟随最新。Moono 支持 Vulkan、OpenGL 和 Direct3D 11。"]="Current visuals are active. Use Moono with Vulkan, OpenGL or Direct3D 11 for U58.";
             d["U58 由 Moono 重绘，无需旧版文件。高分辨率、新旧液体相接都会增加绘制开销。"]="Moono recreates U58. High resolutions and mixed liquid styles increase rendering cost.";
@@ -92,6 +93,9 @@ namespace OxygenOptional {
             d["气体喷孔"]="Gas Vents";
             d["液体泉与裂缝"]="Geysers and Fissures";
             d["火山与金属火山"]="Volcanoes";
+            d["气体喷孔 · 停喷气压"]="Gas Vents · Shutoff Pressure";
+            d["液体泉与裂缝 · 停喷压力"]="Geysers and Fissures · Shutoff Pressure";
+            d["火山与金属火山 · 停喷压力"]="Volcanoes · Shutoff Pressure";
             d["发电功率"]="Power Output";
             d["总制冷量"]="Cooling Rate";
             d["负载上限"]="Max Wattage";
@@ -277,7 +281,11 @@ namespace OxygenOptional {
             d["仅调整这种原料的消耗量，其他原料和产物分别设置"]="Changes only this ingredient. Other inputs and outputs are independent.";
             d["独立调整这项产量，原料消耗与其他产物不联动"]="Changes this output independently of ingredients and other products.";
             d["无需连接进气管，也不再消耗气体"]="Removes the need for gas and an intake pipe.";
-            d["基础停喷阈值，实际值含实例修正。分析后可在详情中查看。"]="Each geyser modifies this limit. Analyze it to see the actual value.";
+            d[Option.SpringTip]="Sets the base pressure limit near the outlet in kg/tile. Analyze a geyser to see its effective limit if you adjusted that type. Eruption rate and timing stay the same.";
+            d["调高可在更高气压下继续喷气，调低则更早停喷。"]="Raise to vent gas at higher pressure. Lower to stop sooner.";
+            d["调高可在更高压力下继续喷液，调低则更早停喷。"]="Raise to emit liquid at higher pressure. Lower to stop sooner.";
+            d["调高可在更高压力下继续喷出熔融金属，调低则更早停喷。"]="Raise to emit metal at higher pressure. Lower to stop sooner.";
+            d["调高可在更高压力下继续喷出岩浆，调低则更早停喷。"]="Raise to emit magma at higher pressure. Lower to stop sooner.";
             d["画面"]="Graphics";
             d["耕牧"]="Farming";
             d["通用"]="General";
@@ -295,6 +303,15 @@ namespace OxygenOptional {
             d["变异种子可收获"]="Harvest Mutant Seeds";
             d["基础几率"]="Base Chance";
             d["受农业属性影响"]="Apply Agriculture Bonus";
+            d["恢复旺盛作物原色"]="Restore Exuberant Crop Colors";
+            d["旺盛变异"]="Exuberant";
+            d["旺盛变异特效"]="Exuberant Plant Effect";
+            d["左右切换飘动特效，保存并重启游戏后生效。"]="Use the arrows to choose. Save and restart to apply.";
+            d["琥珀改色"]="Amber Tint";
+            d["蜜桃星芒"]="Peach Sparkles";
+            d["青桃星芒"]="Jade Sparkles";
+            d["桃花瓣"]="Peach Petals";
+            d["轻烟"]="Wisps";
             d["按件物品显示重量"]="Show Mass per Item";
             d["记住建筑默认外观"]="Remember Building Blueprints";
             d["记住默认建材"]="Remember Materials";
@@ -303,6 +320,8 @@ namespace OxygenOptional {
             d["复制设置同步外观"]="Copy Building Blueprints";
             d["自然植株"]="Wild Planting";
             d["坠落物补挖"]="Dig Fallen Material";
+            d["一次挖掉地块和背景墙"]="Dig Both Layers";
+            d["挖掘时同时勾选“格子”和“天然背景墙”，一次框选即可依次挖掉两层。"]="Select Tiles and Natural Backwall to dig both layers in one drag.";
             d["神经振荡选择"]="Choose Neural Vacillator Trait";
             d["批量隐藏图标"]="Hide Icons in Bulk";
             d["快速返回打印舱"]="Jump to Printing Pod";
@@ -319,6 +338,14 @@ namespace OxygenOptional {
             d["按种类持续堆肥"]="Auto-Compost by Type";
             d["批量清空地面液瓶"]="Empty Bottles in Bulk";
             d["轨道实际运输方向"]="Show Conveyor Direction";
+            d["修复轨道货物穿墙显示"]="Fix Conveyor Cargo Visibility";
+            d["墙板遮挡管线"]="Walls Hide Utilities";
+            d["干板墙"]="Drywall";
+            d["变温板"]="Tempshift Plate";
+            d["玻璃背景墙"]="Glass Backwall";
+            d["遮住干板墙后的管道、线缆和运输轨道。对应概览仍可查看。"]="Hides pipes, wires and rails behind drywall. Overlays still show them.";
+            d["遮住变温板后的管道、线缆和运输轨道。对应概览仍可查看。"]="Hides pipes, wires and rails behind tempshift plates. Overlays still show them.";
+            d["遮住玻璃背景墙后的管道、线缆和运输轨道。对应概览仍可查看。"]="Hides pipes, wires and rails behind glass walls. Overlays still show them.";
             d["高能粒子击伤提醒"]="Particle Injury Alert";
             d["液体外观"]="Liquid Appearance";
             d["减弱变暗"]="Reduce Night Tint";
@@ -353,6 +380,7 @@ namespace OxygenOptional {
             d["每次收获变异作物时，有机会额外获得 1 粒与母株变异相同的种子。"]="Each harvest can yield one extra seed with the same mutation as the parent.";
             d["开启「变异种子可收获」后生效，可提前设置。"]="Requires Harvest Mutant Seeds. You can set this in advance.";
             d["沿用普通种子的农业加成，原版每点增加 3.3 个百分点，最高 100%。"]="Uses the normal seed bonus of 3.3 percentage points per Agriculture level, up to 100%.";
+            d["仅去除旺盛对果实等部位的染色，保留飘动特效和变异属性。"]="Removes the crop tint. Keeps the selected animation and all mutation traits.";
             d["保留件数，补充总重和每件重量。合并卡片按实际物品合计。"]="Show count, total mass and mass per item on grouped cards.";
             d["建造预览可设置默认蓝图。复制建筑时优先沿用原外观。"]="Choose a default blueprint in the build preview. Copies keep the original look.";
             d["按建筑保存选材偏好，下次从建造菜单打开时沿用。"]="Saves your last material choice for each building in the Build Menu.";
@@ -362,7 +390,7 @@ namespace OxygenOptional {
             d["在耕牧菜单按植株蓝图安排野生种植。种子送达后直接种下，无需施工。"]="Place a wild plant from the Food menu. The plant takes root as soon as the seed arrives.";
             d["复制人挖掘引发沙、雪等坠落时，按原优先级在落点补挖。"]="Dig fallen Sand or Snow again at the original priority.";
             d["振荡完成后暂停游戏，可指定或随机获得新特质，确认后恢复原状态。"]="Pauses after use. Pick a trait or roll at random, then return to the previous speed.";
-            d["同时使用批量操作工具和隐藏图标模组时增加隐藏操作。"]="Adds a hide action when both the bulk tools and icon hiding mods are present.";
+            d["配合「批量操作工具」和「隐藏提示」模组，框选多座建筑即可隐藏图标。"]="With Bulk Settings Change and Suppress Notifications, drag over buildings to hide their icons.";
             d["按返回打印舱快捷键时，使用书签跳转的镜头速度。"]="Uses the bookmark camera speed for the Printing Pod hotkey.";
             d["原版自动定位后的返回按钮保留时长。不会添加手动书签返回。"]="How long the return button stays visible after the camera jumps to a target.";
             d["仅隐藏左侧通知，保留小动物的饥饿状态和复制人的饥饿警报。"]="Keeps critter status icons and Duplicant hunger alerts visible.";
@@ -377,6 +405,7 @@ namespace OxygenOptional {
             d["在堆肥堆选择自动收料种类，初始不选。"]="Choose what to deliver to each Compost. Starts with nothing selected.";
             d["按液体种类框选，确认瓶数和质量后再清空。"]="Select a liquid. Confirm bottle count and mass before emptying.";
             d["在运输概览中选择「管道流向」，用原版绿色箭头显示运输轨道上货物的行进方向。"]="Enable Flow Direction in the Shipping Overlay to show the path of cargo with green arrows.";
+            d["读档后，堵在轨道上的货物不再透过墙壁或建筑显示。运输概览仍可查看。"]="On reload, walls and buildings hide stalled cargo outside the Shipping Overlay.";
             d["复制人受伤时可点击定位，短时间内合并同一人的提醒。"]="Click to locate an injured Duplicant. Repeated hits are grouped briefly.";
             d["只列出 U58 已有且材质发生变化的液体，无需旧版文件。"]="Lists liquids whose materials changed since U58. No older game files required.";
             d["减轻夜间色调，不改变实际照度。100% 时沿用白天色调。"]="At 100% the daytime tint stays on. Actual illumination is unchanged.";
@@ -394,11 +423,11 @@ namespace OxygenOptional {
             d["拖动选框时，将鼠标移到屏幕边缘可继续向外框选。"]="Keep dragging at the edge of the screen to extend your selection.";
             d["按屏幕宽高分别计算边缘范围"]="Scales with the width and height of the screen.";
             d["以键盘移镜速度为基准"]="Relative to keyboard camera speed.";
-            d["建造菜单每页可收藏 5 个建筑，最多 2 页，跨存档保留。"]="Pin up to 10 buildings across saves, 5 per page.";
+            d["收藏栏固定在建造菜单底部，每页 5 个，最多 2 页，跨存档保留。"]="The bottom bar keeps 10 favorites across saves, 5 per page.";
             d["分别记住挖掘和拆除筛选，重启后保留。"]="Saves Dig and Deconstruct filters separately between sessions.";
             d["选中混接电路上的线或桥，逐处定位额定功率最低的部件。"]="Select a wire or bridge to cycle through the lowest-rated parts of a circuit.";
             d["在通风或水管概览中选中筛选器，查看两个出口的物质。"]="Select a filter in its overlay to identify what leaves each output.";
-            d["在氧气概览勾选「高压气体」，淡红虚线圈出每格超过 4 千克的区域。"]="In the Oxygen Overlay, High Pressure outlines gas above 4 kg per tile in pink.";
+            d["在氧气概览勾选「高压气体」，绿色虚线圈出每格超过 4 千克的区域。"]="The Oxygen Overlay marks gas over 4 kg per tile in green.";
             d["在传感器侧栏分别勾选成体、幼体和蛋。默认全选。"]="Select adults, babies and eggs separately. All are selected by default.";
             d["红色信号时停止接收新物料，保留仓内物料。"]="Red signals stop new deliveries. Stored materials remain in the loader.";
             d["在金属精炼器配方中估算冷却液出液温度和相变风险。"]="Preview coolant temperature and phase changes in Metal Refinery recipes.";
@@ -558,7 +587,7 @@ namespace OxygenOptional {
             d["通知与警报"]="Notifications";
             d["空闲走动"]="Idle Movement";
             d["人员面板"]="Duplicant Menus";
-            d["辐射接触反应"]="Radiation Reaction";
+            d["减少辐射不适动画"]="Fewer Radiation Flinches";
             d["星图显示"]="Starmap";
             d["返航安排"]="Return Trips";
             d["航天物流"]="Rocket Logistics";
@@ -571,7 +600,7 @@ namespace OxygenOptional {
             d["配合"]="Requires ";
             d["「批量操作工具」"]="Bulk Settings Change";
             d["与"]=" and ";
-            d["「隐藏图标」"]="Hide Icons";
+            d["「隐藏提示」"]="Suppress Notifications";
             d["模组使用。"]=".";
             d["打开"]="Open ";
             d["的 Steam 创意工坊页面"]=" on the Steam Workshop";
@@ -582,7 +611,7 @@ namespace OxygenOptional {
             d["基础收获几率"]="Base Seed Chance";
             d["轨道允许的运输方向"]="Conveyor Direction";
             d["数值越高，夜色越浅"]="Raise to brighten nights.";
-            d["按标准难度的每周期吸收量"]="Rads/cycle on normal difficulty";
+            d["越高越少触发（拉德/周期）"]="Higher = fewer flinches";
             d["自然土块默认质量"]="Default Tile Mass";
             d["自然背景墙默认质量"]="Default Backwall Mass";
             d["局内改值保留至退出游戏。"]="In-game changes last until exit.";
@@ -690,8 +719,8 @@ namespace OxygenOptional {
             d["在基地菜单选材铺设自然地形，完工后可挖掘。"]="Build diggable natural tiles from the Base menu using a material of your choice.";
             d["自然背景墙"]="Natural Backwall";
             d["在基地菜单选材修补天然背景，保留前景空间。"]="Restore natural backgrounds from the Base menu. The foreground stays clear.";
-            d["吸收速率达到阈值时才做出不适动作。原版 133 拉德/周期。"]="Sets when Duplicants flinch at absorbed radiation. Default 133 Rads/cycle.";
-            d["不适动作触发阈值"]="Reaction Threshold";
+            d["调高后，复制人更少因辐射停下做动作。辐射剂量和辐射病照常计算。"]="Raise it to reduce flinching. Radiation dose and sickness are unchanged.";
+            d["触发动画的吸收速率"]="Flinch Threshold";
             d["每次收获有 "]="Chance per harvest: ";
             d[" 的几率额外获得 1 粒变异种子。"]=" for one extra mutant seed.";
             d["原版农业 10 点时约为 "]="At Agriculture 10: ~";
@@ -710,6 +739,9 @@ namespace OxygenOptional {
             d["模组设置保存失败，请检查配置目录权限。"]="Could not save mod settings. Check folder permissions.";
             d["规则调整"]="Game Rules";
             d["配置页语言"]="Menu Language";
+            d["双击间隔"]="Double-click Interval";
+            d["毫秒"]="ms";
+            d["双击功能行即可切换开关。间隔可设为 150 至 600 毫秒。"]="Double-click a feature row to turn it on or off. Choose an interval from 150 to 600 ms.";
             d["简体中文"]="简体中文";
             d["跟随游戏"]="Game Default";
             d[" 个"]=" ";

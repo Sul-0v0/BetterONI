@@ -21,6 +21,7 @@ namespace OxygenOptional {
         static readonly HashSet<int> sinks=new HashSet<int>();
 
         static void RegisterViews(Harmony h,Settings s){
+            if(s.Get("RailCargoVisibility")==1) RailCargoVisibility.Install(h);
             if(s.Get("RailDirection")!=1) return;
             Entry.Attempt("rail direction",delegate{
                 var mode=typeof(OverlayModes.SolidConveyor);

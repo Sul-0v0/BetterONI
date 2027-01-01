@@ -17,6 +17,7 @@ namespace OxygenOptional {
         static MethodInfo menu,key,available,hide;
         static ConstructorInfo constructor;
         static FieldInfo modes;
+        static object hideMode,emptyMode;
         static bool bottles;
         static string current;
         static int world;
@@ -59,10 +60,22 @@ namespace OxygenOptional {
             // AllTools has initialized the stock modes and returns MODES.Values.
             var dict=modes.GetValue(null) as IDictionary;
             if(dict==null) return;
-            if(button!=null && !dict.Contains(Hide))
-                dict.Add(Hide,constructor.Invoke(new object[]{Hide,new LocString("隐藏图标"),new LocString("已隐藏")}));
-            if(bottles && !dict.Contains(Empty))
-                dict.Add(Empty,constructor.Invoke(new object[]{Empty,new LocString("清空地面液瓶"),new LocString("选择液体")}));
+            if(button!=null && !dict.Contains(Hide)) {
+                hideMode=constructor.Invoke(new object[]{Hide,new LocString("隐藏图标"),new LocString("已隐藏")});
+                dict.Add(Hide,hideMode);
+            }
+            if(bottles && !dict.Contains(Empty)) {
+                emptyMode=constructor.Invoke(new object[]{Empty,new LocString("清空地面液瓶"),new LocString("选择液体")});
+                dict.Add(Empty,emptyMode);
+            }
+        }
+        // The tool can retain an old selection, or another mod can own the same key.
+        // Check once per gesture before suppressing any of its cell callbacks.
+        static bool OwnMode(string selected) {
+            object mode=selected==Hide && button!=null?hideMode:selected==Empty && bottles?emptyMode:null;
+            if(mode==null) return false;
+            var dict=modes.GetValue(null) as IDictionary;
+            return dict!=null && dict.Contains(selected) && ReferenceEquals(dict[selected],mode);
         }
         static void Start(DragTool __instance) {
             if(!tool.IsInstanceOfType(__instance)) return;
@@ -70,8 +83,10 @@ namespace OxygenOptional {
             if(!__instance.Dragging) return;
             var target=menu.Invoke(null,null);
             if(target==null || ClusterManager.Instance==null) return;
+            string selected=key.Invoke(target,null) as string;
+            if(!OwnMode(selected)) return;
             world=ClusterManager.Instance.activeWorldId;
-            current=key.Invoke(target,null) as string;
+            current=selected;
         }
         static void Clear(DragTool __instance){
             if(!tool.IsInstanceOfType(__instance)) return;

@@ -49,7 +49,7 @@ namespace OxygenOptional {
                 switch(name) {
                     case "GeyserOverlay": Entry.Attempt(name,delegate { Geysers(h,assembly); }); break;
                     case "CustomGameSettingsModifier": Entry.Attempt(name,delegate { Difficulty(assembly,true); }); break;
-                    case "NoManualDelivery": Entry.Attempt(name,delegate { Manual(assembly); }); break;
+                    case "NoManualDelivery": Entry.Attempt(name,delegate { Manual(h,assembly); }); break;
                     case "ResearchQueue": Entry.Attempt(name,delegate {
                         string hotkey=STRINGS.UI.PRE_KEYWORD+"{0}"+STRINGS.UI.PST_KEYWORD;
                         Field(assembly.GetType("PeterHan.ResearchQueue.ResearchQueueStrings"),"QueueTooltip",
@@ -99,6 +99,9 @@ namespace OxygenOptional {
             if(Strings.TryGet(key,out old) && old.String==source) Strings.Add(key,translated);
         }
         static void Field(Type type,string name,string source,string translated) {
+            FieldWithKey(type,name,source,translated,source);
+        }
+        static void FieldWithKey(Type type,string name,string source,string translated,string registeredSource) {
             if(type==null) return;
             var f=type.GetField(name,BindingFlags.Public|BindingFlags.Static|BindingFlags.DeclaredOnly);
             if(f==null || f.IsInitOnly || f.FieldType!=typeof(LocString)) return;
@@ -109,7 +112,7 @@ namespace OxygenOptional {
             string key=value.key.String;
             StringEntry entry;
             if(!string.IsNullOrEmpty(key) && Strings.TryGet(key,out entry)) {
-                if(entry.String!=source) return;
+                if(entry.String!=registeredSource && entry.String!=source) return;
                 Strings.Add(key,translated);
             }
             var replacement=new LocString(translated);
@@ -129,15 +132,6 @@ namespace OxygenOptional {
                 "<color=#fec315>大部分改动需重新读档后生效！</color>");
             Field(a.GetType(root+"+TITLE"),"TITLETEXT","Difficulty Settings","难度设置");
             Field(a.GetType(root+"+CLOSE"),"TEXT","Close","关闭");
-        }
-        static void Manual(Assembly a) {
-            var t=a.GetType("NoManualDelivery.STRINGS");
-            Field(t,"ALLOWMANUALSTORE","Allow Manual Storage","允许手动存入");
-            Field(t,"ALLOWMANUALPIKUP","Allow Manual Pickup","允许手动取走");
-            string arm=STRINGS.UI.FormatAsKeyWord(STRINGS.UI.StripLinkFormatting(STRINGS.BUILDINGS.PREFABS.SOLIDTRANSFERARM.NAME));
-            foreach(string label in new[]{"{SOLIDTRANSFERARM}",arm})
-                Field(t,"AUTOMATABLE_TOOLTIP","Allow only if the "+label+" can't do it in a certain time",
-                    "仅当"+label+"未能在指定时间内完成任务时，才允许复制人搬运。");
         }
     }
 }

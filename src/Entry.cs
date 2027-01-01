@@ -52,6 +52,17 @@ namespace OxygenOptional {
                 // Text corrections never enable gameplay patches.
                 s.Set("TranslationFix",0);
             }
+            if(s.Get("ExuberantNaturalColor")==1) {
+                if(DlcManager.FeaturePlantMutationsEnabled())
+                    Attempt("exuberant crop colour",delegate { ExuberantColor.Install(harmony); });
+                s.Set("ExuberantNaturalColor",0);
+            }
+            int exuberantEffect=s.Get("ExuberantEffect");
+            if(exuberantEffect!=0) {
+                if(DlcManager.FeaturePlantMutationsEnabled())
+                    Attempt("exuberant effect",delegate { ExuberantEffect.Install(harmony,exuberantEffect); });
+                s.Set("ExuberantEffect",0);
+            }
             // Both the old and new mod can be present on disk. Only defer to a loaded assembly.
             foreach(var a in AppDomain.CurrentDomain.GetAssemblies()) {
                 if(!string.Equals(a.GetName().Name,"betterOXY",StringComparison.OrdinalIgnoreCase)) continue;
@@ -78,6 +89,9 @@ namespace OxygenOptional {
             if(s.Get("FacadeDefaults")==1)Attempt("building facade defaults",delegate{ FacadeDefaults.Install(harmony); });
             SupplyQuality.Install(harmony,s);
             ViewQuality.Install(harmony,s);
+            if(s.Get("DigBothLayers")==1) Attempt("dig both layers",delegate{ DigBothLayers.Install(harmony); });
+            if(s.Get("WallHidesUtilities")==1 || s.Get("PlateHidesUtilities")==1 || s.Get("GlassHidesUtilities")==1)
+                WallCover.Install(harmony,s);
             SpaceQuality.Install(harmony,s);
             if(!DlcManager.IsExpansion1Active()) { s.Battery=0; s.Loss=-1; }
             ColonyChanges.Install(harmony,s);
@@ -89,6 +103,8 @@ namespace OxygenOptional {
             Attempt("power rules",delegate { RulePower.Install(harmony,s); });
             Attempt("factory rules",delegate { RuleFactory.Install(harmony,s); });
             Attempt("farming rules",delegate { RuleFarming.Install(harmony,s); });
+            Attempt("critter diets",delegate { RanchDiet.Install(harmony,s); });
+            Attempt("offspring chances",delegate { RanchBirth.Install(harmony,s); });
             RuleLogistics.Install(harmony,s);
             if(s.Get("CarryKg")>0) Attempt("carry",delegate { InstallCarry(harmony); });
             if(s.Mining!=0) Attempt("mining",delegate { Mining.Install(harmony,s.Mining/100f); });
@@ -97,9 +113,13 @@ namespace OxygenOptional {
                 Attempt("mutant seeds",delegate { MutantSeeds.Install(harmony,s); });
         }
         internal static bool Available(Option o) {
+            if(!o.IsQuality && o.Category=="畜牧")
+                return Assets.TryGetPrefab(new Tag(o.BuildingId))!=null &&
+                    (o.BirthTag!="SquirrelAquaticEgg" || Assets.TryGetPrefab(new Tag(o.BirthTag))!=null);
             if(!o.IsQuality && o.Category==Categories.Space) return DlcManager.IsExpansion1Active();
             if(o.Category==Categories.Springs) return SpringLimits.Available(o.Key);
             switch(o.Key) {
+                case "ExuberantNaturalColor": case "ExuberantEffect": return DlcManager.FeaturePlantMutationsEnabled();
                 case "RadiationThreshold": return DlcManager.FeatureRadiationEnabled();
                 case "RailGunReturn": case "CargoReasons":
                 case "RenameWorld": case "ParticleInjury": case "EngineIcons":

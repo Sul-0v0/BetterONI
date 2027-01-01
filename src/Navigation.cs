@@ -22,15 +22,23 @@ namespace OxygenOptional {
         internal const int SearchHeight=32, SearchGap=12, FooterHeight=63;
         internal static int Height(bool compact) { return compact?FeatureHeight:DataHeight; }
         internal static int Gap(bool compact) { return compact?8:DataGap; }
-        internal static int RowHeight(string id) { return id=="MegaBrainTank"?150:BuildingRow; }
+        internal static int RowHeight(string id) { return id=="MegaBrainTank"?150:RanchCatalog.Contains(id)?93:BuildingRow; }
         internal static int BuildingHeight(int count,string id=null) { return BuildingHeader+RowHeight(id)*count; }
         // Collapse matching child keys into their editor even if the search
         // returned just the switch or just the element type.
-        internal static List<int> DisplayRows(IList<int> indices) {
+        internal static List<int> DisplayRows(IList<int> indices) { return DisplayRows(indices,false); }
+        internal static List<int> DisplayRows(IList<int> indices,bool search) {
             var rows=new List<int>(indices.Count);
             var grouped=new HashSet<Option>();
             foreach(int index in indices) {
                 Option o=Option.All[index], row=o.Parent??o;
+                // Editing a matching egg also changes its siblings. Show the
+                // entire distribution even when only one egg matched a query.
+                if(search && o.BirthGroup!=null) {
+                    if(grouped.Add(o.BirthGroup[0]))
+                        foreach(var chance in o.BirthGroup) rows.Add(Array.IndexOf(Option.All,chance));
+                    continue;
+                }
                 if(row.Children!=null && !grouped.Add(row)) continue;
                 rows.Add(row==o?index:Array.IndexOf(Option.All,row));
             }

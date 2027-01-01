@@ -45,22 +45,23 @@ public static class OverlayTests {
         int n=tile.width;
         Color32 Sample(int i,int j)=>tile.pixels[j*n+i];
         var fill=Sample(n/2,n/2);
-        Check(fill.r==255 && fill.g==153 && fill.b==159 && Math.Abs(fill.a-26)<=1,"Pale red fill");
+        Check(fill.r==144 && fill.g==255 && fill.b==80 && Math.Abs(fill.a-13)<=1,"Subtle green fill");
         void Edge(bool exposed,int column,int row,int dx,int dy) {
             Color32 At(int inward,int along)=>Sample(column+dx*inward+dy*along,row+dy*inward+dx*along);
             var peak=At(0,0);
             Check(At(0,n/4)==fill,"Dash gap");
             if(!exposed) { Check(peak==fill,"Shared edge marked"); return; }
-            Check(peak.a>210 && peak.r==255 && peak.g>fill.g && peak.b>fill.b,"Missing pale red dash");
-            byte fade=At(n/16,0).a;
-            Check(fade<peak.a && fade>fill.a && At(n/8,0)==fill,"Inward fade");
+            Check(peak.a==255 && peak.g==255 && peak.r==144 && peak.b==80,"Missing green dash");
+            var rim=At(n/16,0);
+            Check(rim.g<64 && rim.r<32 && rim.b<48 && rim.a>160 && rim.a<peak.a,"Dark inner rim");
+            Check(At(n/8,0)==fill,"Rim extends too far into the cell");
         }
         Edge(!Marked(x-1,y),0,n/2,1,0);
         Edge(!Marked(x+1,y),n-1,n/2,-1,0);
         Edge(!Marked(x,y-1),n/2,0,0,1);
         Edge(!Marked(x,y+1),n/2,n-1,0,-1);
         if(Marked(x-1,y) && Marked(x,y-1))
-            Check(Math.Abs(Sample(0,0).a-140)<=1 && Sample(n/8,n/8)==fill,"Interior grid dot");
+            Check(Math.Abs(Sample(0,0).a-134)<=1 && Sample(n/8,n/8)==fill,"Interior grid dot");
     }
 #endif
     public static string Run() {
@@ -89,13 +90,13 @@ public static class OverlayTests {
         const string layer="STRINGS.UI.TOOLS.FILTERLAYERS.OO_HIGH_GAS.";
         Localization.language="en";
         legend(oxygen,info,true);
-        Check(Strings.labels[layer+"NAME"]=="High Pressure" && Strings.labels[layer+"TOOLTIP"].Contains("Pink dashes")
+        Check(Strings.labels[layer+"NAME"]=="High Pressure" && Strings.labels[layer+"TOOLTIP"].Contains("Green dashes")
             && Strings.labels[layer+"TOOLTIP"].Contains("4 kg"),"English pressure legend");
         oxygen.legendFilters=new[]{foreign};
         Localization.language="zh_klei";
         legend(oxygen,info,true);
         legend(oxygen,info,true);
-        Check(Strings.labels[layer+"NAME"]=="高压气体" && Strings.labels[layer+"TOOLTIP"].Contains("淡红虚线")
+        Check(Strings.labels[layer+"NAME"]=="高压气体" && Strings.labels[layer+"TOOLTIP"].Contains("绿色虚线")
             && Strings.labels[layer+"TOOLTIP"].Contains("4 千克"),"Chinese pressure legend");
         var hook=Bind<Action<GameObject,UserMenuScreen,bool>>("WireMenu");
         Action<GameObject,UserMenuScreen> wire=(o,m)=>hook(o,m,true);
@@ -308,7 +309,10 @@ namespace UnityEngine {
         public static float Clamp01(float a)=>Math.Clamp(a,0,1);
     }
     readonly record struct Color(float r,float g,float b,float a) {
-        public static Color Lerp(Color a,Color b,float t)=>a;
+        public static Color Lerp(Color a,Color b,float t) {
+            t=Mathf.Clamp01(t);
+            return new(a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t,a.a+(b.a-a.a)*t);
+        }
         static byte Byte(float v)=>(byte)MathF.Round(255*Mathf.Clamp01(v));
         public static implicit operator Color32(Color c)=>new(Byte(c.r),Byte(c.g),Byte(c.b),Byte(c.a));
     }

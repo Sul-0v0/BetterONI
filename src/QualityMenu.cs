@@ -19,29 +19,33 @@ namespace OxygenOptional {
             return new QualityGroup(key,null,guide,key);
         }
         static readonly QualityGroup[] groups={
-            new QualityGroup("Build","建造偏好",true,"FacadeDefaults","LockMaterials","BuildFavorites"),
-            new QualityGroup("Copy","复制设置",true,"CopyFacade","CopyRebuild"),
-            new QualityGroup("Terrain","自然建造",true,"NaturalTile","NaturalTileKg","NaturalWall","NaturalWallKg"),
-            Item("BuildPinyin"),Item("BulkHideIcons"),Item("EmptyBottles"),
-            Item("FallingSand"),Item("RememberToolFilters"),
             new QualityGroup("Pod","打印舱",false,"PodGoals","LocateHijack"),
             new QualityGroup("Drag","框选辅助",true,"DragKeepVisible","DragRoomArea","DragFontPercent","DragTextContrast",
                 "DragTextRGB","DragTintRGB","DragEdgePan","DragEdgeRange","DragEdgeSpeed"),
+            Item("RememberToolFilters"),Item("FallingSand"),
+            new QualityGroup("Terrain","自然建造",true,"NaturalTile","NaturalTileKg","NaturalWall","NaturalWallKg"),
+            Item("DigBothLayers",false),
+            new QualityGroup("Build","建造偏好",true,"FacadeDefaults","LockMaterials","BuildFavorites"),
+            new QualityGroup("Copy","复制设置",true,"CopyFacade","CopyRebuild"),
+            Item("BuildPinyin"),Item("BulkHideIcons"),Item("EmptyBottles"),
             new QualityGroup("Light","光线修改",true,"NightLightPercent","LampGlarePercent"),
             new QualityGroup("Camera","镜头返回",false,"FastHome","ReturnSeconds"),
             new QualityGroup("Text","显示与文字",true,"TranslationFix","ItemWeights"),
             Item("LiquidAppearance"),
+            new QualityGroup("WallCover","墙板遮挡管线",true,"WallHidesUtilities","PlateHidesUtilities","GlassHidesUtilities"),
             new QualityGroup("StationOrders",null,true,"StationOrders","StationInventory"),
             Item("LoaderRedStop",false),Item("RefineryForecast"),
             new QualityGroup("Mutant","变异种子",false,
                 "MutantSeedHarvest","MutantSeedChancePercent","MutantSeedAgriculture"),
+            Item("ExuberantNaturalColor",false),Item("ExuberantEffect"),
             Item("NaturalSeeds"),Item("AutoCompost"),Item("CritterSpecies"),
             Item("RoomReasons"),
             new QualityGroup("Notify","通知与警报",true,"CritterHunger","ParticleInjury"),
-            Item("RailDirection",false),Item("FilterOutlets"),Item("WireLocator"),Item("HighGasOverlay"),
+            Item("RailDirection",false),Item("RailCargoVisibility",false),
+            Item("FilterOutlets"),Item("WireLocator"),Item("HighGasOverlay"),
             new QualityGroup("Idle","空闲走动",true,"NearIdle","SuitReturnSeconds"),
             new QualityGroup("Staff","人员面板",false,"StaffSize","DietScroll"),
-            Item("PillAnimation"),new QualityGroup("Radiation","辐射接触反应",true,"RadiationThreshold"),Item("NeuralVacillator"),
+            Item("PillAnimation"),new QualityGroup("Radiation","减少辐射不适动画",true,"RadiationThreshold"),Item("NeuralVacillator"),
             new QualityGroup("Space","星图显示",true,"RenameWorld","EngineIcons"),
             new QualityGroup("Return","返航安排",true,"ReturnBed","UnloadArtifacts"),
             new QualityGroup("SpaceCargo","航天物流",true,"RailGunReturn","CargoReasons"),
@@ -60,9 +64,10 @@ namespace OxygenOptional {
 
     public sealed partial class OptionsWindow {
         const int QHeader=56, QLine=61, QSingle=70, QGap=8;
-        // Headers and single rows share one fixed picture column. A changing
-        // status caption must never move the icon or cover its click target.
+        // Keep the guide immediately before the switch or the wider effect picker.
+        // Changing captions must never move the icon or cover its click target.
         const int GuideSize=42, GuideLeft=528, StatusLeft=GuideLeft+GuideSize+2;
+        const int EffectLeft=466, EffectGuideLeft=EffectLeft-GuideSize-6;
         const int LiquidWidth=106, LiquidLeft=GuideLeft-4-LiquidWidth;
         // General keeps the first two headers and the shortcuts visible together.
         static int SingleHeight(Option o){return o.Category==Categories.General?QLine:QSingle;}
@@ -160,12 +165,12 @@ namespace OxygenOptional {
             return t;
         }
         static bool HasDetailButton(string key) { return key=="Drag" || key=="Light"; }
-        void GuideButton(Transform p,string key,float centerY) {
+        void GuideButton(Transform p,string key,float centerY,int left=GuideLeft) {
             if(HasDetailButton(key)) {
                 ui.Button(p,"Guide","查看详细",StatusLeft-13-92,centerY-17,92,34,Controls.Neutral,delegate{ViewGuide(key);},15);
                 return;
             }
-            var hit=Controls.Rect(p,"Guide",GuideLeft,centerY-GuideSize*.5f,GuideSize,GuideSize);
+            var hit=Controls.Rect(p,"Guide",left,centerY-GuideSize*.5f,GuideSize,GuideSize);
             Controls.Paint(hit,Color.clear,false,true).raycastTarget=true;
             var b=hit.gameObject.AddComponent<Button>();
             b.transition=Selectable.Transition.None;
@@ -278,7 +283,7 @@ namespace OxygenOptional {
             readonly QualityCard card;
             readonly Option o;
             readonly bool inactive;
-            readonly TextMeshProUGUI title,help;
+            readonly TextMeshProUGUI title,help,effectName;
             readonly SectionView.FeatureSwitch toggle;
             readonly OptionSlider slider;
             readonly Image fill;
@@ -310,15 +315,26 @@ namespace OxygenOptional {
                 bool liquid=o.Key=="LiquidAppearance";
                 bool hasGuide=spec.Single && spec.Guide;
                 int left=spec.Single?74:88;
-                int width=(!o.IsToggle?280:liquid?LiquidLeft-8:hasGuide?GuideLeft-11:544)-left;
+                int width=(o.Key=="ExuberantEffect"?EffectGuideLeft-8:!o.IsToggle?280:liquid?LiquidLeft-8:hasGuide?GuideLeft-11:544)-left;
                 title=FitLabel(ui.Text(Root,"",left,h*.5f-25,width,27,18,Controls.Title,true),14);
                 if(o.Key=="BulkHideIcons") WorkshopHint(ui,Controls.Rect(Root,"WorkshopLinks",left,h*.5f+1,width,24));
                 else help=FitLabel(ui.Text(Root,"",left,h*.5f+1,width,24,14,Controls.Light));
                 if(o.IsToggle) {
+                    if(!inactive) owner.BindToggle(Root,Toggle);
                     toggle=new SectionView.FeatureSwitch(ui,Root,Toggle,inactive,centerY:h*.5f,
                         labelLeft:hasGuide?StatusLeft:550);
                     if(liquid) ui.Button(Root,"EditLiquids","选择液体",LiquidLeft,h*.5f-17,LiquidWidth,34,Controls.Neutral,owner.EditLiquids,15);
                     if(hasGuide) owner.GuideButton(Root,spec.Id,h*.5f);
+                } else if(o.Key=="ExuberantEffect") {
+                    float y=(h-36)*.5f;
+                    if(hasGuide) owner.GuideButton(Root,spec.Id,h*.5f,EffectGuideLeft);
+                    var previous=ui.Button(Root,"PreviousEffect","",EffectLeft,y,36,36,Controls.Neutral,delegate{Set(Option.StepExuberant(Value,-1),false);});
+                    var next=ui.Button(Root,"NextEffect","",658,y,36,36,Controls.Neutral,delegate{Set(Option.StepExuberant(Value,1),false);});
+                    MenuGlyphs.PageArrow(previous.transform,true);
+                    MenuGlyphs.PageArrow(next.transform,false);
+                    previous.interactable=next.interactable=!inactive;
+                    Controls.Panel(Root,"Selection",EffectLeft+42,y,144,36,Controls.Inset);
+                    effectName=FitLabel(ui.Text(Root,"",EffectLeft+46,y,136,36,16,Controls.Title,true,TextAlignmentOptions.Center));
                 } else if(o.Key=="DragTintRGB" || o.Key=="DragTextRGB") {
                     float y=(h-36)*.5f;
                     for(int i=0;i<swatches.Length;i++) {
@@ -360,7 +376,7 @@ namespace OxygenOptional {
                 float x=HintPart(ui,row,0,"配合");
                 x=HintPart(ui,row,x,"「批量操作工具」",OpenBulkTool);
                 x=HintPart(ui,row,x,"与");
-                x=HintPart(ui,row,x,"「隐藏图标」",OpenHideIcons);
+                x=HintPart(ui,row,x,"「隐藏提示」",OpenHideIcons);
                 HintPart(ui,row,x,"模组使用。");
             }
             static float HintPart(Controls ui,Transform row,float x,string text,UnityEngine.Events.UnityAction open=null) {
@@ -375,7 +391,8 @@ namespace OxygenOptional {
                     button.onClick.AddListener(open);
                     label.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T("打开"+text+"的 Steam 创意工坊页面"));
                 }
-                return x+width;
+                // TextMesh Pro excludes the final space from the preferred width.
+                return x+width+(label.text.EndsWith(" ",StringComparison.Ordinal)?4:0);
             }
             static void OpenBulkTool() {
                 App.OpenWebURL("https://steamcommunity.com/sharedfiles/filedetails/?id=1843647561");
@@ -417,7 +434,7 @@ namespace OxygenOptional {
                 if(inactive) return "需启用「眼冒金星！」扩展包";
                 switch(o.Key) {
                     case "NightLightPercent": return "数值越高，夜色越浅";
-                    case "RadiationThreshold": return "按标准难度的每周期吸收量";
+                    case "RadiationThreshold": return "越高越少触发（拉德/周期）";
                     case "LampGlarePercent": return "减弱建筑灯光的光晕";
                     case "ReturnSeconds": return "自动定位后保留，默认 10 秒";
                     case "DragTextRGB": return s.Get("DragTextContrast")==0?"锁定后生效，可先选色":o.Help;
@@ -504,6 +521,9 @@ namespace OxygenOptional {
                             toggle.Mixed(v==1?"仅订单":"仅库存",ink);
                         else if(waiting && !inactive) toggle.Set(v==1,ink,v==1?"预设开启":"预设关闭");
                         else toggle.Set(v==1,ink);
+                    } else if(effectName!=null) {
+                        effectName.text=MenuText.ExuberantName(v);
+                        effectName.color=inactive?Controls.Light:changed?owner.QualityAccent:Controls.Title;
                     } else if(tintReset!=null) {
                         input.SetTextWithoutNotify(MenuText.T(o.Format(v,false)));
                         PreviewTint(v);

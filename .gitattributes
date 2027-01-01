@@ -5,3 +5,4 @@
 *.yaml -text
 *.svg  -text
 *.png  binary
+*.bytes binary

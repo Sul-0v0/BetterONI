@@ -33,7 +33,8 @@ namespace NavigationTests {
                 new[]{"BasicSingleHarvestPlantCycles","BasicSingleHarvestPlantYield","PrickleFlowerCycles","PrickleFlowerYield","MushroomPlantCycles","MushroomPlantYield","ColdWheatCycles","ColdWheatYield","SpiceVineCycles","SpiceVineYield","BasicFabricPlantCycles","BasicFabricPlantYield","SwampLilyCycles","SwampLilyYield","SeaLettuceCycles","SeaLettuceYield","BeanPlantCycles","BeanPlantYield","SaltPlantCycles","SaltPlantYield","SwampHarvestPlantCycles","SwampHarvestPlantYield","FarmStationSeconds","FertilizerMakerPowerW","FertilizerMakerHeatRateW","FertilizerMakerInDirtyWaterG","FertilizerMakerInDirtG","FertilizerMakerInPhosphoriteG","FertilizerMakerOutFertilizerG","BasicSingleHarvestPlantSupplyDirt","BasicSingleHarvestPlantKeepCropCost","PrickleFlowerSupplyWater","PrickleFlowerKeepCropCost","MushroomPlantSupplySlimeMold","MushroomPlantKeepCropCost","ColdWheatSupplyWater","ColdWheatSupplyDirt","ColdWheatKeepCropCost","SpiceVineSupplyDirtyWater","SpiceVineSupplyPhosphorite","SpiceVineKeepCropCost","BasicFabricPlantSupplyDirtyWater","BasicFabricPlantKeepCropCost","SeaLettuceSupplySaltWater","SeaLettuceKeepCropCost","BeanPlantSupplyEthanol","BeanPlantSupplyDirt","BeanPlantKeepCropCost","SaltPlantSupplySand","SaltPlantKeepCropCost","SwampHarvestPlantSupplyDirtyWater","SwampHarvestPlantKeepCropCost"},
                 new[]{"OilRefineryPowerW","OilRefineryHeatRateW","OilRefineryInCrudeOilG","OilRefineryOutPetroleumG","OilRefineryOutMethaneG","PolymerizerPowerW","PolymerizerHeatRateW","PolymerizerOutPolypropyleneG","MetalRefineryPowerW","MetalRefineryHeatRateW","GlassForgePowerW","GlassForgeHeatRateW","RockCrusherPowerW","RockCrusherHeatRateW","SupermaterialRefineryPowerW","SupermaterialRefineryHeatRateW","KilnHeatRateW","MicrobeMusherPowerW","MicrobeMusherHeatRateW","CookingStationPowerW","CookingStationHeatRateW","GourmetCookingStationPowerW","GourmetCookingStationHeatRateW","GourmetCookingStationInMethaneG","GourmetCookingStationOutCarbonDioxideG","MetalRefineryRecipeTimePercent","GlassForgeRecipeTimePercent","RockCrusherRecipeTimePercent","KilnRecipeTimePercent","SupermaterialRefineryRecipeTimePercent","PolymerizerFeedKg","PolymerizerSteamKg","PolymerizerCO2Kg"},
                 new[]{"GeyserKg_steam","GeyserKg_hot_steam","GeyserKg_hot_hydrogen","GeyserKg_methane","GeyserKg_hot_co2","GeyserKg_chlorine_gas","GeyserKg_chlorine_gas_cool","GeyserKg_hot_po2","GeyserKg_slimy_po2","GeyserKg_hot_water","GeyserKg_salt_water","GeyserKg_filthy_water","GeyserKg_slush_water","GeyserKg_slush_salt_water","GeyserKg_murky_brine","GeyserKg_liquid_sulfur","GeyserKg_liquid_co2","GeyserKg_oil_drip","GeyserKg_big_volcano","GeyserKg_small_volcano","GeyserKg_molten_gold","GeyserKg_molten_iron","GeyserKg_molten_copper","GeyserKg_molten_aluminum","GeyserKg_molten_tungsten","GeyserKg_molten_niobium","GeyserKg_molten_cobalt"},
-                new[]{"HatchMineralKg","HatchCoalPercent"},
+                Array.ConvertAll(Array.FindAll(Option.All,o=>o.Key=="HatchMineralKg" || o.Key=="HatchCoalPercent" ||
+                    o.Key.StartsWith("RanchFood_") || o.Key.StartsWith("RanchYield_") || o.Key.StartsWith("RanchBirth_")),o=>o.Key),
                 new[]{"SolidCargoBaySmallKg","CargoBayClusterKg","LiquidCargoBaySmallKg","LiquidCargoBayClusterKg","GasCargoBaySmallKg","GasCargoBayClusterKg"}
             };
             for(int pass=0;pass<2;pass++) {
@@ -81,7 +82,7 @@ namespace NavigationTests {
                     Check(trimmed.Active.Name=="画面" && trimmed.Groups.Count==5,"empty quality tabs are skipped");
                     var general=quality.Active;
                     var generalKeys=new HashSet<string>{"FacadeDefaults","LockMaterials","BuildPinyin",
-                        "CopyRebuild","CopyFacade","FallingSand","BulkHideIcons","NaturalTile","NaturalWall","NaturalTileKg","NaturalWallKg",
+                        "CopyRebuild","CopyFacade","FallingSand","DigBothLayers","BulkHideIcons","NaturalTile","NaturalWall","NaturalTileKg","NaturalWallKg",
                         "EmptyBottles","PodGoals","LocateHijack","BuildFavorites","RememberToolFilters",
                         "DragKeepVisible","DragRoomArea","DragFontPercent","DragTextContrast","DragTextRGB","DragTintRGB",
                         "DragEdgePan","DragEdgeRange","DragEdgeSpeed"};
@@ -92,10 +93,10 @@ namespace NavigationTests {
                         foreach(int id in group.Items)
                             Check(Option.All[id].IsQuality && seen.Add(id),"misplaced feature "+id);
                         if(group.Name=="耕牧") {
-                            var expected=new HashSet<string>{"MutantSeedHarvest","MutantSeedChancePercent","MutantSeedAgriculture","NaturalSeeds","AutoCompost","CritterSpecies"};
+                            var expected=new HashSet<string>{"MutantSeedHarvest","MutantSeedChancePercent","MutantSeedAgriculture","ExuberantNaturalColor","ExuberantEffect","NaturalSeeds","AutoCompost","CritterSpecies"};
                             foreach(int id in group.Items)
                                 Check(expected.Remove(Option.All[id].Key),"unexpected seed feature");
-                            Check(expected.Count==0 && OptionLayout.ContentHeight(group.Items,id=>Option.All[id].IsToggle,card)==551,
+                            Check(expected.Count==0 && OptionLayout.ContentHeight(group.Items,id=>Option.All[id].IsToggle,card)==794,
                                 "quality seed controls must stay together outside the crop tab");
                         }
                     }

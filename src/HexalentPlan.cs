@@ -70,7 +70,9 @@ namespace OxygenOptional {
             sheet.wrapMode=TextureWrapMode.Clamp;
             sheet.SetPixels32(art);
             sheet.Apply(true,true);
-            lines=Sprite.Create(sheet,new Rect(0,0,Width,Height),new Vector2(.5f,.22f),110f,0,SpriteMeshType.FullRect);
+            // The low edge between the two feet is at (73,7). Keep that
+            // stroke on the soil line on both the cursor and the order.
+            lines=Sprite.Create(sheet,new Rect(0,0,Width,Height),new Vector2(.5f,7f/Height),110f,0,SpriteMeshType.FullRect);
         }
         static void Stroke(Color32[] pixels,float radius,params int[] points){
             for(int i=2;i<points.Length;i+=2){

@@ -127,13 +127,18 @@ namespace OxygenOptional {
         // Old category words belong to the moved settings, not every future General item.
         const string BuildAliases="建造 建筑 ";
         const string DragAliases="框选辅助 框选尺寸 智能拖动 拖拽 Smart Drag Tool ";
+        const string WallAliases="墙板遮挡管线 隐藏管线 遮挡管道 水管 气管 电线 自动化线 信号线 电弧蛞蝓 贴纸 "+
+            "Walls Hide Utilities Pipes Wires Conveyor Rails Overlay Plug Slug Sticker ";
         static readonly Dictionary<string,string> aliases = new Dictionary<string,string>(StringComparer.Ordinal) {
             { "NaturalSeeds", "自然种子 自然种植 野生植物 野生种植 Wild Planting" },
             { "FallingSand", BuildAliases+"落沙 沙子 浮土 自动补挖 塌方 Falling Sand" },
+            { "DigBothLayers", "双层挖掘 同时挖掘 一次挖两层 自然方块 挖背景墙 Dig Both Layers Tiles Natural Backwall" },
             { "NeuralVacillator", "神经振荡器 神经震荡器 神经振荡结果 自动暂停 ChooseNeuralVacillator Neural Vacillator" },
             { "MutantSeedHarvest", "突变种子 变异植物 留种 种子掉落" },
             { "MutantSeedChancePercent", "突变种子 基础收获几率 收获概率 掉落概率 基础概率 出种率" },
             { "MutantSeedAgriculture", "变异种子 突变种子 农民 农业技能 农业能力 农业等级 种子加成" },
+            { "ExuberantNaturalColor", "旺盛变异 植物滤镜 作物颜色 果实染色 Exuberant Crop Tint Restore Natural Colors" },
+            { "ExuberantEffect", "旺盛特效 变异动画 臭气 烟雾 原版 琥珀改色 蜜桃星芒 青桃星芒 青绿色 桃花瓣 轻烟 Exuberant Plant Effect Original Amber Tint Peach Sparkles Jade Sparkles Peach Petals Wisps" },
             { "NightLightPercent", "光线修改 夜间灯光 台灯" },
             { "LampGlarePercent", "光线修改 物品光 物品光晕 台灯 流明石英" },
             { "FastHome", "镜头返回" },
@@ -151,8 +156,9 @@ namespace OxygenOptional {
             { "LockMaterials", BuildAliases+"建造偏好" },
             { "BuildFavorites", BuildAliases+"建造偏好 收藏栏 固定 常用建筑 Favorites" },
             { "RememberToolFilters", "挖掘 拆除 拆解 筛选偏好 背景墙 植物" },
+            { "RailCargoVisibility", "运输轨道 固体运输 轨道堵塞 静止 停滞 卡住 货物透墙 露出 隐藏 重载存档 普通视图 Fix Conveyor Cargo Visibility Rail Shipping Overlay Stalled Blocked Reload Walls Buildings" },
             { "WireLocator", "电力 电线 导线 电线桥 接合板 额定功率 过载 定位" },
-            { "HighGasOverlay", "氧气概览 气体概览 气压 淡红色虚线 范围框 金色斜纹 白框 耳膜破裂" },
+            { "HighGasOverlay", "氧气概览 气体概览 气压 绿色虚线 绿框 淡红虚线 淡红色虚线 范围框 金色斜纹 白框 耳膜破裂" },
             { "FilterOutlets", "气体筛选器 液体筛选器 排出口 管道 筛选输出" },
             { "CritterSpecies", "计数 混养 蛋 动物 自动化 信号 成体 幼体 成年 幼年 全选" },
             { "LoaderRedStop", "自动化 固体运输 信号 红色 停收 机械臂" },
@@ -174,7 +180,7 @@ namespace OxygenOptional {
             { "GasSensorMaxKg", "自动化 逻辑 气压传感器高压量程 高压量程 HighPressure" },
             { "LiquidSensorMaxKg", "自动化 逻辑 水压传感器 液压传感器高压量程" },
             { "BuildPinyin", BuildAliases+"建造工具 乳化器 超冷 黏胶 "+Alias("GlassTile")+" "+Alias("ExteriorWall") },
-            { "BulkHideIcons", BuildAliases+"建造工具" },
+            { "BulkHideIcons", BuildAliases+"建造工具 隐藏提示 屏蔽通知 Suppress Notifications" },
             { "CritterHunger", "通知与警报 关闭小动物饥饿提醒 仅留状态" },
             { "ParticleInjury", "通知与警报" },
             { "RenameWorld", "星图显示" },
@@ -183,6 +189,9 @@ namespace OxygenOptional {
             { "UnloadArtifacts", "返航安排" },
             { "ItemWeights", "显示与文字 文字与重量 按件显示重量 单重 每个 每件 千克 密封圈 动物油脂齿轮膏 动物油脂齿轮油 基础辐射药丸 Better Info Cards" },
             { "LiquidAppearance", "熔融铌 原油 岩浆 水 液体 旧版 跟随最新 U58 纹理 液面 颜色 旧液体 MoltenNiobium CrudeOil" },
+            { "WallHidesUtilities", WallAliases+"干板墙遮管线 干墙 Drywall" },
+            { "PlateHidesUtilities", WallAliases+"变温板遮管线 Tempshift Plate" },
+            { "GlassHidesUtilities", WallAliases+"玻璃墙 玻璃背景墙遮管线 Glass Backwall" },
             { "WireKW", "电线" },
             { "ConductiveWireKW", "电线 精炼导线" },
             { "InsulatedWireKW", "电线 橡胶线" },
@@ -200,7 +209,7 @@ namespace OxygenOptional {
             { "NaturalWall", "自然建造 天然背景墙 Natural Construction Backwall" },
             { "NaturalTileKg", "自然建造 土块质量 土块重量 建造质量 Natural Tile Mass" },
             { "NaturalWallKg", "自然建造 背景墙质量 背景墙重量 建造质量 Natural Backwall Mass" },
-            { "RadiationThreshold", "辐射接触反应 辐射表情 辐射动作 拉德 Radiation Exposure Rads" },
+            { "RadiationThreshold", "辐射接触反应 辐射表情 辐射动作 辐射动画 不适动作触发阈值 拉德 Radiation Reaction Exposure Rads flinch animation" },
             { "TranslationFix", "显示与文字 翻译修正 汉化 简体中文修正 译文 小纸箱 Move This Here 地质调谐仪 食盐 公用餐桌" }
         };
 
@@ -226,10 +235,13 @@ namespace OxygenOptional {
                 Option o=catalog[i];
                 string extra,building=Alias(o.BuildingId);
                 aliases.TryGetValue(o.Key,out extra);
+                if(o.BirthTag!=null) extra="变种 初始几率 变种几率 出生几率 初始概率 概率 繁殖 offspring morph chance";
+                if(o.IsConversion) extra="转化率 转换率 产量 conversion yield";
                 if(Array.IndexOf(Option.ElectrolysisKeys,o.Key)>=0) extra="按原配比 联动 倍率";
                 if(o.Key.EndsWith("RecipeTimePercent",StringComparison.Ordinal)) extra="制作时间 工时 倍率";
                 if(o.Category==Categories.Springs) {
-                    extra="超压阈值 停喷 喷发压力 "+(o.BuildingId=="SpringGas"?"喷口":"");
+                    extra="超压阈值 停喷 喷发压力 停喷压力 基础停喷阈值，实际值含实例修正。分析后可在详情中查看。 Shutoff Pressure Overpressure "+
+                        (o.BuildingId=="SpringGas"?"喷口 Gas Vents":o.BuildingId=="SpringLiquid"?"Geysers and Fissures":"Volcanoes");
                     building=Alias(o.ParameterIcon);
                 }
                 bool matches=true;
@@ -239,6 +251,9 @@ namespace OxygenOptional {
                     if(EnglishLabels!=null && term.Length>=2 && !Units.Contains(term) &&
                        EnglishLabels.TryGetValue(o,out english) && Has(english,term)) continue;
                     if(term=="文字与重量" && o.Key=="TranslationFix") continue;
+                    // Preserve exact matches against the former adjacent group and row names.
+                    if(o.Category==Categories.Springs && Has((o.BuildingId=="SpringGas"?"气体喷孔":
+                        o.BuildingId=="SpringLiquid"?"液体泉与裂缝":"火山与金属火山")+o.Parameter,term)) continue;
                     if(Has(o.Parameter,term) || (o.BuildingTitle!=null && Has(o.BuildingTitle+o.Parameter,term)) ||
                        Has(o.Category,term) || Has(o.SectionTitle,term) || Has(o.Help,term) ||
                        Has(o.Unit,term) || Has(o.Alt,term) || (term.Length>=3 && Has(o.Key,term)) || Has(extra,term) ||
@@ -360,6 +375,13 @@ namespace OxygenOptional {
 
 // syllables: generated by work/integration/lexicon.cjs
         static readonly string[] Syllables={
+            "dai 代","tu 兔","yang 养","shou 兽","hou 厚","zhao 召","ye 叶","ha 哈","huan 唤",
+            "ken 啃","hui 喙","zui 嘴","duo 多","qi 奇","shao 少","jian 尖","pa 帕","dai 带",
+            "cai 彩","pao 抛","ban 斑","zu 族","shuan 栓","wu 梧雾","jie 洁","yan 烟","niu 牛",
+            "ma 犸","hu 狐虎","wang 王","tian 甜田","chu 畜","yi 疫逸","huang 皇","zhang 章",
+            "mi 糜","rong 绒","mian 绵","yao 耀","chong 虫","rui 蚋","dou 蚪","e 蛾颚",
+            "xi 蜥","ke 蝌","luo 螺","xie 蟹谢","bao 豹","gui 贵龟","qiao 锹","shan 闪",
+            "ba 霸","xiu 馐","xun 驯","kui 魁","lin 鳞","ying 鹦","lu 鹿","gu 鼓",
             "ai 碍埃",
             "an 按安暗案",
             "ba 巴",

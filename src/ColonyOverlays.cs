@@ -149,8 +149,8 @@ namespace OxygenOptional {
             bool zh=Localization.GetCurrentLanguageCode()=="zh_klei";
             Strings.Add("STRINGS.UI.TOOLS.FILTERLAYERS."+GasKey+".NAME",zh?"高压气体":"High Pressure");
             Strings.Add("STRINGS.UI.TOOLS.FILTERLAYERS."+GasKey+".TOOLTIP",
-                zh?"淡红虚线圈出每格气体超过 4 千克的区域。复制人是否受伤还取决于暴露时间和防护。":
-                   "Pink dashes outline gas above 4 kg per tile. Injury risk also depends on protection and exposure time.");
+                zh?"绿色虚线圈出每格气体超过 4 千克的区域。复制人是否受伤还取决于暴露时间和防护。":
+                   "Green dashes outline gas above 4 kg per tile. Injury risk also depends on protection and exposure time.");
             Array.Resize(ref filters,filters==null?1:filters.Length+1);
             filters[filters.Length-1]=new ToolParameterMenu.ToggleData(GasKey,ToolParameterMenu.ToggleState.Off,true);
             __0.legendFilters=filters;

@@ -135,6 +135,11 @@ namespace OxygenOptional {
         internal const string QualityTitle="生活质量", DataTitle="规则调整";
         internal readonly string Key, Category, Icon, Parameter, Help, Unit, Alt;
         internal string ParameterIcon { get; private set; }
+        internal Option WithIcon(string icon) { ParameterIcon=icon; return this; }
+        internal string FoodTag, FoodOutput, BirthTag;
+        internal bool IsConversion;
+        internal float BirthWeight;
+        internal Option[] BirthGroup;
         internal readonly string BuildingId, BuildingTitle;
         // Every data item has a titled card, even when it has only one parameter.
         internal string GroupId { get { return BuildingTitle==null?null:BuildingId??Key; } }
@@ -328,14 +333,19 @@ namespace OxygenOptional {
                 min,limit+1,stock,example,step,"kg",stops:new[]{min,stock,stock*2,stock*5,limit})
                 .For(MachineField.VentPressure);
         }
-        static readonly Building SpringGas=new Building("SpringGas","气体喷孔",Categories.Springs,icon:"GeyserGeneric_methane");
-        static readonly Building SpringLiquid=new Building("SpringLiquid","液体泉与裂缝",Categories.Springs,icon:"GeyserGeneric_salt_water");
-        static readonly Building SpringVolcano=new Building("SpringVolcano","火山与金属火山",Categories.Springs,icon:"GeyserGeneric_molten_gold");
+        static readonly Building SpringGas=new Building("SpringGas","气体喷孔 · 停喷气压",Categories.Springs,icon:"GeyserGeneric_methane");
+        static readonly Building SpringLiquid=new Building("SpringLiquid","液体泉与裂缝 · 停喷压力",Categories.Springs,icon:"GeyserGeneric_salt_water");
+        static readonly Building SpringVolcano=new Building("SpringVolcano","火山与金属火山 · 停喷压力",Categories.Springs,icon:"GeyserGeneric_molten_gold");
+        internal const string SpringTip="设置喷发口附近的基础停喷阈值（千克/格）。仅调整过的类型在分析后显示实际阈值，已计入实例修正。喷发速率和周期不变。";
         internal const string SpringPrefix="GeyserKg_";
         static Option Spring(Building group,string type,string name,int stock) {
             // Store tenths for fine control of low-pressure vents. Defaults never override a save.
             int n=stock*10;
-            return new Option(SpringPrefix+type,group,name,"基础停喷阈值，实际值含实例修正。分析后可在详情中查看。",
+            string help=group==SpringGas?"调高可在更高气压下继续喷气，调低则更早停喷。":
+                group==SpringLiquid?"调高可在更高压力下继续喷液，调低则更早停喷。":
+                type.StartsWith("molten_",StringComparison.Ordinal)?"调高可在更高压力下继续喷出熔融金属，调低则更早停喷。":
+                "调高可在更高压力下继续喷出岩浆，调低则更早停喷。";
+            return new Option(SpringPrefix+type,group,name,help,
                 n/10,n*10,n,n*2,Math.Max(1,n/50),"kg/格",scale:10,jsonScale:10,
                 stops:new[]{n/10,n/2,n,n*2,n*5,n*10}) { ParameterIcon="GeyserGeneric_"+type };
         }
@@ -372,6 +382,15 @@ namespace OxygenOptional {
 
         // Key is the stable JSON name. Scale and AltScale are for display only.
         // JsonScale converts persisted numbers to integral in-memory units.
+        // Saved by index. Keep existing positions stable when adding new effects.
+        static readonly string[] exuberantEffects={"原版","琥珀改色","蜜桃星芒","桃花瓣","轻烟","青桃星芒"};
+        // Pair the two sparkle colours in the picker without renumbering saved choices.
+        static readonly int[] exuberantOrder={0,1,2,5,3,4};
+        internal static int StepExuberant(int value,int direction) {
+            int index=Array.IndexOf(exuberantOrder,value);
+            int count=exuberantOrder.Length;
+            return exuberantOrder[(index+direction+count)%count];
+        }
         internal static readonly Option[] All = CompleteCatalog(
             new Option("WheelW",ManualGenerator,"发电功率","跑轮运转时的发电功率",
                 400,4000,400,800,50,"W",1,"kW",1000),
@@ -555,6 +574,10 @@ namespace OxygenOptional {
                 0,10000,1000,2500,100,"%",scale:100,jsonScale:100,expansionOnly:true,isQuality:true,parameter:"基础几率"),
             new Option("MutantSeedAgriculture",Categories.Seeds,"","受农业属性影响","沿用普通种子的农业加成，原版每点增加 3.3 个百分点，最高 100%。",
                 0,1,0,1,1,"",isToggle:true,expansionOnly:true,isQuality:true),
+            new Option("ExuberantNaturalColor",Categories.Seeds,"","恢复旺盛作物原色","仅去除旺盛对果实等部位的染色，保留飘动特效和变异属性。",
+                0,1,0,1,1,"",isToggle:true,expansionOnly:true,isQuality:true),
+            new Option("ExuberantEffect",Categories.Seeds,"","旺盛变异","左右切换飘动特效，保存并重启游戏后生效。",
+                0,exuberantEffects.Length-1,0,4,1,"",expansionOnly:true,isQuality:true,parameter:"旺盛变异特效"),
             new Option("ItemWeights",Categories.Text,"","按件物品显示重量","保留件数，补充总重和每件重量。合并卡片按实际物品合计。",
                 0,1,0,1,1,"",isToggle:true,isQuality:true),
             Feature("FacadeDefaults",Categories.General,"记住建筑默认外观","建造预览可设置默认蓝图。复制建筑时优先沿用原外观。"),
@@ -569,8 +592,9 @@ namespace OxygenOptional {
             Feature("NaturalWall",Categories.General,"自然背景墙","在基地菜单选材修补天然背景，保留前景空间。"),
             TerrainMass("NaturalWallKg","自然背景墙默认质量",250,50),
             Feature("FallingSand",Categories.General,"坠落物补挖","复制人挖掘引发沙、雪等坠落时，按原优先级在落点补挖。"),
+            Feature("DigBothLayers",Categories.General,"一次挖掉地块和背景墙","挖掘时同时勾选“格子”和“天然背景墙”，一次框选即可依次挖掉两层。"),
             Feature("NeuralVacillator","复制人","神经振荡选择","振荡完成后暂停游戏，可指定或随机获得新特质，确认后恢复原状态。"),
-            Feature("BulkHideIcons",Categories.General,"批量隐藏图标","同时使用批量操作工具和隐藏图标模组时增加隐藏操作。"),
+            Feature("BulkHideIcons",Categories.General,"批量隐藏图标","配合「批量操作工具」和「隐藏提示」模组，框选多座建筑即可隐藏图标。"),
             Feature("FastHome",Categories.Graphics,"快速返回打印舱","按返回打印舱快捷键时，使用书签跳转的镜头速度。"),
             new Option("ReturnSeconds",Categories.Graphics,"icon_category_base","镜头返回按钮","原版自动定位后的返回按钮保留时长。不会添加手动书签返回。",1,60,10,30,1,"秒",isQuality:true,parameter:"保留时间"),
             Feature("CritterHunger","概览","去除小动物饥饿提醒","仅隐藏左侧通知，保留小动物的饥饿状态和复制人的饥饿警报。"),
@@ -578,8 +602,8 @@ namespace OxygenOptional {
             new Option("SuitReturnSeconds","复制人","SuitLocker","空闲时归还气压服","开启「空闲时就近走动」后按游戏时间计时。设为 0 秒可取消等待。",
                 0,60,6,15,1,"秒",isQuality:true,parameter:"空闲等待时间"),
             Feature("PillAnimation","复制人","修正服药动画","服用药丸时使用一次连续的服药动作。"),
-            new Option("RadiationThreshold",Categories.Duplicants,"","辐射接触反应","吸收速率达到阈值时才做出不适动作。原版 133 拉德/周期。",
-                133,1200,133,480,1,"Rad",expansionOnly:true,isQuality:true,parameter:"不适动作触发阈值"),
+            new Option("RadiationThreshold",Categories.Duplicants,"","减少辐射不适动画","调高后，复制人更少因辐射停下做动作。辐射剂量和辐射病照常计算。",
+                133,1200,133,480,1,"Rad",expansionOnly:true,isQuality:true,parameter:"触发动画的吸收速率"),
             Feature("PodGoals",Categories.General,"打印舱目标列表","固定目标列表高度，滚动查看全部目标和进度。"),
             Feature("RenameWorld","航天","星球改名","为已发现的星球设置名称，随当前存档保存。"),
             Feature("DietScroll","复制人","饮食表保持滚动位置","刷新饮食表后尽量保持原来的食物列。"),
@@ -589,10 +613,14 @@ namespace OxygenOptional {
             Feature("EmptyBottles",Categories.General,"批量清空地面液瓶","按液体种类框选，确认瓶数和质量后再清空。"),
 
             Feature("RailDirection","概览","轨道实际运输方向","在运输概览中选择「管道流向」，用原版绿色箭头显示运输轨道上货物的行进方向。"),
+            Feature("RailCargoVisibility","概览","修复轨道货物穿墙显示","读档后，堵在轨道上的货物不再透过墙壁或建筑显示。运输概览仍可查看。"),
             Feature("ParticleInjury","概览","高能粒子击伤提醒","复制人受伤时可点击定位，短时间内合并同一人的提醒。"),
 
             new Option("LiquidAppearance",Categories.Graphics,"","液体外观","只列出 U58 已有且材质发生变化的液体，无需旧版文件。",
                 0,1,0,1,1,"",isToggle:true,isQuality:true),
+            Feature("WallHidesUtilities",Categories.Graphics,"干板墙","遮住干板墙后的管道、线缆和运输轨道。对应概览仍可查看。"),
+            Feature("PlateHidesUtilities",Categories.Graphics,"变温板","遮住变温板后的管道、线缆和运输轨道。对应概览仍可查看。"),
+            Feature("GlassHidesUtilities",Categories.Graphics,"玻璃背景墙","遮住玻璃背景墙后的管道、线缆和运输轨道。对应概览仍可查看。"),
             new Option("NightLightPercent",Categories.Graphics,"icon_category_base","夜间画面亮度","减轻夜间色调，不改变实际照度。100% 时沿用白天色调。",
                 0,100,0,50,5,"%",isQuality:true,parameter:"减弱变暗"),
             new Option("LampGlarePercent",Categories.Graphics,"icon_category_base","减轻灯具眩光","仅减弱建筑灯光的视觉光晕，不改变照明范围与勒克斯。",
@@ -621,11 +649,11 @@ namespace OxygenOptional {
                 1,10,3,5,1,"%",isQuality:true,parameter:"贴边触发范围"),
             new Option("DragEdgeSpeed",Categories.General,"","框选辅助","以键盘移镜速度为基准",
                 25,200,100,150,5,"%",isQuality:true,parameter:"贴边移镜速度"),
-            Feature("BuildFavorites",Categories.General,"常用建筑收藏","建造菜单每页可收藏 5 个建筑，最多 2 页，跨存档保留。"),
+            Feature("BuildFavorites",Categories.General,"常用建筑收藏","收藏栏固定在建造菜单底部，每页 5 个，最多 2 页，跨存档保留。"),
             Feature("RememberToolFilters",Categories.General,"记住工具筛选","分别记住挖掘和拆除筛选，重启后保留。"),
             Feature("WireLocator","概览","定位电路薄弱处","选中混接电路上的线或桥，逐处定位额定功率最低的部件。"),
             Feature("FilterOutlets","概览","筛选器出口标注","在通风或水管概览中选中筛选器，查看两个出口的物质。"),
-            Feature("HighGasOverlay","概览","高压气体概览","在氧气概览勾选「高压气体」，淡红虚线圈出每格超过 4 千克的区域。"),
+            Feature("HighGasOverlay","概览","高压气体概览","在氧气概览勾选「高压气体」，绿色虚线圈出每格超过 4 千克的区域。"),
             Feature("CritterSpecies",Categories.Seeds,"小动物传感器物种筛选","在传感器侧栏分别勾选成体、幼体和蛋。默认全选。"),
             Feature("LoaderRedStop","生产","运输装载器红灯停止收货","红色信号时停止接收新物料，保留仓内物料。"),
             Feature("RefineryForecast","生产","精炼器出液预估","在金属精炼器配方中估算冷却液出液温度和相变风险。"),
@@ -765,6 +793,7 @@ namespace OxygenOptional {
             result.AddRange(PowerOptions());
             result.AddRange(FactoryOptions());
             result.AddRange(FarmingOptions());
+            RanchCatalog.AddTo(result);
             result.Add(new Option("OutboxLocalLimit",SolidConduitOutbox,"按台限量",
                 "选中存放器可调接收上限。放不下整包时货物留在轨道上",
                 0,1,0,1,1,"",isToggle:true));
@@ -889,12 +918,14 @@ namespace OxygenOptional {
         }
         internal string Format(int n,bool alt) {
             if(Unlimited(n)) return UnlimitedLabel;
+            if(Key=="ExuberantEffect") return exuberantEffects[Clamp(n)];
             if(Key=="DreamGasType") return GasName(n);
             if(Key=="DragTintRGB" || Key=="DragTextRGB") return n==0?"原版":"#"+(n-1).ToString("X6",CultureInfo.InvariantCulture);
             return (n/(decimal)(alt?AltScale:Scale)).ToString("0.####",CultureInfo.InvariantCulture);
         }
         internal bool Parse(string text,bool alt,out int n) {
             if(Field==MachineField.VentPressure && text==UnlimitedLabel) { n=Max; return true; }
+            if(Key=="ExuberantEffect") { n=Array.IndexOf(exuberantEffects,text); return n>=0; }
             if(Key=="DreamGasType") for(int i=Min;i<=Max;i++) if(text==GasName(i)) { n=i; return true; }
             n=0; decimal d;
             if(Key=="DragTintRGB" || Key=="DragTextRGB") {
@@ -917,6 +948,10 @@ namespace OxygenOptional {
     }
 
     internal static class Store {
+        // The old nine choices and the new five reuse numbers for different
+        // effects. Migrate only the old key; removed styles return to vanilla.
+        const string EffectV2="ExuberantEffectV2";
+        static readonly int[] legacyEffects={0,0,0,2,0,3,0,1,4};
         internal static string FilePath;
         internal static Settings Saved = new Settings();
         internal static bool Invalid;
@@ -956,8 +991,14 @@ namespace OxygenOptional {
             // Up to 1.5.2 this was a fixed 1,000 kg quality-of-life switch.
             if(j["GasSensorMaxKg"]==null && j["HighPressure"]!=null && Flag(j["HighPressure"]))
                 s.Set("GasSensorMaxKg",1000);
+            if(j[EffectV2]==null && j["ExuberantEffect"]!=null) {
+                decimal old=Number(j["ExuberantEffect"]);
+                if(old<0 || old>=legacyEffects.Length || decimal.Truncate(old)!=old)
+                    throw new InvalidDataException("Invalid value: ExuberantEffect");
+                s.Set("ExuberantEffect",legacyEffects[(int)old]);
+            }
             foreach(Option o in Option.All) {
-                JToken t=j[o.Key]; if(t==null) continue;
+                JToken t=j[o.Key=="ExuberantEffect"?EffectV2:o.Key]; if(t==null) continue;
                 if(o.Field==MachineField.VentPressure && t.Type==JTokenType.String && (string)t==Option.UnlimitedLabel) {
                     s.Set(o,o.Max);
                     continue;
@@ -966,9 +1007,11 @@ namespace OxygenOptional {
                 if (d<o.Min || d>o.NumericMax || decimal.Truncate(d)!=d) throw new InvalidDataException("Invalid value: "+o.Key);
                 s.Set(o,(int)d);
             }
+            RanchCatalog.Validate(s);
             return s;
         }
         internal static void Save(Settings s) {
+            RanchCatalog.Validate(s);
             JObject j=new JObject(); j["Version"]=1;
             if(s.LiquidStyles.Count!=0) {
                 var styles=new JObject();
@@ -977,7 +1020,8 @@ namespace OxygenOptional {
             }
             foreach(Option o in Option.All) {
                 int n=s.Get(o); if(n==o.Off) continue;
-                if(o.IsToggle) j[o.Key]=n!=0;
+                if(o.Key=="ExuberantEffect") j[EffectV2]=n;
+                else if(o.IsToggle) j[o.Key]=n!=0;
                 else if(o.Unlimited(n)) j[o.Key]=Option.UnlimitedLabel;
                 else if(o.JsonScale==1) j[o.Key]=n;
                 else j[o.Key]=n/(decimal)o.JsonScale;

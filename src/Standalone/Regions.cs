@@ -116,7 +116,7 @@ namespace NewEffects {
         static bool Same(Color32 a,Color32 b) {
             return a.r==b.r && a.g==b.g && a.b==b.b && a.a==b.a;
         }
-        internal void Update(int l,int b,int r,int t,bool[] legacy,bool mixed) {
+        internal void Update(int l,int b,int r,int t,bool[] legacy,bool mixed,byte[] cells) {
             var props=PropertyTextures.instance;
             if(props==null || props.lerpers==null || props.lerpers[Liquid]==null)
                 throw new InvalidOperationException("Missing Liquid lerper");
@@ -149,10 +149,14 @@ namespace NewEffects {
             var nativeStyles=mixed?materialData.GetRawTextureData<Color32>():src;
             var styles=mixed?Styles.GetRawTextureData<Color32>():dst;
             bool changed=initialize,levelsChanged=initialize;
-            int width=current.width;
-            for(int y=b;y<t;y++) for(int c=y*width+l,end=y*width+r;c<end;c++) {
-                ushort index=Grid.ElementIdx[c];
-                bool classic=legacy[index];
+            int width=current.width,stride=r-l+2;
+            for(int y=b;y<t;y++) for(int c=y*width+l,end=y*width+r,i=(y-b+1)*stride+1;c<end;c++,i++) {
+                // Reuse the geometry snapshot. Only a classic cell needs
+                // its exact color index. The first update seeds the entire
+                // map, outside the snapshot as well.
+                byte kind=initialize?WaterRegions.Native:cells[i];
+                ushort index=initialize || kind==WaterRegions.Classic?Grid.ElementIdx[c]:(ushort)0;
+                bool classic=initialize?legacy[index]:kind==WaterRegions.Classic;
                 if(mixed) {
                     var style=classic?new Color32(2,0,0,0):nativeStyles[c];
                     if(!Same(styles[c],style)) {
@@ -161,7 +165,7 @@ namespace NewEffects {
                     }
                 }
                 Color32 value=default(Color32);
-                if(Liquids[index]) {
+                if(initialize?Liquids[index]:kind!=WaterRegions.Native) {
                     value=src[c];
                     if(classic) {
                         byte fill=value.a;
@@ -274,7 +278,8 @@ namespace NewEffects {
             for(int i=0;i<6;i++)t.Add(start+indices[i]);
         }
         bool IsOld(int cell) {return legacy[Grid.ElementIdx[cell]];}
-        const byte Native=0, Classic=1, Crest=2, Border=3, OpaqueBorder=4;
+        internal const byte Native=0, Classic=1;
+        const byte Crest=2, Border=3, OpaqueBorder=4;
         static byte ModernCell(int c) {
             var substance=Grid.Element[c].substance;
             return substance!=null && substance.IsOpaqueLiquid?OpaqueBorder:Border;
@@ -332,20 +337,20 @@ namespace NewEffects {
                 contact.hideFlags=HideFlags.HideAndDontSave;
             } else if(!changed)return contact;
             var dst=contact.GetRawTextureData<Color32>();
-            int i=0;
+            int i=0,stride=right-left+2;
             for(int y=bottom;y<top;y++)for(int x=left;x<right;x++) {
                 byte kind=previous[i++], blocked=0;
                 int c=y*w+x;
                 if(kind==Classic || kind>=Border) {
                     // A diagonal contact may be real in a neighboring pool
                     // but hidden from this cell by two walls or empty cells.
-                    var liquid=PigmentMap.Liquids;
-                    bool west=x>0 && !liquid[Grid.ElementIdx[c-1]];
-                    bool east=x+1<w && !liquid[Grid.ElementIdx[c+1]];
+                    int p=(y-bottom+1)*stride+(x-left+1);
+                    bool west=x>0 && cells[p-1]==Native;
+                    bool east=x+1<w && cells[p+1]==Native;
                     if(west || east) {
-                        if(y>0 && !liquid[Grid.ElementIdx[c-w]])
+                        if(y>0 && cells[p-stride]==Native)
                             blocked|=(byte)((west?1:0)|(east?2:0));
-                        if(y+1<h && !liquid[Grid.ElementIdx[c+w]])
+                        if(y+1<h && cells[p+stride]==Native)
                             blocked|=(byte)((west?4:0)|(east?8:0));
                     }
                 }
@@ -422,7 +427,7 @@ namespace NewEffects {
                 SelectedCells=n;
                 if(n==0) {Restore();return true;}
             }
-            PigmentMap.Update(l,b,r,t,legacy,mixed);
+            PigmentMap.Update(l,b,r,t,legacy,mixed,cells);
             // Preserve the established seam update cadence. A change to an
             // unlabelled neighbor alone does not rebuild the contact texture.
             var mask=ContactMap(mixed,changed || !active);

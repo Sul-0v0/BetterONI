@@ -10,12 +10,18 @@ namespace OxygenOptional {
         static readonly string[] names={
             "通用","画面","生产","耕牧","复制人","概览",
             "航天","电力","温控","储存","制氧","气液输送",
-            "固体运输","信号","种植","间歇泉","全部","筛选","设置","示意","RestoreStock",Arrow
+            "固体运输","信号","种植","间歇泉","全部","筛选","设置","示意","RestoreStock","PageArrow",Arrow
         };
         static Sprite[] sprites;
 
         internal static void Chevron(Transform pivot) {
             Place(pivot,names.Length-1,-9,-7,18,14);
+        }
+
+        internal static void PageArrow(Transform button,bool back) {
+            var arrow=Icon(button,"PageArrow",0,0,18).rectTransform;
+            arrow.anchorMin=arrow.anchorMax=arrow.pivot=Vector2.one*.5f;
+            if(back) arrow.localScale=new Vector3(-1,1,1);
         }
 
         internal static Image Icon(Transform parent,string name,float x,float y,float size) {
@@ -106,6 +112,10 @@ namespace OxygenOptional {
             internal void Draw(string name) {
                 System.Array.Clear(Alpha,0,Alpha.Length);
                 switch(name) {
+                    case "PageArrow":
+                        Fill(2,8,4,16,12);
+                        Fill(2,16,12,8,20);
+                        break;
                     case Arrow:
                         // One continuous rounded silhouette, centered on the fold pivot.
                         Fill(2,3,5,12,14,21,5,21,10,12,19,3,10);

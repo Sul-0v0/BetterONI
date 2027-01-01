@@ -187,7 +187,7 @@ namespace OxygenOptional {
             search.onValueChanged.AddListener(delegate(string query) {
                 Commit();
                 clearSearch.SetActive(query.Length>0);
-                matches=string.IsNullOrWhiteSpace(query)?null:OptionLayout.DisplayRows(OptionSearch.Find(query));
+                matches=string.IsNullOrWhiteSpace(query)?null:OptionLayout.DisplayRows(OptionSearch.Find(query),true);
                 if(matches!=null) matches.RemoveAll(i=>!Entry.Available(Option.All[i]));
                 NewResults(null,null);
             });
@@ -253,6 +253,34 @@ namespace OxygenOptional {
             list.verticalScrollbar=bar;
             list.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
         }
+        RectTransform ranchNote;
+        // These creatures have neither a regular diet nor alternate
+        // offspring. Include them without manufacturing a saved setting.
+        int RanchNote(bool show) {
+            if(!show) {
+                if(ranchNote!=null) ranchNote.gameObject.SetActive(false);
+                return 0;
+            }
+            if(ranchNote==null) {
+                ranchNote=Controls.Rect(list.content,"OtherCritters",16,0,712,93);
+                Controls.Box(ranchNote,"Background",0,0,712,93,Controls.Card);
+                ui.Text(ranchNote,MenuText.English?"No adjustable diet or offspring variants":"以下动物没有可调的食谱或后代变种",16,4,680,31,16,Controls.Light,true);
+                int x=16, width=680/RanchCatalog.OtherIds.Length;
+                foreach(var id in RanchCatalog.OtherIds) {
+                    if(Assets.TryGetPrefab(new Tag(id))==null) continue;
+                    if(!Row.Icon(ranchNote,id,x,39,40)) {
+                        var tile=Controls.Panel(ranchNote,"Symbol",x,39,40,40,Controls.Tile).transform.parent;
+                        MenuGlyphs.Icon(tile,"畜牧",7,7,26).color=Controls.Tip;
+                    }
+                    string name=RanchCatalog.OtherName(id,MenuText.English);
+                    var label=ui.Text(ranchNote,name,x+46,39,width-50,40,15,Controls.Label);
+                    label.enableAutoSizing=true; label.fontSizeMin=11; label.fontSizeMax=15;
+                    x+=width;
+                }
+            }
+            ranchNote.gameObject.SetActive(true);
+            return 93+OptionLayout.Gap(false);
+        }
         void ShowPage(float? scrollOffset=null) {
             FinishReveal();
             refilter=false;
@@ -278,6 +306,9 @@ namespace OxygenOptional {
             int gap=items.Count>0 && qualityHeight>0?10:0;
             int related=ShowRelated(qualityHeight);
             int height=qualityHeight+related+gap+OptionLayout.VisibleHeight(items,Compact,GroupId,id=>!FoldOpen(id));
+            int note=RanchNote(!InResults && nav==data && nav.Active.Name=="畜牧");
+            if(note>0) ranchNote.anchoredPosition=new Vector2(16,-height-OptionLayout.Gap(false));
+            height+=note;
             revealHeight=height;
             list.StopMovement();
             list.scrollSensitivity=qualityHeight>0?40:66;
@@ -488,6 +519,7 @@ namespace OxygenOptional {
             readonly RectTransform ratios;
             IList<int> items;
             int start, lastAdjusted, lastValue;
+            bool hasChances,hasConversion;
 
             internal BuildingCard(OptionsWindow owner,Transform parent,Option o) {
                 var ui=owner.ui;
@@ -512,6 +544,8 @@ namespace OxygenOptional {
                 Controls.FocusStyle(button,face);
                 NativeUI.Click(button);
                 button.onClick.AddListener(delegate { owner.ToggleFold(o.GroupId); });
+                if(o.Category==Categories.Springs)
+                    fold.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T(Option.SpringTip));
                 var pair=Option.CargoPair(o.BuildingId);
                 if(o.BuildingId=="Electrolyzer" || (pair!=null && DlcManager.IsExpansion1Active())) {
                     ratios=Controls.Rect(Root,"MaterialRatios",244,0,296,52);
@@ -541,6 +575,12 @@ namespace OxygenOptional {
                 }
                 items=ordered;
                 start=slot;
+                hasChances=hasConversion=false;
+                if(o.Category=="畜牧") for(int i=slot;i<slot+count;i++) {
+                    var line=Option.All[ordered[i]];
+                    hasChances|=line.BirthTag!=null;
+                    hasConversion|=line.IsConversion || line.Key=="HatchCoalPercent";
+                }
                 lastAdjusted=-1;
                 return open?Count:0;
             }
@@ -567,6 +607,10 @@ namespace OxygenOptional {
                 else if(Count==1 && !o.IsToggle && o.Children==null) {
                     var stock=o.Display(o.Stock);
                     summary.text=MenuText.T(adjusted>0?stock+"  →  "+o.Display(value):ratios!=null && style.IsOpen?stock:o.Parameter+"   "+stock);
+                } else if(hasChances && adjusted==0 && Count>1) {
+                    bool moo=o.BuildingId=="Moo" || o.BuildingId=="DieselMoo";
+                    summary.text=MenuText.English?(moo?"Initial call chances":"Initial egg chances"):
+                        (o.BirthTag==null?"食量 · ":"")+(hasConversion?"转化率 · ":"")+(moo?"初始召唤几率":"初始产蛋几率");
                 } else if(MenuText.English && Count>1) {
                     summary.text=adjusted>0?adjusted+" / "+Count+" changed":Count+" settings";
                 } else if(ratios!=null && Count>1) {
@@ -597,6 +641,7 @@ namespace OxygenOptional {
             readonly Image fill;
             readonly bool inactive;
             bool updating,alt;
+            int[] chanceWeights;
             int remembered;
             bool Bypassed { get { return bypass!=null && owner.draft.Get(o.Children[0])==1; } }
             int SelectedGas { get { return Math.Max(1,owner.draft.Get("DreamGasType")); } }
@@ -609,7 +654,7 @@ namespace OxygenOptional {
                 Card=card.gameObject;
                 int center=(height-8)/2;
                 Controls.Box(card,"Parameter",8,0,696,height-8,Controls.Card);
-                // Only geyser rows have their own picture. Keep the full label width
+                // Geyser and offspring rows have their own picture. Keep the full label width
                 // and the original layout when there is no sprite to display.
                 int inset=Icon(card,o.ParameterIcon,60,center-22,44)?52:0;
                 Controls.Line(card,210+inset,center,1,height-38,0,Controls.Divider);
@@ -622,6 +667,10 @@ namespace OxygenOptional {
                     mark.preserveAspect=true;
                 } else ui.Text(tick,"✓",0,0,26,26,18,Controls.Label,true,TextAlignmentOptions.Center);
                 var name=ui.Text(card,o.Parameter,62+inset,center-29,141,31,18,Controls.Title,true);
+                if(o.Category==Categories.Springs) {
+                    name.raycastTarget=true;
+                    name.gameObject.AddComponent<ToolTip>().SetSimpleTooltip(MenuText.T(Option.SpringTip));
+                }
                 name.enableAutoSizing=true; name.fontSizeMin=MenuText.English?11:14; name.fontSizeMax=18;
                 if(MenuText.English && name.text.Length>22) {
                     name.textWrappingMode=TextWrappingModes.Normal;
@@ -650,9 +699,10 @@ namespace OxygenOptional {
                     amount=card.gameObject.AddComponent<CanvasGroup>();
                 }
                 if(o.IsToggle) {
+                    if(!inactive) owner.BindToggle(card,delegate { if(check.IsInteractable()) Toggle(); });
                     unit=ui.Button(card,"State","开关",326,14,254,38,Controls.Rose,Toggle,tone:ButtonTone.Toggle);
                 } else {
-                    const int top=6, track=43;
+                    int top=height==93?3:6,track=height==93?37:43;
                     int start=279+inset, width=348-inset;
                     int fieldWidth=145-inset/2, plusX=start+48+fieldWidth;
                     int unitWidth=start+width-(plusX+42);
@@ -672,7 +722,7 @@ namespace OxygenOptional {
                         if(updating || inactive) return;
                         Set(o.At(f),true);
                     });
-                    slider.Released=delegate { slider.SetValueWithoutNotify(o.Position(Value)); };
+                    slider.Released=delegate { chanceWeights=null; slider.SetValueWithoutNotify(o.Position(Value)); };
                     left=ui.Text(card,"",214+inset,track-2,64,36,14,Controls.Secondary,true,TextAlignmentOptions.Center);
                     right=ui.Text(card,"",631,track-2,64,36,14,Controls.Secondary,true,TextAlignmentOptions.Center);
                     if(inactive) { minus.interactable=plus.interactable=slider.interactable=input.interactable=false; }
@@ -692,7 +742,8 @@ namespace OxygenOptional {
                 UnityEngine.Object.Destroy(tile.gameObject);
                 return false;
             }
-            int Value { get { return owner.draft.GetOrStock(o); } }
+            int Value { get { return o.BirthTag==null?owner.draft.GetOrStock(o):
+                RanchCatalog.VisibleChance(owner.draft,o,Entry.Available); } }
             bool Enabled { get { return o.Children==null?Value!=o.Stock:owner.draft.Changed(o); } }
             void ChooseGas() {
                 if(Bypassed) return;
@@ -714,7 +765,11 @@ namespace OxygenOptional {
                 // A second click must never re-enable the remembered value.
                 if(inactive) return;
                 if(Editing) Commit();
-                if(Enabled) Toggle();
+                if(Enabled && o.BirthGroup!=null) {
+                    foreach(var chance in o.BirthGroup) owner.draft.Set(chance,chance.Stock);
+                    Set(o.Stock,false);
+                    NativeUI.PlayToggle(false);
+                } else if(Enabled) Toggle();
             }
             void Toggle() {
                 bool enable=!Enabled;
@@ -731,7 +786,12 @@ namespace OxygenOptional {
             void Set(int n,bool sliding) {
                 if(inactive) return;
                 owner.ClearInvalid(o);
-                owner.draft.Set(index,n);
+                if(o.BirthGroup==null) owner.draft.Set(index,n);
+                else {
+                    if(!sliding || chanceWeights==null) chanceWeights=RanchCatalog.Others(owner.draft,o,Entry.Available);
+                    RanchCatalog.SetChance(owner.draft,o,n,chanceWeights);
+                    if(!sliding) chanceWeights=null;
+                }
                 if(Enabled) {
                     remembered=n;
                     if(o.Children!=null) for(int i=0;i<o.Children.Length;i++)
@@ -742,9 +802,13 @@ namespace OxygenOptional {
                     if(sibling!=null && sibling!=this && (sibling.o.GroupId==o.GroupId ||
                        (o.Key.EndsWith("WireKW",StringComparison.Ordinal) &&
                        (sibling.o.Key=="PowerTransformerOutputW" || sibling.o.Key=="PowerTransformerSmallOutputW"))))
-                        sibling.RefreshRuleHelp();
+                        if(o.BirthGroup!=null && sibling.o.BirthGroup==o.BirthGroup) {
+                            sibling.chanceWeights=null;
+                            if(sibling.Enabled) sibling.remembered=sibling.Value;
+                            sibling.Refresh(false);
+                        } else sibling.RefreshRuleHelp();
                 owner.Info();
-                if(owner.Filtering && !owner.Included(o)) owner.refilter=true;
+                if(owner.Filtering && (o.BirthGroup!=null || !owner.Included(o))) owner.refilter=true;
             }
             internal void Commit() { if(input!=null) input.DeactivateInputField(); }
             internal void Restore(bool defaults) {
@@ -780,7 +844,8 @@ namespace OxygenOptional {
                     restoreIcon=MenuGlyphs.Icon(stock.transform,"RestoreStock",0,(stock.rectTransform.sizeDelta.y-size)*.5f,size);
                     restoreIcon.color=Controls.Success;
                     restoreTip=stock.gameObject.AddComponent<ToolTip>();
-                    restoreTip.SetSimpleTooltip(MenuText.T("还原此项"));
+                    restoreTip.SetSimpleTooltip(o.BirthGroup==null?MenuText.T("还原此项"):
+                        MenuText.English?"Restore all offspring chances":"还原本组初始几率");
                 }
                 restoreIcon.gameObject.SetActive(show);
                 restoreTip.enabled=show;

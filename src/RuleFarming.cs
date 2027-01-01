@@ -58,25 +58,23 @@ namespace OxygenOptional {
         internal static void Install(Harmony harmony,Settings s) {
             settings=s;
             active.Clear();
+            bool irrigated=false,fertilized=false;
             foreach(Option o in Option.All) {
-                if(!Supply(o) || (o.ExpansionOnly && !DlcManager.IsExpansion1Active())) continue;
+                if(!Supply(o)) continue;
                 Demand cost=new Demand(o,s);
-                if(cost.Daily*o.Scale!=o.Stock) active.Add(o.Key,cost);
-            }
-            if(active.Count>0) {
-                // Both templates compute delivery capacity and refill amounts from
-                // their input, then attach the same rates to the plant monitors.
-                foreach(string name in new[]{"ExtendPlantToIrrigated","ExtendPlantToFertilizable"}) {
-                    string method=name;
-                    Entry.Attempt("crop inputs "+method,delegate {
-                        var target=AccessTools.DeclaredMethod(typeof(EntityTemplates),method,
-                            new[]{typeof(GameObject),typeof(ConsumeInfo[])});
-                        if(target==null || !target.IsStatic || target.ReturnType!=typeof(GameObject))
-                            throw new MissingMethodException(method);
-                        harmony.Patch(target,prefix:new HarmonyMethod(typeof(RuleFarming),"OnPlant"){priority=Priority.Last});
-                    });
+                // KeepCropCost can change either input even when its own slider is at stock.
+                if(cost.Daily*o.Scale==o.Stock || (o.ExpansionOnly && !DlcManager.IsExpansion1Active())) continue;
+                switch(o.Key.Substring(o.BuildingId.Length+"Supply".Length)) {
+                    case "Water": case "DirtyWater": case "SaltWater": case "Ethanol":
+                        irrigated=true; break;
+                    case "Dirt": case "SlimeMold": case "Phosphorite": case "Sand":
+                        fertilized=true; break;
+                    default: continue;
                 }
+                active.Add(o.Key,cost);
             }
+            if(irrigated) AttachInput(harmony,"ExtendPlantToIrrigated");
+            if(fertilized) AttachInput(harmony,"ExtendPlantToFertilizable");
             if(s.Get("HatchMineralKg")>0 || s.Get("HatchCoalPercent")>0) {
                 var target=AccessTools.DeclaredMethod(typeof(BaseHatchConfig),"SetupDiet",
                     new[]{typeof(GameObject),typeof(List<Diet.Info>),typeof(float),typeof(float)});
@@ -84,6 +82,16 @@ namespace OxygenOptional {
                     throw new MissingMethodException("BaseHatchConfig.SetupDiet");
                 harmony.Patch(target,prefix:new HarmonyMethod(typeof(RuleFarming),"OnHatch"){priority=Priority.Last});
             }
+        }
+
+        static void AttachInput(Harmony harmony,string method) {
+            Entry.Attempt("crop inputs "+method,delegate {
+                var target=AccessTools.DeclaredMethod(typeof(EntityTemplates),method,
+                    new[]{typeof(GameObject),typeof(ConsumeInfo[])});
+                if(target==null || !target.IsStatic || target.ReturnType!=typeof(GameObject))
+                    throw new MissingMethodException(method);
+                harmony.Patch(target,prefix:new HarmonyMethod(typeof(RuleFarming),"OnPlant"){priority=Priority.Last});
+            });
         }
 
         static void OnPlant(GameObject __0,ref ConsumeInfo[] __1) {

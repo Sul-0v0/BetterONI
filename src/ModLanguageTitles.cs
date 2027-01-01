@@ -27,7 +27,7 @@ namespace OxygenOptional {
                 case "PeterHan.ShowRange": if(text=="Show Building Ranges")return "显示建筑范围"; break;
                 case "pether-pg.CombinedConduitDisplay": if(text=="[Vanilla + DLC] Combined Conduit Display")return "管线合并显示（本体及 DLC）"; break;
                 case "Element Capture Capsule": if(text=="Element Capture Capsule")return "元素捕获胶囊"; break;
-                case "Aze.SuppressNotifications": if(text=="Suppress Notifications")return "屏蔽通知"; break;
+                case "Aze.SuppressNotifications": if(text=="Suppress Notifications")return "隐藏提示"; break;
                 case "PeterHan.ResearchQueue": if(text=="Research Queue")return "研究队列"; break;
                 case "PeterHan.SweepByType": if(text=="Sweep By Type")return "分类清扫"; break;
                 case "Sanchozz.ONIMods.NoManualDelivery": if(text=="No Manual Delivery")return "禁止手动搬运"; break;

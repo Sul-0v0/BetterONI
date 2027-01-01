@@ -98,6 +98,7 @@ namespace OxygenOptional
                     Check(o.ParameterIcon == "GeyserGeneric_" + o.Key.Substring(Option.SpringPrefix.Length),
                         o.Key + " individual geyser icon");
                 }
+                else if (o.BirthGroup != null) Check(!String.IsNullOrEmpty(o.ParameterIcon), o.Key + " offspring icon");
                 else Check(o.ParameterIcon == null, o.Key + " keeps the standard row layout");
                 Check(Option.ByKey(o.Key) == o, o.Key + " unique key");
                 examples.Set(o.Key, o.Example);
@@ -113,7 +114,7 @@ namespace OxygenOptional
             JObject data = JObject.Parse(File.ReadAllText(Store.FilePath));
             foreach (Option o in Option.All)
             {
-                JToken t = data[o.Key];
+                JToken t = data[o.Key=="ExuberantEffect" ? "ExuberantEffectV2" : o.Key];
                 Check(t != null && (o.IsToggle ? ((bool)t == (o.Example != 0)) :
                     (decimal)t * o.JsonScale == o.Example), o.Key + " serialized units");
             }
@@ -207,6 +208,12 @@ namespace OxygenOptional
                 "{\"Version\":1,\"DreamGasType\":30}", "{\"Version\":1,\"DreamGasType\":2.5}",
                 "{\"Version\":1,\"TranslationFix\":1}",
                 "{\"Version\":1,\"MutantSeedHarvest\":1}", "{\"Version\":1,\"MutantSeedAgriculture\":0}",
+                "{\"Version\":1,\"ExuberantNaturalColor\":1}",
+                "{\"Version\":1,\"ExuberantEffect\":true}", "{\"Version\":1,\"ExuberantEffect\":-1}",
+                "{\"Version\":1,\"ExuberantEffect\":9}", "{\"Version\":1,\"ExuberantEffect\":2.5}",
+                "{\"Version\":1,\"ExuberantEffectV2\":true}", "{\"Version\":1,\"ExuberantEffectV2\":-1}",
+                "{\"Version\":1,\"ExuberantEffectV2\":6}", "{\"Version\":1,\"ExuberantEffectV2\":2.5}",
+                "{\"Version\":1,\"ExuberantEffect\":7,\"ExuberantEffectV2\":7}",
                 "{\"Version\":1,\"MutantSeedChancePercent\":-1}", "{\"Version\":1,\"MutantSeedChancePercent\":100.01}",
                 "{\"Version\":1,\"MutantSeedChancePercent\":1.001}",
                 "{\"Version\":1,\"SuitReturnSeconds\":-1}", "{\"Version\":1,\"SuitReturnSeconds\":61}",
@@ -349,8 +356,65 @@ namespace OxygenOptional
             var chance = Option.ByKey("MutantSeedChancePercent");
             var harvest = Option.ByKey("MutantSeedHarvest");
             var skill = Option.ByKey("MutantSeedAgriculture");
-            foreach (var option in new[] { harvest, chance, skill })
+            var color = Option.ByKey("ExuberantNaturalColor");
+            var effect = Option.ByKey("ExuberantEffect");
+            foreach (var option in new[] { harvest, chance, skill, color, effect })
                 Check(option.IsQuality && option.Category == "耕牧" && option.ExpansionOnly, option.Key + " location and DLC");
+            var visual = new Settings();
+            Check(color.IsToggle && color.Stock == 0 && visual.Get(color) == 0, "Exuberant keeps its tint by default");
+            // Persisted IDs are stable, even where the picker inserts a new effect.
+            var names = new[] { "原版","琥珀改色","蜜桃星芒","桃花瓣","轻烟","青桃星芒" };
+            Check(!effect.IsToggle && effect.Min == 0 && effect.Max == names.Length-1 && effect.Stock == 0 &&
+                visual.Get(effect) == 0, "default Exuberant effect");
+            for (int tint = 0; tint <= 1; tint++)
+            {
+                visual.Set(color, tint);
+                for (int n = 0; n < names.Length; n++)
+                {
+                    visual.Set(effect, n);
+                    Store.Save(visual);
+                    var read = Store.Read(Store.FilePath);
+                    var raw = JObject.Parse(File.ReadAllText(Store.FilePath));
+                    int parsed;
+                    Check(read.Same(visual) && read.Get(color)==tint && read.Get(effect)==n &&
+                        read.AdjustedCount==tint+(n==0?0:1) && effect.Format(n,false)==names[n] &&
+                        effect.Parse(names[n],false,out parsed) && parsed==n && raw[effect.Key]==null &&
+                        (n==0 ? raw["ExuberantEffectV2"]==null : (int)raw["ExuberantEffectV2"]==n),
+                        "Exuberant independent color and effect " + tint + "/" + n);
+                }
+            }
+            // Legacy 5 was Peach Petals. Only V2 5 may select Jade Sparkles.
+            var migrated = new[] {0,0,0,2,0,3,0,1,4};
+            for(int old=0;old<migrated.Length;old++)
+            {
+                var legacy = new JObject {{"Version",1},{effect.Key,old},{color.Key,true},{"WheelW",850}};
+                string before = legacy.ToString();
+                File.WriteAllText(Store.FilePath,before);
+                var mapped = Store.Read(Store.FilePath);
+                Check(mapped.Get(effect)==migrated[old] && mapped.Get(color)==1 && mapped.Wheel==850 &&
+                    File.ReadAllText(Store.FilePath)==before,"read-only legacy effect migration "+old);
+                Store.Save(mapped);
+                var raw = JObject.Parse(File.ReadAllText(Store.FilePath));
+                Check(raw[effect.Key]==null && Store.Read(Store.FilePath).Same(mapped) &&
+                    (migrated[old]==0 ? raw["ExuberantEffectV2"]==null : (int)raw["ExuberantEffectV2"]==migrated[old]),
+                    "migrated effect saved once "+old);
+            }
+            foreach(int n in new[]{0,1,2,3,4,5})
+            {
+                File.WriteAllText(Store.FilePath,new JObject {{"Version",1},{effect.Key,n==5?5:8},{"ExuberantEffectV2",n}}.ToString());
+                Check(Store.Read(Store.FilePath).Get(effect)==n,"current key preferred over legacy "+n);
+            }
+            visual.Set(effect, effect.Stock);
+            Console.WriteLine("PASS 12 Exuberant color/effect combinations, all 9 legacy values and key precedence");
+            visual.Set(color, 1);
+            Store.Save(visual);
+            var saved = Store.Read(Store.FilePath);
+            Check(saved.Get(color) == 1 && saved.Get(harvest) == 0 && saved.Count == 1, "color alone without seed harvesting");
+            saved.Set(harvest, 1);
+            saved.Set(color, 0);
+            Store.Save(saved);
+            var seedOnly = Store.Read(Store.FilePath);
+            Check(seedOnly.Get(color) == 0 && seedOnly.Get(harvest) == 1 && seedOnly.Count == 1, "harvesting alone without color");
             Check(harvest.IsToggle && skill.IsToggle && !chance.IsToggle && chance.Stock == 1000 &&
                 chance.Off == -1 && chance.Min == 0 && chance.Max == 10000, "seed defaults and range");
             foreach (int percent in new[] { 0, 1, 1000, 1234, 10000 })
@@ -382,7 +446,7 @@ namespace OxygenOptional
             const string legacy = @"{""Version"":1,""TubeNetwork"":true,""RailDirection"":true,""TubeLaunchKJ"":5,""TubeChargeKJ"":80}";
             File.WriteAllText(Store.FilePath, legacy);
             Settings settings = Store.Read(Store.FilePath);
-            Check(settings.Count == 3 && settings.Get("RailDirection") == 1 &&
+            Check(settings.Count == 3 && settings.Get("RailDirection") == 1 && settings.Get("RailCargoVisibility")==0 &&
                 settings.Get("TubeLaunchKJ") == 5 && settings.Get("TubeChargeKJ") == 80,
                 "old tube overlay ignored without losing rail or energy settings");
             Check(File.ReadAllText(Store.FilePath) == legacy, "loading leaves old config intact");
@@ -391,6 +455,84 @@ namespace OxygenOptional
             Check(saved["TubeNetwork"] == null && saved.Count == 4 && Store.Read(Store.FilePath).Same(settings),
                 "only obsolete tube key dropped on explicit save");
             Console.WriteLine("PASS retired tube overlay, rail direction and independent entrance energy settings");
+        }
+
+        static void RailCargoVisibility()
+        {
+            var cargo=Option.ByKey("RailCargoVisibility");
+            Check(cargo.IsQuality && cargo.IsToggle && !cargo.ExpansionOnly && cargo.Category=="概览" &&
+                cargo.Stock==0 && cargo.Off==0 && cargo.Example==1,"cargo visibility defaults");
+            var draft=new Settings();
+            for(int mask=0;mask<4;mask++) {
+                draft.Set("RailDirection",mask&1);
+                draft.Set(cargo,mask>>1);
+                Store.Save(draft);
+                var read=Store.Read(Store.FilePath);
+                Check(read.Get("RailDirection")== (mask&1) && read.Get(cargo)==(mask>>1) &&
+                    read.AdjustedCount==(mask&1)+(mask>>1),"independent rail switches "+mask);
+            }
+            draft.Set(cargo,0);
+            Store.Save(draft);
+            var saved=JObject.Parse(File.ReadAllText(Store.FilePath));
+            Check(saved[cargo.Key]==null && (bool)saved["RailDirection"],"cargo visibility reset preserves arrows");
+            Console.WriteLine("PASS independent conveyor cargo visibility and direction settings, defaults and reset");
+        }
+
+        static void WallCover()
+        {
+            var keys=new[]{"WallHidesUtilities","PlateHidesUtilities","GlassHidesUtilities"};
+            var original=new Settings();
+            original.Set("RailCargoVisibility",1);
+            original.Set("RailDirection",1);
+            original.LiquidStyles["CrudeOil"]=1;
+            Store.Save(original);
+            var draft=Store.Read(Store.FilePath);
+            foreach(string key in keys) {
+                var o=Option.ByKey(key);
+                Check(o.IsQuality && o.IsToggle && !o.ExpansionOnly && o.Category==Categories.Graphics &&
+                    o.Stock==0 && o.Off==0 && o.Example==1 && draft.Get(o)==0,key+" location and default");
+            }
+            for(int mask=7;mask>=0;mask--) {
+                int selected=0;
+                for(int i=0;i<keys.Length;i++) {
+                    int enabled=(mask>>i)&1;
+                    draft.Set(keys[i],enabled);
+                    selected+=enabled;
+                }
+                Store.Save(draft);
+                var read=Store.Read(Store.FilePath);
+                var raw=JObject.Parse(File.ReadAllText(Store.FilePath));
+                Check(read.Same(draft) && read.AdjustedCount==original.AdjustedCount+selected,"wall count "+mask);
+                for(int i=0;i<keys.Length;i++) {
+                    int enabled=(mask>>i)&1;
+                    Check(read.Get(keys[i])==enabled && (enabled==0?raw[keys[i]]==null:(bool)raw[keys[i]]),
+                        "wall switch persistence "+keys[i]+" mask "+mask);
+                }
+            }
+            Check(Store.Read(Store.FilePath).Same(original),"wall switches preserve previous cargo, arrows and liquid styles");
+            Console.WriteLine("PASS all 8 wall cover combinations, independent persistence and reset");
+        }
+
+        static void DigBothLayers()
+        {
+            var dig=Option.ByKey("DigBothLayers");
+            Check(dig.IsQuality && dig.IsToggle && !dig.ExpansionOnly && dig.Category==Categories.General &&
+                dig.Stock==0 && dig.Off==0 && dig.Example==1,"two-layer digging location and default");
+            var prior=new Settings();
+            foreach(string key in new[]{"RememberToolFilters","FallingSand","NaturalTile","NaturalWall"}) prior.Set(key,1);
+            Store.Save(prior);
+            var draft=Store.Read(Store.FilePath);
+            Check(draft.Get(dig)==0 && draft.Same(prior),"digging stays off for existing filter and terrain settings");
+            draft.Set(dig,1);
+            Store.Save(draft);
+            var read=Store.Read(Store.FilePath);
+            Check(read.Get(dig)==1 && read.Same(draft) && read.AdjustedCount==prior.AdjustedCount+1,
+                "two-layer digging persists independently");
+            read.Set(dig,0);
+            Store.Save(read);
+            Check(Store.Read(Store.FilePath).Same(prior) && JObject.Parse(File.ReadAllText(Store.FilePath))[dig.Key]==null,
+                "digging reset keeps other preferences");
+            Console.WriteLine("PASS independent two-layer digging, existing filters, terrain settings and reset");
         }
 
         static void RetiredQualitySettings()
@@ -593,6 +735,10 @@ namespace OxygenOptional
             {
                 Check(o.Scale==10 && o.Min*10==o.Stock && o.Max==10*o.Stock &&
                     !draft.Changed(o) && draft.GetOrStock(o)==o.Stock, "stock spring "+o.Key);
+                Check(o.BuildingTitle.EndsWith(o.GroupId=="SpringGas"?" · 停喷气压":" · 停喷压力") &&
+                    o.Help.Contains("调高") && o.Help.Contains("调低") &&
+                    o.Help.Contains(o.GroupId=="SpringGas"?"喷气":o.GroupId=="SpringLiquid"?"喷液":
+                        o.Key.StartsWith("GeyserKg_molten_")?"熔融金属":"岩浆"), "spring labels "+o.Key);
                 count++;
             }
             Check(count==27,"spring types");
@@ -627,6 +773,132 @@ namespace OxygenOptional
             Console.WriteLine("PASS mining hints including fractional multipliers under fr-FR");
         }
 
+        static void RanchProbabilities(string root)
+        {
+            var others=new System.Collections.Generic.HashSet<string>(RanchCatalog.OtherIds);
+            Check(others.Count==RanchCatalog.OtherIds.Length &&
+                others.SetEquals(new[]{"Glom","Bee","Butterfly","Mosquito","SeaFairy"}),"released critters without diet settings");
+            foreach(string id in others)
+                Check(!RanchCatalog.Contains(id) && RanchCatalog.OtherName(id,true)!=id &&
+                    RanchCatalog.OtherName(id,false)!=id,"distinct localized footer entry "+id);
+            foreach(var row in Option.All)
+                Check(row.BuildingId!="ShockWorm" && row.BirthTag!="ShockWormEgg","no unreleased critter settings");
+            Console.WriteLine("PASS five released critters in the ranch footer, no prototype rows");
+            var parents=new System.Collections.Generic.HashSet<string>();
+            var baseline=new Settings { Wheel=850 };
+            foreach(var first in Option.All)
+            {
+                var group=first.BirthGroup;
+                if(group==null || group[0]!=first) continue;
+                Check(group.Length>=2 && parents.Add(first.BuildingId),"unique offspring group "+first.Key);
+                int stock=0;
+                float raw=0;
+                foreach(var o in group)
+                {
+                    Check(o.BirthGroup==group && o.BuildingId==first.BuildingId && o.BirthTag!=null &&
+                        o.Min==0 && o.Max==1000 && o.Scale==10 && o.JsonScale==10,"chance metadata "+o.Key);
+                    stock+=o.Stock;
+                    raw+=o.BirthWeight;
+                    baseline.Set(o,o.Example);
+                }
+                Check(stock==1000 && raw>0,"normalized stock "+first.Key);
+                foreach(var o in group)
+                    Check(Math.Abs(o.Stock-1000f*o.BirthWeight/raw)<1,"stock rounding "+o.Key);
+            }
+            Check(parents.Count==45 && parents.Contains("Moo") && parents.Contains("DieselMoo"),"egg and beckoning groups");
+            RanchCatalog.Validate(baseline);
+
+            int targets=0;
+            foreach(var target in Option.All)
+            {
+                var group=target.BirthGroup;
+                if(group==null) continue;
+                targets++;
+                var drag=baseline.Copy();
+                var weights=RanchCatalog.Others(drag,target,null);
+                for(int n=0;n<=1000;n++)
+                {
+                    RanchCatalog.SetChance(drag,target,n,weights);
+                    int sum=0;
+                    for(int i=0;i<group.Length;i++)
+                    {
+                        int value=drag.GetOrStock(group[i]);
+                        sum+=value;
+                        if(group[i]==target ? value!=n :
+                            Math.Abs(value*(1000-target.Example)-group[i].Example*(1000-n))>=1000-target.Example)
+                            throw new InvalidOperationException("Offspring share "+target.Key+" at "+n+" / "+group[i].Key);
+                    }
+                    if(sum!=1000) throw new InvalidOperationException("Offspring total "+target.Key+" at "+n);
+                }
+                // A fresh gesture at 100% has no live alternatives. Fall back
+                // to stock or, for the Ice Belly's zero-weight variant, equal shares.
+                var recovered=RanchCatalog.Others(drag,target,null);
+                for(int i=0;i<group.Length;i++)
+                    Check(recovered[i]==(group[i]==target?0:target.Stock==1000?1:group[i].Stock),"zero fallback "+target.Key);
+                RanchCatalog.SetChance(drag,target,0,recovered);
+                Check(drag.GetOrStock(target)==0,"allow zero "+target.Key);
+                RanchCatalog.Validate(drag);
+                // Reusing the original drag snapshot must recover the starting
+                // proportions exactly, even after the other entries hit zero.
+                RanchCatalog.SetChance(drag,target,target.Example,weights);
+                Check(drag.Same(baseline),"drag round trip and unrelated settings "+target.Key);
+            }
+
+            var custom=baseline.Copy();
+            var hatch=Option.ByKey("RanchBirth_Hatch_HatchEgg");
+            var moo=Option.ByKey("RanchBirth_DieselMoo_GassyMoo");
+            RanchCatalog.SetChance(custom,hatch,0,RanchCatalog.Others(custom,hatch,null));
+            RanchCatalog.SetChance(custom,moo,317,RanchCatalog.Others(custom,moo,null));
+            Store.Save(custom);
+            Store.Init(root);
+            var read=Store.Read(Store.FilePath);
+            var json=JObject.Parse(File.ReadAllText(Store.FilePath));
+            Check(read.Same(custom) && Store.Saved.Same(custom) && (decimal)json[hatch.Key]==0m &&
+                (decimal)json[moo.Key]==31.7m,"egg and call percentages survive restart");
+            json[moo.Key]=31.8m;
+            ExpectBad(json.ToString());
+            var invalid=read.Copy();
+            invalid.Set(moo,316);
+            bool rejected=false;
+            try { Store.Save(invalid); } catch(InvalidDataException) { rejected=true; }
+            Check(rejected && Store.Saved.Same(custom) && Store.Read(Store.FilePath).Same(custom),"reject unbalanced saves atomically");
+
+            Predicate<Option> noMerpip=o=>o.BirthTag!="SquirrelAquaticEgg";
+            foreach(string parent in new[]{"Squirrel","SquirrelHug"})
+            {
+                var group=Option.ByKey("RanchBirth_"+parent+"_SquirrelEgg").BirthGroup;
+                var s=read.Copy();
+                // Saved 50/30/20 becomes 62.5/37.5 in the base game view.
+                Check(RanchCatalog.VisibleChance(s,group[0],noMerpip)==625 &&
+                    RanchCatalog.VisibleChance(s,group[1],noMerpip)==375 && s.Same(read),"hidden DLC preserved "+parent);
+                RanchCatalog.SetChance(s,group[2],1000,RanchCatalog.Others(s,group[2],null));
+                Check(RanchCatalog.VisibleChance(s,group[0],noMerpip)==group[0].Stock &&
+                    RanchCatalog.VisibleChance(s,group[1],noMerpip)==group[1].Stock &&
+                    s.GetOrStock(group[2])==1000,"hidden only falls back without editing "+parent);
+                for(int i=0;i<2;i++)
+                {
+                    var weights=RanchCatalog.Others(s,group[i],noMerpip);
+                    for(int n=0;n<=1000;n++)
+                    {
+                        RanchCatalog.SetChance(s,group[i],n,weights);
+                        Check(s.GetOrStock(group[i])==n && s.GetOrStock(group[1-i])==1000-n &&
+                            s.GetOrStock(group[2])==0,"no hidden DLC share "+parent);
+                    }
+                }
+            }
+            foreach(var o in hatch.BirthGroup) read.Set(o,o.Stock);
+            Store.Save(read);
+            var restored=Store.Read(Store.FilePath);
+            foreach(var o in hatch.BirthGroup) Check(!restored.Changed(o),"restored "+o.Key);
+            foreach(var o in Option.All) if(o.BirthGroup!=hatch.BirthGroup)
+                Check(restored.Get(o)==custom.Get(o),"independent group reset "+o.Key);
+            foreach(var o in Option.All) if(o.BirthGroup!=null) restored.Set(o,o.Stock);
+            Store.Save(restored);
+            Check(Store.Read(Store.FilePath).Same(new Settings { Wheel=850 }),"remove only offspring overrides");
+            Store.Save(new Settings());
+            Console.WriteLine("PASS {0} offspring groups, {1} targets × 1001 values, zero recovery, DLC, persistence and reset",parents.Count,targets);
+        }
+
         public static void Run(string root, string jsonAssembly)
         {
             Check(typeof(JObject).Assembly.Location == jsonAssembly, "game Json.NET loaded");
@@ -653,12 +925,16 @@ namespace OxygenOptional
                 MiningHints();
                 Joy();
                 LegacyTubeOverlay();
+                RailCargoVisibility();
+                WallCover();
+                DigBothLayers();
                 RetiredQualitySettings();
                 SuitReturn();
                 DragSettings();
                 PressureSettings();
                 ColonySettings();
                 TerrainAndRadiation();
+                RanchProbabilities(root);
             }
             finally { Thread.CurrentThread.CurrentCulture = original; }
         }

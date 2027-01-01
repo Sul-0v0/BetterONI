@@ -19,6 +19,122 @@ namespace OxygenOptional {
             }
             return result;
         }
+        static int Bit(int x,int y) {
+            return (uint)x<3 && (uint)y<3 ? 1<<(x+3*y) : 0;
+        }
+        static int Trim(int own,int other,int x,int y) {
+            // Each endpoint belongs to one or two same-material cells. It moves
+            // only if their exposed edges touch another material and no own cell.
+            int[] dx={0,1,0,-1},dy={1,0,-1,0};
+            int expected=0;
+            for(int end=0;end<8;end++) {
+                int side=end/2,along=(side+((end&1)==0?3:1))%4;
+                int u=x+dx[side],v=y+dy[side];
+                int across=Bit(u,v);
+                if((own&Bit(x+dx[along],y+dy[along]))!=0)
+                    across|=Bit(u+dx[along],v+dy[along]);
+                if((across&own)==0 && (across&other)!=0)expected|=1<<end;
+            }
+            return expected;
+        }
+        static void CheckLayer(TerrainArtCells layer,int own,int other,byte[] worlds) {
+            int remaining=own;
+            layer.Collect(0,0,0,0,0,worlds);
+            foreach(var s in layer.visible) {
+                int bit=Bit(s.x,s.y);
+                Require((remaining&bit)!=0 && s.tone==0,"duplicate or foreign layer stamp");
+                remaining&=~bit;
+                int expected=Mask(own,s.x,s.y);
+                Require(layer.Mask(s.x,s.y)==expected &&
+                    s.slot==TerrainArtCells.Slot(expected,s.x,s.y),"foreign plan removed an outline");
+                int trim=Trim(own,other,s.x,s.y);
+                if(s.trim!=trim)throw new InvalidOperationException("Trim at "+s.x+","+s.y+
+                    " own="+own+" other="+other+" expected="+trim+" actual="+s.trim);
+            }
+            Require(remaining==0 && !layer.Dirty,"missing mixed plan or stale layer");
+        }
+        static void MixedLayouts() {
+            // All 3^9 assignments of empty, tile and wall, including isolated diagonals.
+            var worlds=new byte[9];
+            for(int n=0;n<19683;n++) {
+                var tile=new TerrainArtCells(3,3);
+                var wall=new TerrainArtCells(3,3);
+                tile.Join(wall);
+                int t=0,w=0;
+                for(int cell=0,k=n;cell<9;cell++,k/=3) {
+                    if(k%3==1) {tile.Add(cell);t|=1<<cell;}
+                    if(k%3==2) {wall.Add(cell);w|=1<<cell;}
+                }
+                CheckLayer(tile,t,w,worlds);
+                CheckLayer(wall,w,t,worlds);
+            }
+        }
+        static void MixedChanges() {
+            var tile=new TerrainArtCells(32,32);
+            var wall=new TerrainArtCells(32,32);
+            tile.Join(wall);
+            var worlds=new byte[32*32];
+            int a=15*32+15,east=a+1,north=a+32;
+            tile.Add(a);
+            tile.Collect(0,0,0,0,0,worlds);
+            wall.Cursor(east,true);
+            Require(tile.Dirty && tile.Mask(15,15)==0,"valid wall cursor merged with tile");
+            tile.Collect(0,0,0,0,0,worlds);
+            wall.Collect(1,0,1,0,0,worlds);
+            Require(tile.visible.Count==1 && tile.visible[0].slot==0 && tile.visible[0].trim==12 &&
+                wall.visible.Count==1 && wall.visible[0].tone==1 &&
+                wall.visible[0].slot==0 && wall.visible[0].trim==192,"mixed cursor across clipped chunks");
+            wall.Cursor(east,true);
+            Require(!tile.Dirty && !wall.Dirty,"stationary mixed cursor invalidated layers");
+            wall.Cursor(east,false);
+            Require(tile.Dirty && tile.Mask(15,15)==0,"illegal wall cursor connected");
+            tile.Collect(0,0,0,0,0,worlds);
+            wall.Collect(0,0,1,1,0,worlds);
+            Require(tile.visible[0].trim==0 && wall.visible.Count==1 && wall.visible[0].tone==2 &&
+                wall.visible[0].slot==0 && wall.visible[0].trim==0,"illegal mixed cursor stamp");
+            wall.Cursor(-1,false);
+            tile.Collect(0,0,1,1,0,worlds);
+            wall.Add(east);
+            Require(tile.Dirty && tile.Mask(15,15)==0,"wall addition did not refresh independent outline");
+            wall.Add(north);
+            wall.Collect(0,0,1,1,0,worlds);
+            tile.Cursor(north+1,true);
+            Require(wall.Dirty && wall.Mask(16,15)==0 && tile.Mask(15,15)==0,
+                "four-chunk mixed outlines");
+            tile.Collect(0,0,1,1,0,worlds);
+            wall.Collect(1,0,1,0,0,worlds);
+            Require(tile.visible.Count==2 && tile.visible[0].trim==15 && tile.visible[1].trim==240 &&
+                wall.visible[0].trim==195,"four-chunk mixed corner");
+            worlds[east]=1;
+            tile.Collect(0,0,0,0,0,worlds);
+            wall.Collect(1,0,1,0,1,worlds);
+            Require(tile.visible[0].trim==3 && wall.visible[0].trim==0,"mixed trim across worlds");
+            worlds[east]=0;
+            wall.Collect(0,0,1,1,0,worlds);
+            tile.Cursor(-1,false);
+            Require(wall.Dirty,"departed cursor did not refresh adjacent layer");
+            wall.Collect(1,0,1,0,0,worlds);
+            Require(wall.visible[0].trim==192,"departed cursor left a mixed corner");
+            tile.Collect(0,0,1,1,0,worlds);
+            wall.Remove(east);
+            Require(tile.Dirty,"wall removal did not refresh tile");
+            tile.Collect(0,0,1,1,0,worlds);
+            Require(tile.visible[0].trim==3,"removed wall left tile trim");
+            wall.Collect(0,0,1,1,0,worlds);
+            tile.Remove(a);
+            Require(wall.Dirty,"tile removal did not refresh wall");
+            wall.Collect(0,0,1,1,0,worlds);
+            Require(wall.visible[0].trim==0,"removed tile left wall trim");
+            // A vertical run crosses a chunk boundary. Only its lower half faces
+            // an east wall. Both copies of their shared endpoint must still agree.
+            wall.Remove(north);
+            tile.Add(a);tile.Add(north);wall.Add(east);
+            tile.Collect(0,0,0,1,0,worlds);
+            Require(tile.visible[0].trim==12 && tile.visible[1].trim==8,"separated shared endpoint");
+            tile.Cursor(north+1,true);
+            tile.Collect(0,0,0,0,0,worlds);
+            Require(tile.visible[0].trim==8,"same-material inside corner distorted");
+        }
         public static string Run() {
             var masks=new SortedSet<int>();
             int stamps=0;
@@ -76,7 +192,9 @@ namespace OxygenOptional {
             foreach(var s in g.visible)Require(s.y>=64,"inactive world");
             g.Collect(1,1,1,1,0,worlds);
             Require(g.visible.Count==256,"chunk culling");
-            return "PASS 512 layouts, "+stamps+" planned cells, 47 masks, "+slot+" stamps, cursor and culling";
+            MixedLayouts();
+            MixedChanges();
+            return "PASS 512 single and 19683 mixed layouts, "+stamps+" single-layer cells, 47 masks, "+slot+" stamps, cursor and culling";
         }
     }
 }

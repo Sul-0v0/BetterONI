@@ -1,11 +1,15 @@
-# 更顺手的缺氧 | v0.10 测试版
+# 更顺手的缺氧 | v1.0 发布准备版
 
 [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3867515019) · [下载 v0.10 测试版](https://github.com/Sul-0v0/BetterONI/releases/download/v0.10/OxygenOptional-v0.10.zip) · [安装和设置](#安装和设置) · [所有版本](https://github.com/Sul-0v0/BetterONI/releases) · [更新日志](CHANGELOG.md) · [SHA-256 校验](docs/SHA256SUMS.txt)
+
+**当前源码为 v1.0，内部构建号为 1.8.0。** 上方下载链接仍指向已发布的 v0.10 测试版。想试用新版可按[本地构建说明](#换台电脑继续开发)编译。
 
 《更顺手的缺氧》是一款《缺氧》模组。想让拆除工具记住上次勾选的管线，或找出整条电路里藏着的那一截细线？下面按游戏菜单列出「生活质量」里的实用功能，挑自己需要的开启就好。
 
 <details>
-<summary>English · BetterONI | v0.10 Beta · 52 quality-of-life features</summary>
+<summary>English · BetterONI | v1.0 in development</summary>
+
+The main branch targets v1.0 (build 1.8.0). The download above is the previous v0.10 beta.
 
 BetterONI brings building, colony management and troubleshooting tools to Oxygen Not Included. Pick the ones you want, from remembering your deconstruction filter to finding the one low-rated wire hidden in a circuit.
 
@@ -13,7 +17,7 @@ Open Mods, find BetterONI and select Options → Quality of Life. Search by name
 
 ### General
 
-1. **Favorite buildings** Pin up to 10 buildings above the build menu, five per page. Favorites carry over between saves.
+1. **Favorite buildings** Pin up to 10 buildings at the bottom of the build menu, five per page. Favorites carry over between saves.
 2. **Preferred materials** Save a material for each building type and reuse it the next time you build.
 3. **Default skins** Choose a default skin in the build preview. Copying an existing building keeps its look.
 4. **Copy skins** Copy one bed’s settings across a barracks to give all beds of that type the same look.
@@ -24,7 +28,7 @@ Open Mods, find BetterONI and select Options → Quality of Life. Search by name
 9. **Tool filters** Dig and Deconstruct keep separate filters across restarts. Temporary overlay choices leave them intact.
 10. **Dig fallen material** When a Duplicant digs out a support, fallen sand or snow gets a new dig order at the original priority.
 11. **Empty bottles in bulk** Pick one bottle as a sample, drag over the area and confirm the count and mass. Only matching liquids are selected.
-12. **Hide icons in bulk** With both Bulk Settings Change and Hide Icons enabled, drag over several buildings to hide their icons together.
+12. **Hide icons in bulk** With both Bulk Settings Change and Suppress Notifications enabled, drag over several buildings to hide their icons together.
 13. **Selection labels** Keep width, height and tile count on screen while dragging. Customize label size, text color and selection color.
 14. **Usable room area** Plan a stable or farm with a count next to the cursor that excludes doors and solid tiles.
 15. **Edge scrolling** Pan while dragging near the edge of the screen. Choose how close to the edge and how fast to scroll.
@@ -61,7 +65,7 @@ Open Mods, find BetterONI and select Options → Quality of Life. Search by name
 34. **Panel height** Vitals and Consumables resize to the colony and scroll for longer lists.
 35. **Food table position** Keep the current food column in view when the table refreshes.
 36. **Pill animation** Play the pill-taking motion once without interruption. Medicine effects stay the same.
-37. **Radiation reaction** Adjust when Duplicants flinch from radiation. Absorbed dose and sickness still work as usual.
+37. **Fewer radiation flinches** Raise the threshold so Duplicants flinch less often. Preview both reactions at the same absorption rate. Radiation dose and sickness stay the same.
 38. **Neural Vacillator** Pause when the treatment finishes and choose a new trait or roll randomly.
 
 ### Overlays
@@ -72,7 +76,7 @@ Open Mods, find BetterONI and select Options → Quality of Life. Search by name
 42. **Conveyor direction** Turn on Flow Direction in the Shipping Overlay. Green arrows show which way cargo can travel.
 43. **Filter outputs** Select a gas or liquid filter in its pipe overlay to see what leaves each outlet.
 44. **Find the weakest wire** Select a wire or bridge on a mixed circuit and cycle through its lowest-rated parts.
-45. **High gas pressure** In the Oxygen Overlay, enable High Pressure. Pink dashed lines follow gas above 4 kg per tile, keeping breathability colors visible.
+45. **High gas pressure** In the Oxygen Overlay, enable High Pressure. Green dashed lines follow gas above 4 kg per tile, keeping breathability colors visible.
 
 ### Rocketry
 
@@ -86,6 +90,14 @@ Open Mods, find BetterONI and select Options → Quality of Life. Search by name
 
 ### Before you play
 
+In **Quality of Life → Graphics → Walls Hide Utilities**, choose which walls hide pipes, wires and conveyor rails. Enable only Glass Backwall to leave utilities visible behind regular drywall. The relevant overlay still shows the network.
+
+Enable **Quality of Life → General → Dig Both Layers** and select both Tiles and Natural Backwall in the dig tool to mark both layers in one drag. All four switches are off by default.
+
+If stalled cargo appears in front of rails or buildings after loading a save, enable **Quality of Life → Overlays → Fix Conveyor Cargo Visibility**. Save the settings and restart the game. This restores the normal draw order on load, even while paused. Timed releases and the Shipping Overlay keep working as usual. The option is off by default.
+
+With Spaced Out! enabled, **Farming** has two options below **Mutant Seeds**. Restore the original colors of Exuberant crops and choose Original, Amber Tint, Peach Sparkles, Jade Sparkles, Peach Petals or Wisps independently. Jade Sparkles uses the same motion as Peach Sparkles with fresh green particles. Select the picture button to play a labeled preview on seedlings and mature plants. Click the preview to enlarge it. Both settings default to the game's appearance. Save and restart to apply.
+
 Items 29, 41 and 47–52 require Spaced Out! Item 37 needs radiation enabled. Item 46 is for the base game.
 
 Smart Drag Tool takes over drag selection when active. Before uninstalling, finish or cancel natural tile, backwall and wild planting blueprints and save your game.
@@ -96,7 +108,7 @@ Explore the Game Rules tab in-game at your own pace.
 
 <img src="docs/Settings-v0.10.png" width="660" alt="更顺手的缺氧 v0.10 设置实机，展开建造偏好">
 
-## 生活质量 · 52 条功能清单
+## 生活质量 · 功能清单
 
 在「模组」里找到「更顺手的缺氧」，点「选项」进入「生活质量」。可用中文、英文或拼音搜索，点图片图标或「查看详细」看示例。保存设置后请重启游戏。
 
@@ -104,7 +116,7 @@ Explore the Game Rules tab in-game at your own pace.
 
 ### 通用
 
-1. **常用建筑收藏**　选中建筑，点左上角「收藏」。建造菜单上方每页放 5 个，最多 2 页，跨存档保留。
+1. **常用建筑收藏**　选中建筑，点建造菜单左下角的「收藏」。收藏栏固定在列表下方，每页 5 个，最多 2 页，跨存档保留。
 2. **记住默认建材**　选材后点「设为默认建材」，下次从菜单建造同类建筑时会自动选好。
 3. **记住建筑外观**　在建造预览里选好默认外观，复制已有建筑时优先沿用它的外观。
 4. **复制设置同步外观**　选一张床复制设置，再框选同类床，就能统一整间宿舍的床铺外观。
@@ -115,7 +127,7 @@ Explore the Game Rules tab in-game at your own pace.
 9. **记住工具筛选**　挖掘和拆除各记一套筛选，重启后保留。概览里的临时选择不会覆盖它们。
 10. **坠落物补挖**　复制人挖掉支撑，沙子或雪落到下层时，自动按原优先级在落点补挖。
 11. **批量清空地面液瓶**　选一瓶水作样本，点「框选同种液瓶」，核对瓶数和总重后下令清空，跳过其他液体。
-12. **批量隐藏图标**　配合「批量操作工具」和「隐藏图标」两个模组，框选多座建筑，一次隐藏它们的图标。
+12. **批量隐藏图标**　配合「批量操作工具」和「隐藏提示」两个模组，框选多座建筑，一次隐藏它们的图标。
 13. **框选尺寸**　挖掘、拆除或取消时，让宽、高和总格数留在屏内。可改字号、文字和选框颜色。
 14. **可用房间面积**　规划畜舍或农场时，鼠标旁直接显示扣除门和实心方块后的可用格数。
 15. **贴边自动移镜**　框选时把鼠标移向屏幕边缘，镜头会跟着移动。可调整触发范围和速度。
@@ -152,7 +164,7 @@ Explore the Game Rules tab in-game at your own pace.
 34. **人员面板自适应**　状态和饮食面板跟随人数调整高度，长名单可以滚动查看。
 35. **饮食表记住位置**　表格刷新时尽量停在正在查看的食物列，少拖几次滚动条。
 36. **服药动画修正**　复制人取药后连续完成一次服药动作，药效照旧。
-37. **辐射接触反应**　调整复制人何时做出不适动作，实际吸收剂量和辐射病机制照旧。
+37. **减少辐射不适动画**　调高触发门槛，减少复制人因辐射停下抬手的次数。图例能对比同一吸收速率下的动作，剂量与辐射病照常计算。
 38. **神经振荡选择**　振荡完成后暂停，可指定一项尚未获得的特质，也可随机抽取。
 
 ### 概览
@@ -163,7 +175,7 @@ Explore the Game Rules tab in-game at your own pace.
 42. **轨道流向**　在运输概览选「管道流向」，沿绿色箭头检查轨道允许的运输方向。
 43. **筛选器出口标注**　在通风或水管概览选中筛选器，两个出口旁会标明分别送走什么。
 44. **定位电路薄弱处**　选中混接电路上的电线或桥，逐处跳转到额定功率最低的部件。
-45. **高压气体概览**　在氧气概览勾选「高压气体」，淡红虚线随气体移动，圈出每格超过 4 千克的区域，底色仍显示能否呼吸。
+45. **高压气体概览**　在氧气概览勾选「高压气体」，绿色虚线随气体移动，圈出每格超过 4 千克的区域，底色仍显示能否呼吸。
 
 ### 航天
 
@@ -177,11 +189,21 @@ Explore the Game Rules tab in-game at your own pace.
 
 ### 使用提示
 
+想让玻璃挡住电线，同时让干板墙后的电线保持可见，可在「生活质量 → 画面 → 墙板遮挡管线」里只勾选「玻璃背景墙」。干板墙和变温板分别有自己的开关。打开电力、自动化、气体、液体或运输概览，就能看到对应管线。贴纸和充电中的电弧蛞蝓仍然可见。
+
+开启「生活质量 → 通用 → 一次挖掉地块和背景墙」后，在挖掘工具中同时勾选格子和天然背景墙，一次框选就能标记同格的两层。只选一层时仍按原版处理，不会拆除人造墙。以上开关默认关闭，保存设置并重启游戏后生效。
+
+读档后，停在轨道上的货物如果盖住了格栅或建筑，可开启「生活质量 → 概览 → 修复轨道货物穿墙显示」。保存设置并重启游戏，读档时就会恢复原来的遮挡，暂停时也生效。无需打开出口，定时放行和运输概览照常工作。此项默认关闭。
+
+启用「眼冒金星！」后，「生活质量 → 耕牧 → 变异种子」下方有两个独立选项。打开「恢复旺盛作物原色」可去掉旺盛给收获部位加的染色。「旺盛变异特效」可用左右箭头切换原版、琥珀改色、蜜桃星芒、青桃星芒、桃花瓣和轻烟。青桃星芒沿用蜜桃星芒的动作，粒子为嫩绿色。点击图片按钮会播放幼苗、成株和密植的动态示例，点击画面放大后仍会显示效果名称。两项默认沿用原版，保存后重启游戏生效。
+
 第 29、41、47～52 项需要「眼冒金星！」，第 37 项需要启用辐射机制。第 46 项供本体玩家使用。
 
 已启用 Smart Drag Tool 时，框选功能由它接管。卸载模组前，请先完成或取消自然建造和自然植株的蓝图并保存游戏。
 
-「规则调整」留给你在游戏里自己探索。
+在「规则调整 → 畜牧」里点开动物名称，就能调整成年动物的食量和适用的转化率。多种食物用量不同的，按各自原版用量缩放。只有一种后代的动物不显示几率滑条。调整其中一种蛋或海牛的初始几率后，其他候选按剩余比例分配，合计 100%。点击几率旁的还原标记可重置整组几率。已有个体的已保存几率不重置，食物和环境仍会影响后续几率。
+
+双击带开关的功能行即可切换，直接点开关一次也行。分组标题仍然单击展开或收起。「模组设置 → 双击间隔」默认 300 毫秒，可调至 150～600 毫秒。
 
 ## 安装和设置
 
@@ -229,7 +251,7 @@ Explore the Game Rules tab in-game at your own pace.
 
 ## 换台电脑继续开发
 
-BetterONI 的 Steam 和 GitHub 测试版标为 **v0.10**，内部构建版本为 **1.7.0**。模组 ID 为 `Hj341.OxygenOptional`，使用游戏构建号 **766861** 的程序集编译。升级后可沿用现有设置。
+设置窗口使用对外版本 **v1.0**，游戏读取的内部构建版本为 **1.8.0**。模组 ID 为 `Hj341.OxygenOptional`，使用游戏构建号 **766861** 的程序集编译。升级后可沿用现有设置。
 
 准备 Windows x64、Git、PowerShell 7.4 或更新版本、.NET Framework 4.x 的 C# 编译器以及本机安装的《缺氧》。在 PowerShell 中克隆仓库，把游戏目录改成本机实际路径。
 
@@ -240,7 +262,7 @@ $game = 'E:\Steam\steamapps\common\OxygenNotIncluded'
 ./独立重建.ps1 -Game $game
 ```
 
-脚本从游戏的 `OxygenNotIncluded_Data/Managed` 读取程序集，编译模组、运行十组测试，再按内部版本号打包到 `发布` 目录。它不会自动安装或启动游戏。重新编译产生的时间戳和模块标识可能使文件校验值与下载包不同。
+脚本从游戏的 `OxygenNotIncluded_Data/Managed` 读取程序集，编译模组、运行 15 组测试，再按内部版本号打包到 `发布` 目录。它不会自动安装或启动游戏。重新编译产生的时间戳和模块标识可能使文件校验值与下载包不同。
 
 - **修改代码** 进入 [src](src) 编辑。只编译时执行 `./build.ps1 -Game $game`。将输出的 `package/OxygenOptional` 文件夹放到本地模组目录即可试用。
 - **维护资源** 三枚图标的 SVG、PNG 和重绘脚本均在 [assets/Colony](assets/Colony)。拼音字表已内嵌，日常编译无需 Node.js。如需更新字表，在根目录安装 `pinyin-pro@3.26.0` 后运行 `node ./work/integration/lexicon.cjs "$game"`。

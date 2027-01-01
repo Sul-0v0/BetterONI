@@ -1,7 +1,7 @@
 #requires -Version 7.0
 $ErrorActionPreference = 'Stop'
 # Compile the actual option catalog and matching logic in memory. No game or settings file is loaded.
-$sources = @("$PSScriptRoot\..\src\Settings.cs", "$PSScriptRoot\..\src\OptionSearch.cs", "$PSScriptRoot\..\src\Navigation.cs")
+$sources = @("$PSScriptRoot\..\src\Settings.cs", "$PSScriptRoot\..\src\RanchCatalog.cs", "$PSScriptRoot\..\src\OptionSearch.cs", "$PSScriptRoot\..\src\Navigation.cs")
 $refs = @([Newtonsoft.Json.Linq.JObject].Assembly.Location, 'System.Collections', 'System.Runtime.Serialization.Primitives', 'System.Linq.Expressions')
 # The fixture needs the same internal constructors as the real catalog. Keep these
 # synthetic settings out of Option.All, including during the search assertions.
@@ -27,7 +27,12 @@ namespace OxygenOptional {
             MatchRows("Dream Journal","DreamJournalsPerCycle","DreamGasRateG");
             foreach(string term in new[]{"保留日志","日志消耗","KeepJournals"})
                 MatchRows(term,"DreamJournalsPerCycle");
-            foreach(string term in new[]{"输入气体","气体消耗","不消耗气体","DreamGasType","NoDreamGas"})
+            MatchRows("气体消耗","DreamGasRateG","RanchFood_PuftAlpha");
+            var pip=Option.ByKey("RanchBirth_Squirrel_SquirrelEgg");
+            var available=new List<int>{Array.IndexOf(Option.All,pip),Array.IndexOf(Option.All,pip.BirthGroup[1])};
+            Check(OptionLayout.DisplayRows(available).Count==2,"no hidden DLC eggs in normal view");
+            Check(OptionLayout.DisplayRows(available,true).Count==3,"expand one matching group before DLC filter");
+            foreach(string term in new[]{"输入气体","不消耗气体","DreamGasType","NoDreamGas"})
                 MatchRows(term,"DreamGasRateG");
             const string title="人力发电机", category=Categories.Power;
             var generator=new Building("ManualGenerator",title,category);
@@ -206,7 +211,7 @@ Assert-SearchResults '不消耗气体' NoDreamGas
 Assert-SearchResults '输入气体' DreamGasType
 Assert-SearchResults '仓鼠轮 KW' WheelW
 Assert-SearchResults '冰萝卜' CoolingKDTU,MassiveHeatSinkHydrogenG
-Assert-SearchResults '电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW,WireLocator,PowerTransformerSmallOutputW,PowerTransformerOutputW
+Assert-SearchResults '电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW,WallHidesUtilities,PlateHidesUtilities,GlassHidesUtilities,WireLocator,PowerTransformerSmallOutputW,PowerTransformerOutputW
 Assert-SearchResults '数值更改 电线' WireKW,BasicWireKW,ConductiveWireKW,InsulatedWireKW,HeavyWireKW,PowerTransformerSmallOutputW,PowerTransformerOutputW
 Assert-SearchResults '电线桥' BasicWireKW,WireLocator
 Assert-SearchResults '概览 额定功率' WireLocator
@@ -236,6 +241,14 @@ Assert-SearchResults '超压阈值' $pressure
 Assert-SearchResults '生活质量 超压'
 Assert-SearchResults '间歇泉 超压' $springs
 Assert-SearchResults '停喷' $springs
+Assert-SearchResults '停喷气压' $gasSprings
+Assert-SearchResults '停喷压力' $springs
+Assert-SearchResults '间歇泉 shutoff pressure' $springs
+Assert-SearchResults '喷发压力' $springs
+Assert-SearchResults '基础停喷阈值' $springs
+Assert-SearchResults '气体喷孔低温蒸汽喷孔' GeyserKg_steam
+Assert-SearchResults '液体泉与裂缝盐水泉' GeyserKg_salt_water
+Assert-SearchResults '火山与金属火山金火山' GeyserKg_molten_gold
 Assert-SearchResults '喷口' $gasSprings
 Assert-SearchResults '液体泉与裂缝' $liquidSprings
 Assert-SearchResults '火山' $volcanoes
@@ -250,6 +263,9 @@ Assert-SearchResults '固体运输 功耗' SolidConduitInboxPowerW,SolidTransfer
 Assert-SearchResults '运载管道入口' TubeLaunchKJ,TubeChargeKJ
 Assert-SearchResults '运载管道概览'
 Assert-SearchResults '管道流向' RailDirection
+foreach($query in '修复轨道货物穿墙显示','概览 轨道堵塞','读档 静止 货物','重载存档 透墙','普通视图 运输概览','Fix Conveyor Cargo Visibility','Rail Cargo Reload','Shipping Overlay Blocked Walls'){
+    Assert-SearchResults $query RailCargoVisibility
+}
 Assert-SearchResults '搬运上限' CarryKg
 $cropCosts = 'BasicSingleHarvestPlantSupplyDirt','BasicSingleHarvestPlantKeepCropCost','PrickleFlowerSupplyWater','PrickleFlowerKeepCropCost',
     'MushroomPlantSupplySlimeMold','MushroomPlantKeepCropCost','ColdWheatSupplyWater','ColdWheatSupplyDirt','ColdWheatKeepCropCost',
@@ -270,9 +286,9 @@ Assert-SearchResults '自然方块 默认掉落' MiningPercent
 Assert-SearchResults '无损开采' MiningPercent
 Assert-SearchResults '梦境日志' KeepJournals,DreamGasType,DreamGasRateG,DreamJournalsPerCycle,NoDreamGas
 Assert-SearchResults '生活质量' $qualityKeys
-$buildKeys='FacadeDefaults','LockMaterials','BuildPinyin','CopyRebuild','CopyFacade','NaturalTile','NaturalTileKg','NaturalWall','NaturalWallKg','FallingSand','BulkHideIcons'
+$buildKeys='FacadeDefaults','LockMaterials','BuildPinyin','CopyRebuild','CopyFacade','NaturalTile','NaturalTileKg','NaturalWall','NaturalWallKg','FallingSand'
 $dragKeys='DragKeepVisible','DragRoomArea','DragFontPercent','DragTextContrast','DragTextRGB','DragTintRGB','DragEdgePan','DragEdgeRange','DragEdgeSpeed'
-$generalKeys=$buildKeys+@('PodGoals','EmptyBottles','LocateHijack')+$dragKeys+@('BuildFavorites','RememberToolFilters')
+$generalKeys=$buildKeys+@('DigBothLayers','BulkHideIcons','PodGoals','EmptyBottles','LocateHijack')+$dragKeys+@('BuildFavorites','RememberToolFilters')
 Assert-SearchResults '生活质量 通用' $generalKeys
 Assert-SearchResults '扩展像素屏配色'
 Assert-SearchResults 'PixelPalette'
@@ -294,7 +310,7 @@ Assert-SearchResults '通用 字色' DragTextRGB
 Assert-SearchResults '锁定文字颜色' DragTextContrast
 Assert-SearchResults '通用 白字' DragTextContrast
 Assert-SearchResults '跨屏' DragKeepVisible
-Assert-SearchResults '生活质量 建造' ($buildKeys+'BuildFavorites')
+Assert-SearchResults '生活质量 建造' ($buildKeys+@('BulkHideIcons','BuildFavorites'))
 Assert-SearchResults '建造偏好' FacadeDefaults,LockMaterials,BuildFavorites
 foreach($query in '收藏','收藏栏','常用建筑','通用 收藏') {
     Assert-SearchResults $query BuildFavorites
@@ -307,6 +323,7 @@ Assert-SearchResults '筛选器' GasFilterPowerW,LiquidFilterPowerW,SolidFilterP
 Assert-SearchResults '概览 白框' HighGasOverlay
 Assert-SearchResults '概览 斜纹' HighGasOverlay
 Assert-SearchResults '概览 淡红虚线' HighGasOverlay
+Assert-SearchResults '概览 绿色虚线' HighGasOverlay
 Assert-SearchResults '去除小动物饥饿提醒' CritterHunger
 Assert-SearchResults '关闭小动物饥饿提醒' CritterHunger
 Assert-SearchResults '高压气体' HighGasOverlay
@@ -334,6 +351,16 @@ Assert-SearchResults '建筑 补挖' FallingSand
 Assert-SearchResults '生活质量 变异种子' MutantSeedHarvest,MutantSeedChancePercent,MutantSeedAgriculture
 Assert-SearchResults '生活质量 变异种子 基础几率' MutantSeedChancePercent
 Assert-SearchResults '生活质量 农业属性' MutantSeedAgriculture
+Assert-SearchResults '生活质量 耕牧 旺盛' ExuberantNaturalColor,ExuberantEffect
+Assert-SearchResults '旺盛变异特效' ExuberantEffect
+foreach($effect in '旺盛 原版','琥珀改色','蜜桃星芒','青桃星芒','桃花瓣','轻烟','Exuberant Original','Amber Tint','Peach Sparkles','Jade Sparkles','Peach Petals','Wisps'){
+    Assert-SearchResults $effect ExuberantEffect
+}
+foreach($removed in '蜜橘金','蜜桃粉','果汁飞溅','薄荷露珠','Tangerine Gold','Peach Pink','Juice Splash','Mint Dew'){
+    Assert-SearchResults $removed
+}
+Assert-SearchResults '旺盛变异 滤镜' ExuberantNaturalColor
+Assert-SearchResults 'Exuberant Crop Tint' ExuberantNaturalColor
 Assert-SearchResults '数值更改 变异种子'
 Assert-SearchResults '生活质量 种植' NaturalSeeds
 Assert-SearchResults '自然种子' NaturalSeeds
@@ -343,6 +370,9 @@ Assert-SearchResults '神经振荡器' NeuralVacillator
 Assert-SearchResults '神经震荡器' NeuralVacillator
 Assert-SearchResults '落沙' FallingSand
 Assert-SearchResults 'Falling Sand' FallingSand
+foreach($q in '双层挖掘','一次挖两层','格子 天然背景墙','自然方块 背景墙','地块 背景墙','Dig Both Layers','Tiles Backwall') {
+    Assert-SearchResults $q DigBothLayers
+}
 Assert-SearchResults '数值更改' $dataKeys
 Assert-SearchResults '规则调整' $dataKeys
 Assert-SearchResults '自然土块' NaturalTile,NaturalTileKg
@@ -356,7 +386,17 @@ foreach($word in '单重','密封圈','齿轮膏','动物油脂齿轮油','辐�
     Assert-SearchResults $word ItemWeights
 }
 Assert-SearchResults '生活质量 千克' ItemWeights,HighGasOverlay
-Assert-SearchResults '画面' TranslationFix,ItemWeights,FastHome,ReturnSeconds,LiquidAppearance,NightLightPercent,LampGlarePercent
+Assert-SearchResults '画面' TranslationFix,ItemWeights,FastHome,ReturnSeconds,LiquidAppearance,WallHidesUtilities,PlateHidesUtilities,GlassHidesUtilities,NightLightPercent,LampGlarePercent
+foreach($word in '墙板遮挡管线','画面 电弧蛞蝓','贴纸','隐藏管线','Walls Hide Utilities') {
+    Assert-SearchResults $word WallHidesUtilities,PlateHidesUtilities,GlassHidesUtilities
+}
+Assert-SearchResults 'Overlay Conveyor Rails' RailCargoVisibility,WallHidesUtilities,PlateHidesUtilities,GlassHidesUtilities
+Assert-SearchResults '干板墙 电线' WallHidesUtilities
+Assert-SearchResults 'Drywall Wires' WallHidesUtilities
+Assert-SearchResults '变温板 轨道' PlateHidesUtilities
+Assert-SearchResults 'Tempshift Plate Wires' PlateHidesUtilities
+Assert-SearchResults '玻璃墙 管线' GlassHidesUtilities
+Assert-SearchResults 'Glass Backwall' GlassHidesUtilities
 foreach($word in '百科','图鉴','小技巧','离线小技巧','Codex','土星动物捕草放氢说明') {
     Assert-SearchResults $word
 }
@@ -382,7 +422,7 @@ foreach($query in '高压量程','量程上限','数值更改 传感器','自动
     Assert-SearchResults $query GasSensorMaxKg,LiquidSensorMaxKg
 }
 Assert-SearchResults '传感器' GasSensorMaxKg,LiquidSensorMaxKg,CritterSpecies
-Assert-SearchResults '信号' GasSensorMaxKg,LiquidSensorMaxKg,CritterSpecies,LoaderRedStop,LogicGateFilterMaxSeconds,LogicGateBufferMaxSeconds
+Assert-SearchResults '信号' GasSensorMaxKg,LiquidSensorMaxKg,WallHidesUtilities,PlateHidesUtilities,GlassHidesUtilities,CritterSpecies,LoaderRedStop,LogicGateFilterMaxSeconds,LogicGateBufferMaxSeconds
 Assert-SearchResults '气液输送 量程'
 foreach($word in '原油','熔融铌','旧版','MoltenNiobium','CrudeOil') {
     if($word -eq "原油" -or $word -eq "CrudeOil") {
@@ -414,6 +454,9 @@ Assert-SearchResults '文字与重量' TranslationFix,ItemWeights
 Assert-SearchResults '显示与文字' TranslationFix,ItemWeights
 Assert-SearchResults '按件显示重量' ItemWeights
 Assert-SearchResults '建造工具' BuildPinyin,BulkHideIcons
+Assert-SearchResults '隐藏提示' BulkHideIcons
+Assert-SearchResults '屏蔽通知' BulkHideIcons
+Assert-SearchResults 'Suppress Notifications' BulkHideIcons
 Assert-SearchResults '快捷切换工具筛选'
 Assert-SearchResults 'FilterCycle'
 Assert-SearchResults '光线修改' NightLightPercent,LampGlarePercent
@@ -432,11 +475,12 @@ Assert-SearchResults '空闲时间' SuitReturnSeconds
 Assert-SearchResults '检查站显示服装余量'
 Assert-SearchResults 'budan'
 Assert-SearchResults 'fuzhishezhi' CopyRebuild,CopyFacade
-foreach($q in '玻璃砖','bolizhuan','window tile','drywall'){
+Assert-SearchResults 'drywall' BuildPinyin,WallHidesUtilities
+foreach($q in '玻璃砖','bolizhuan','window tile'){
     Assert-SearchResults $q BuildPinyin
 }
 foreach($q in '背景墙','bei jing qiang'){
-    Assert-SearchResults $q BuildPinyin,NaturalWall,NaturalWallKg,RememberToolFilters
+    Assert-SearchResults $q BuildPinyin,NaturalWall,NaturalWallKg,DigBothLayers,GlassHidesUtilities,RememberToolFilters
 }
 foreach($q in 'zhinengdc','zhinengdianci','Smart　Battery'){
     Assert-SearchResults $q SmartBatteryKJ,SmartBatteryLossJPerCycle
@@ -466,7 +510,12 @@ Assert-SearchResults '数值更改 调谐仪'
 Assert-SearchResults '数值更改 食盐'
 Assert-SearchResults '数值更改 信号' GasSensorMaxKg,LiquidSensorMaxKg,LogicGateFilterMaxSeconds,LogicGateBufferMaxSeconds
 Assert-SearchResults '规则调整 信号 延时' LogicGateFilterMaxSeconds,LogicGateBufferMaxSeconds
-Assert-SearchResults '畜牧' HatchMineralKg,HatchCoalPercent
+$ranch = @($catalog | Where-Object { $category.GetValue($_) -eq '畜牧' } | ForEach-Object { $key.GetValue($_) })
+Assert-SearchResults '畜牧' $ranch
+Assert-SearchResults '畜牧 初始几率' @($ranch -like 'RanchBirth_*')
+Assert-SearchResults '畜牧 pachouzzz'
+Assert-SearchResults 'hao chi ha qi kuang wu' HatchMineralKg,HatchCoalPercent,RanchFood_Hatch_Food
+Assert-SearchResults '好吃哈奇 初始几率' RanchBirth_Hatch_HatchEgg,RanchBirth_Hatch_HatchHardEgg,RanchBirth_Hatch_HatchVeggieEgg,RanchBirth_HatchHard_HatchEgg,RanchBirth_HatchVeggie_HatchEgg,RanchBirth_HatchMetal_HatchEgg
 Assert-SearchResults '航天 货舱容量' $cargo
 Assert-SearchResults '燃料 副产物随燃料' GeneratorLinkOutputs,WoodGasGeneratorLinkOutputs,MethaneGeneratorLinkOutputs,PetroleumGeneratorLinkOutputs
 Assert-SearchResults '按原配比' ElectrolyzerInWaterG,ElectrolyzerOutOxygenG,ElectrolyzerOutHydrogenG
@@ -486,8 +535,8 @@ try {
     Assert-SearchResults '生活质量 翻译' TranslationFix
     Assert-SearchResults '翻译修正' TranslationFix
     Assert-SearchResults '建造偏好' BuildFavorites,LockMaterials,FacadeDefaults
-    Assert-SearchResults '背景墙' RememberToolFilters,NaturalWallKg,NaturalWall,BuildPinyin
-    Assert-SearchResults '信号' LogicGateBufferMaxSeconds,LogicGateFilterMaxSeconds,LoaderRedStop,CritterSpecies,LiquidSensorMaxKg,GasSensorMaxKg
+    Assert-SearchResults '背景墙' RememberToolFilters,GlassHidesUtilities,DigBothLayers,NaturalWallKg,NaturalWall,BuildPinyin
+    Assert-SearchResults '信号' LogicGateBufferMaxSeconds,LogicGateFilterMaxSeconds,LoaderRedStop,CritterSpecies,GlassHidesUtilities,PlateHidesUtilities,WallHidesUtilities,LiquidSensorMaxKg,GasSensorMaxKg
     Assert-SearchResults '间歇泉 低温' GeyserKg_slush_salt_water,GeyserKg_slush_water,GeyserKg_chlorine_gas_cool,GeyserKg_steam
 }
 finally { [Array]::Reverse($catalog) }

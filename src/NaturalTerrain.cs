@@ -41,9 +41,9 @@ namespace OxygenOptional {
         }
         static HarmonyMethod Hook(string name){ return new HarmonyMethod(typeof(NaturalTerrain),name){priority=Priority.Last}; }
         internal static void Install(Harmony h,bool tile,bool wall){
+            if(!tile && !wall) { Registered=true; return; }
             h.Patch(AccessTools.DeclaredMethod(typeof(Constructable),"OnSpawn"),prefix:Hook("Prepare"));
             Registered=true;
-            if(!tile && !wall) return;
             NaturalTerrainMass.Install(h);
             var method=AccessTools.DeclaredMethod(typeof(Constructable),"UnmarkArea",Type.EmptyTypes);
             if(method==null) throw new MissingMethodException("Constructable.UnmarkArea");
@@ -95,6 +95,10 @@ namespace OxygenOptional {
         internal static void Site(GameObject go,bool wall){
             go.GetComponent<Constructable>().isDiggingRequired=false;
             go.AddOrGet<NaturalTerrainOrder>();
+            if(!Enabled(wall)) {
+                RetiredBlueprint.Attach(go);
+                return;
+            }
             NaturalTerrainArt.Setup(go,wall,false);
         }
         static void Menu(){

@@ -56,36 +56,42 @@ namespace OxygenOptional {
         // storage flags and ordering. Commit the set only after stock-rate checks pass.
         sealed class Conversion {
             readonly ElementConverter source;
-            readonly ElementConverter.ConsumedElement[] inputs;
-            readonly ElementConverter.OutputElement[] outputs;
+            ElementConverter.ConsumedElement[] inputs;
+            ElementConverter.OutputElement[] outputs;
             internal Conversion(ElementConverter converter) {
                 source=converter;
-                inputs=(ElementConverter.ConsumedElement[])source.consumedElements.Clone();
-                outputs=(ElementConverter.OutputElement[])source.outputElements.Clone();
             }
             internal bool Input(string tag,float stock,float rate) {
+                var entries=source.consumedElements;
+                if(entries==null) return false;
                 int index=-1;
-                for(int i=0;i<inputs.Length;i++) if(inputs[i].Tag.Name==tag) {
-                    if(index>=0 || !Near(inputs[i].MassConsumptionRate,stock)) return false;
+                for(int i=0;i<entries.Length;i++) if(entries[i].Tag.Name==tag) {
+                    if(index>=0 || !Near(entries[i].MassConsumptionRate,stock)) return false;
                     index=i;
                 }
                 if(index<0) return false;
+                if(entries[index].MassConsumptionRate==rate) return true;
+                if(inputs==null) inputs=(ElementConverter.ConsumedElement[])entries.Clone();
                 inputs[index].MassConsumptionRate=rate;
                 return true;
             }
             internal bool Output(SimHashes hash,float stock,float rate) {
+                var entries=source.outputElements;
+                if(entries==null) return false;
                 int index=-1;
-                for(int i=0;i<outputs.Length;i++) if(outputs[i].elementHash==hash) {
-                    if(index>=0 || !Near(outputs[i].massGenerationRate,stock)) return false;
+                for(int i=0;i<entries.Length;i++) if(entries[i].elementHash==hash) {
+                    if(index>=0 || !Near(entries[i].massGenerationRate,stock)) return false;
                     index=i;
                 }
                 if(index<0) return false;
+                if(entries[index].massGenerationRate==rate) return true;
+                if(outputs==null) outputs=(ElementConverter.OutputElement[])entries.Clone();
                 outputs[index].massGenerationRate=rate;
                 return true;
             }
             internal void Commit() {
-                source.consumedElements=inputs;
-                source.outputElements=outputs;
+                if(inputs!=null) source.consumedElements=inputs;
+                if(outputs!=null) source.outputElements=outputs;
             }
         }
         static bool Near(float value,float stock) { return Math.Abs(value-stock)<.000001f; }
@@ -104,15 +110,21 @@ namespace OxygenOptional {
         static bool Filter(GameObject go) {
             if(!IsTarget(go,"AirFilter")) return false;
             var all=go.GetComponents<ElementConverter>();
-            if(all.Length!=1 || !Shape(all[0],2,2)) return false;
+            if(all.Length!=1 || all[0]==null) return false;
+            // Only throughput owns the whole recipe. A base-rate edit may coexist
+            // with another mod's independent changes to the other ingredients.
+            bool linked=settings.Get("AirFilterThroughputPercent")!=0;
+            if(linked && !Shape(all[0],2,2)) return false;
             var edit=new Conversion(all[0]);
             float scale=Value(settings,"AirFilterThroughputPercent")/100f;
             // The three per-cycle settings are in tenths of a kg, not rounded g/s.
-            if(!edit.Input("ContaminatedOxygen",.1f,.1f*scale) ||
-               !edit.Input("Filter",80f/600f,Value(settings,"AirFilterMediumKg")/6000f*scale) ||
-               !edit.Output(SimHashes.Oxygen,54f/600f,Value(settings,"AirFilterOxygenKg")/6000f*scale) ||
-               !edit.Output(SimHashes.Clay,86f/600f,Value(settings,"AirFilterClayKg")/6000f*scale))
-                return false;
+            if(linked && !edit.Input("ContaminatedOxygen",.1f,.1f*scale)) return false;
+            if((linked || settings.Get("AirFilterMediumKg")!=0) &&
+               !edit.Input("Filter",80f/600f,Value(settings,"AirFilterMediumKg")/6000f*scale)) return false;
+            if((linked || settings.Get("AirFilterOxygenKg")!=0) &&
+               !edit.Output(SimHashes.Oxygen,54f/600f,Value(settings,"AirFilterOxygenKg")/6000f*scale)) return false;
+            if((linked || settings.Get("AirFilterClayKg")!=0) &&
+               !edit.Output(SimHashes.Clay,86f/600f,Value(settings,"AirFilterClayKg")/6000f*scale)) return false;
             edit.Commit();
             return true;
         }

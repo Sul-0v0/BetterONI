@@ -11,7 +11,7 @@ namespace OxygenOptional {
     // research, material selection, tool activation, copying and search order.
     internal sealed class FavoriteBuildings {
         const string FileName="building-favorites.json";
-        const int PageSize=5, Capacity=2*PageSize;
+        const int PageSize=5, Capacity=2*PageSize, BarHeight=40, RowWidth=264;
         static List<string> favorites;
         static FavoriteBuildings tray;
         readonly PlanScreen screen;
@@ -56,30 +56,52 @@ namespace OxygenOptional {
         FavoriteBuildings(PlanScreen plan) {
             screen=plan;
             var ui=new Controls(plan.PlanCategoryLabel.font);
-            // The root stays full height during the reveal. The title moves
-            // with the viewport, including the last frame of a collapse.
-            Transform frame=plan.PlanCategoryLabel.transform.parent;
-            if(frame==null || !frame.IsChildOf(plan.buildingGroupsRoot)) frame=plan.buildingGroupsRoot;
-            var bar=Controls.Box(frame,"OO-Favorites",0,0,264,40,Controls.Slate);
+            // The native panel grows upward from the category buttons. Move its
+            // base once so the tray occupies the bottom strip outside the scroll mask.
+            var frame=plan.buildingGroupsRoot;
+            var bar=Controls.Box(frame,"OO-Favorites",0,0,0,BarHeight,Controls.Slate);
             bar.raycastTarget=true;
             root=bar.rectTransform;
-            root.anchorMin=root.anchorMax=new Vector2(.5f,1);
-            root.pivot=new Vector2(.5f,0);
+            root.anchorMin=Vector2.zero;
+            root.anchorMax=Vector2.right;
+            root.pivot=new Vector2(.5f,1);
             root.gameObject.AddComponent<LayoutElement>().ignoreLayout=true;
             edit=ui.Button(root,"ToggleFavorite","收藏",3,3,47,34,Controls.Rose,Toggle,14);
             editLabel=edit.GetComponentInChildren<TextMeshProUGUI>();
             editTip=edit.gameObject.AddComponent<ToolTip>();
             caption=ui.Text(root,"选中建筑后点「收藏」",53,3,207,34,14,Controls.Light,false,TextAlignmentOptions.Center);
-            previous=ui.Button(root,"Previous","<",52,3,21,34,Controls.Neutral,delegate { Turn(-1); });
-            next=ui.Button(root,"Next",">",240,3,21,34,Controls.Neutral,delegate { Turn(1); });
+            previous=ui.Button(root,"Previous","",52,3,21,34,Controls.Neutral,delegate { Turn(-1); });
+            next=ui.Button(root,"Next","",240,3,21,34,Controls.Neutral,delegate { Turn(1); });
+            MenuGlyphs.PageArrow(previous.transform,true);
+            MenuGlyphs.PageArrow(next.transform,false);
             for(int i=0;i<PageSize;i++) {
                 int slot=i;
                 var button=ui.Button(root,"Favorite"+i,"",75+i*33,3,31,34,Controls.Neutral,
                     delegate { Select(slot); },16,ButtonTone.Toggle);
                 slots[i]=button;
                 tips[i]=button.gameObject.AddComponent<ToolTip>();
-                icons[i]=Controls.Box(button.transform,"Building",2,3,27,28,Controls.White);
+                icons[i]=Controls.Box(button.transform,"Building",0,0,27,28,Controls.White);
+                // Image.preserveAspect distributes spare space around its pivot.
+                var icon=icons[i].rectTransform;
+                icon.anchorMin=icon.anchorMax=icon.pivot=Vector2.one*.5f;
                 icons[i].preserveAspect=true;
+            }
+            // Keep the controls centred on wider layouts and include the lower
+            // margin in the hit area without extending into the category buttons.
+            foreach(RectTransform item in root) {
+                item.anchorMin=item.anchorMax=new Vector2(.5f,1);
+                item.anchoredPosition-=new Vector2(RowWidth/2,0);
+                var hit=item.GetComponent<Image>();
+                if(hit!=null) hit.raycastPadding=new Vector4(-1,-3,-1,-3);
+            }
+            frame.anchoredPosition+=Vector2.up*BarHeight;
+            // The recipe panel's transparent hover area overlaps the right arrow.
+            // Leave its hit testing unchanged everywhere outside the visible tray.
+            var hover=plan.ProductInfoScreen==null?null:plan.ProductInfoScreen.transform.Find("BG/HoverHitBox");
+            if(hover!=null) {
+                var filter=hover.GetComponent<FavoriteTrayHitFilter>();
+                if(filter==null) filter=hover.gameObject.AddComponent<FavoriteTrayHitFilter>();
+                filter.tray=root;
             }
         }
         bool Available(BuildingDef def) {
@@ -160,6 +182,15 @@ namespace OxygenOptional {
             // CopyBuildingOrder would bypass the player's material/facade defaults.
             var native=screen.activeCategoryBuildingToggles[def];
             screen.OnSelectBuilding(native.gameObject,def,null);
+        }
+    }
+
+    internal sealed class FavoriteTrayHitFilter : MonoBehaviour, ICanvasRaycastFilter {
+        internal RectTransform tray;
+
+        public bool IsRaycastLocationValid(Vector2 point,Camera camera) {
+            return tray==null || !tray.gameObject.activeInHierarchy ||
+                !RectTransformUtility.RectangleContainsScreenPoint(tray,point,camera);
         }
     }
 }

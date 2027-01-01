@@ -117,13 +117,12 @@ namespace OxygenOptional {
             for(;n<batches.Count;n++) batches[n].gameObject.SetActive(false);
         }
 
-        // Two dashes per tile. Use the strongest coverage at a corner so
-        // intersecting borders and grid dots never compound their opacity.
-        static float Dash(float d) {
-            return Mathf.Clamp01((.134f-Math.Min(d,.5f-d))*70f);
-        }
-        static float Fade(float d) {
-            return d>=.125f?0f:(float)Math.Pow(1-8*d,1.32);
+        internal static readonly Color DashColor=new Color(144f/255f,1f,80f/255f,1f);
+        static readonly Color RimColor=new Color(.04f,.19f,.11f,1f);
+
+        // Two dashes per tile. Take the nearest exposed edge so corners share one rim.
+        static float DashDistance(float inward,float along) {
+            return Math.Max(inward,Math.Min(along,.5f-along)-.0625f);
         }
         static Texture2D MakeTile(int mask) {
             const int size=64;
@@ -131,11 +130,17 @@ namespace OxygenOptional {
             for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
                 float u=(x+.5f)/size, v=(y+.5f)/size;
                 float dx=Math.Min(u,1-u), dy=Math.Min(v,1-v);
-                float vertical=(mask & (u<.5f?GasCoverage.Left:GasCoverage.Right))!=0?Fade(dx)*Dash(dy):0;
-                float horizontal=(mask & (v<.5f?GasCoverage.Bottom:GasCoverage.Top))!=0?Fade(dy)*Dash(dx):0;
+                float vertical=(mask & (u<.5f?GasCoverage.Left:GasCoverage.Right))!=0?DashDistance(dx,dy):1;
+                float horizontal=(mask & (v<.5f?GasCoverage.Bottom:GasCoverage.Top))!=0?DashDistance(dy,dx):1;
+                // Bake the dark inner rim into the same tile. It separates the green
+                // from breathable cyan without changing the oxygen overlay underneath.
+                float d=Math.Min(vertical,horizontal)*size;
+                float line=Mathf.Clamp01(4.5f-d);
+                float rim=Mathf.Clamp01((7f-d)*.5f)*(1f-line);
                 float dot=.5f*Mathf.Clamp01((.064f-(float)Math.Sqrt(dx*dx+dy*dy))*60f);
-                float a=Math.Max(dot,Math.Max(vertical,horizontal));
-                pixels[y*size+x]=new Color(1f,(153+19*a)/255f,(159+14*a)/255f,.10f+.90f*a);
+                var tint=Color.Lerp(DashColor,RimColor,rim);
+                float a=Math.Max(dot,Math.Max(line,.72f*rim));
+                pixels[y*size+x]=new Color(tint.r,tint.g,tint.b,.05f+.95f*a);
             }
             var texture=new Texture2D(size,size,TextureFormat.RGBA32,true);
             texture.name="OO-PressureRange-"+mask;

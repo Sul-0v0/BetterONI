@@ -97,10 +97,13 @@ namespace OxygenOptional {
         static void Mark(Transform p,float size,string id,Color bg,Color ink) {
             var badge=Find(id);
             if(badge==null) return;
-            float w=size*.44f,x=size*.745f,y=size*.265f;
+            bool selection=id=="Cursor-Select-icon-Sprite";
+            float w=size*.44f,x=size*(selection ? .71f : .745f),y=size*(selection ? .29f : .265f);
             Controls.Box(p,"BadgeRim",x-w*.5f,y-w*.5f,w,w,Controls.Black,true);
             Controls.Box(p,"BadgeColor",x-w*.41f,y-w*.41f,w*.82f,w*.82f,bg,true);
-            Draw(p,badge,x,y,w*.65f,ink);
+            // Both the dashed box and the arrow tail touch the sprite corners.
+            // Fit the whole square inside the coloured disk, without optical offsets.
+            Draw(p,badge,x,y,w*(selection ? .53f : .65f),ink,!selection);
         }
         static void Night(Transform p,float d) {
             float side=d-9;
@@ -226,7 +229,7 @@ namespace OxygenOptional {
                     }
                     break;
                 case "Camera": id="action_follow_cam";fallback="targetIcon"; break;
-                case "Drag": id="icon_action_dig";badge="targetIcon";break;
+                case "Drag": id="icon_mouse_left";fallback="icon_action_select";badge="Cursor-Select-icon-Sprite";break;
                 case "DragKeepVisible": id="targetIcon";fallback="eye_icon";break;
                 case "DragRoomArea": id="overlay_rooms";fallback="status_item_room_required";badge="targetIcon";break;
                 case "DragFontPercent": id="zoom_in";fallback="icon_main_menu_patch_notes";break;
@@ -246,6 +249,10 @@ namespace OxygenOptional {
                     LiquidBar(p,size,1,Controls.RGB(87,154,169),SimHashes.LiquidOxygen);
                     LiquidBar(p,size,2,Controls.RGB(55,173,147),SimHashes.SuperCoolant);
                     return;
+                case "WallCover": id="ExteriorWall";fallback="Tile";badge="LiquidConduit";break;
+                case "WallHidesUtilities": id="ExteriorWall";fallback="Tile";break;
+                case "PlateHidesUtilities": id="ThermalBlock";fallback="overlay_temperature";break;
+                case "GlassHidesUtilities": id="GlassExteriorWall";fallback="GlassTile";break;
                 case "StationOrders": Pair(p,size,"FarmStationTools","PowerStationTools","icon_errand_operate");return;
                 case "EmptyBottles": id="action_empty_contents";fallback="BottleEmptier";break;
                 case "Mutant": id="PrickleFlowerSeed";fallback="PrickleFlower";
@@ -253,11 +260,24 @@ namespace OxygenOptional {
                 case "MutantSeedHarvest": id="PrickleFlower";badge="action_harvest";break;
                 case "MutantSeedChancePercent": id="PrickleFlowerSeed";fallback="ui_icon_viability";break;
                 case "MutantSeedAgriculture": id="icon_archetype_farm";fallback="icon_errand_farm";break;
+                case "ExuberantNaturalColor": id="WormSuperFruit";fallback="PrickleFruit";break;
+                case "ExuberantEffect": id="SuperWormPlant";fallback="PrickleFlower";break;
                 case "NaturalSeeds": id="PrickleFlower";fallback="PrickleFlowerSeed";badge="ui_icon_wildness";
                     bg=Controls.Success;ink=Controls.Black;break;
                 case "FallingSand": id="Sand";fallback="icon_action_dig";badge="icon_action_dig";break;
+                case "DigBothLayers": id="icon_action_dig";fallback="Tile";badge="ExteriorWall";break;
                 case "Terrain":
-                    id="icon_archetype_build";fallback="icon_errand_build";break;
+                    var naturalTile=NaturalTerrainArt.Icon(false,true);
+                    if(naturalTile==null) { id="Tile";fallback="icon_archetype_build";break; }
+                    var naturalWall=NaturalTerrainArt.Icon(true,true);
+                    if(naturalWall==null) {
+                        Draw(p,naturalTile,size*.5f,size*.5f,size*.86f,Color.white,false);
+                        return;
+                    }
+                    // The wall sprite has its own outline. Layer it directly over the tile.
+                    Draw(p,naturalTile,size*.46f,size*.54f,size*.86f,Color.white,false);
+                    Draw(p,naturalWall,size*.715f,size*.285f,size*.42f,Color.white,false);
+                    return;
                 case "NaturalTile": case "NaturalWall":
                     bool wall=key=="NaturalWall";
                     var terrain=NaturalTerrainArt.Icon(wall);
@@ -279,7 +299,7 @@ namespace OxygenOptional {
                 case "CopyRebuild": id="icon_errand_build";badge="icon_duplicate";break;
                 case "BuildPinyin": id="zoom_in";fallback="OverviewUI_research_nav_icon";break;
                 case "BuildFavorites": id="icon_errand_build";fallback="icon_archetype_build";badge="lock";break;
-                case "RememberToolFilters": id="icon_action_dig";fallback="icon_errand_dig";badge="icon_clock";break;
+                case "RememberToolFilters": id="icon_display_screen_errands";fallback="ic_checklist";badge="icon_clock";break;
                 case "WireLocator": id="WireBridge";fallback="Wire";badge="targetIcon";break;
                 case "FilterOutlets": id="LiquidFilter";fallback="GasFilter";break;
                 case "HighGasOverlay": id="overlay_oxygen";fallback="LogicPressureSensorGas";break;
@@ -295,6 +315,8 @@ namespace OxygenOptional {
                 case "ParticleInjury": id="radbolt";fallback="status_item_need_high_energy_particles";badge="iconWarning";break;
                 case "RoomReasons": id="overlay_rooms";fallback="status_item_room_required";break;
                 case "RailDirection": id="SolidConduit";fallback="overlay_conveyor";badge="pipe_flow_arrow";
+                    bg=Controls.Adjusted;ink=Controls.Black;break;
+                case "RailCargoVisibility": id="SolidConduit";fallback="overlay_conveyor";badge="eye_icon";
                     bg=Controls.Adjusted;ink=Controls.Black;break;
                 case "Staff": Pair(p,size,"OverviewUI_vitals_icon","OverviewUI_consumables_icon","ic_dupe");return;
                 case "StaffSize": id="OverviewUI_vitals_icon";fallback="ic_dupe";break;

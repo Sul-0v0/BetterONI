@@ -24,16 +24,16 @@ namespace OxygenOptional {
                 if(o.Category!=Categories.Springs || !s.Changed(o) || !Available(o.Key)) continue;
                 limits[o.Key.Substring(Option.SpringPrefix.Length)]=s.Get(o)/(float)o.Scale;
             }
-            if(limits.Count!=0)
-                h.Patch(AccessTools.DeclaredMethod(typeof(GeyserConfigurator.GeyserInstanceConfiguration),"GetMaxPressure"),
-                    postfix:new HarmonyMethod(typeof(SpringLimits),"Limit"));
+            if(limits.Count==0) return;
+            h.Patch(AccessTools.DeclaredMethod(typeof(GeyserConfigurator.GeyserInstanceConfiguration),"GetMaxPressure"),
+                postfix:new HarmonyMethod(typeof(SpringLimits),"Limit"));
             h.Patch(AccessTools.DeclaredMethod(typeof(Geyser),"CollectDescriptors"),
                 postfix:new HarmonyMethod(typeof(SpringLimits),"Describe"));
         }
         static void Limit(GeyserConfigurator.GeyserInstanceConfiguration __instance,ref float __result) {
             var kind=__instance.geyserType;
             float requested;
-            if(kind==null || !limits.TryGetValue(kind.id,out requested)) return;
+            if(kind==null || kind.id==null || !limits.TryGetValue(kind.id,out requested)) return;
             // Replace only the base contribution, keeping other mods' additive offsets.
             float slope=Geyser.maxPressureModificationMethod==Geyser.ModificationMethod.Percentages?
                 1f+__instance.GetModifier().maxPressureModifier:1f;
@@ -42,6 +42,8 @@ namespace OxygenOptional {
         }
         static void Describe(Geyser __instance,List<Descriptor> __1) {
             if(__instance==null || __1==null || __instance.configuration==null) return;
+            var kind=__instance.configuration.geyserType;
+            if(kind==null || kind.id==null || !limits.ContainsKey(kind.id)) return;
             var study=__instance.GetComponent<Studyable>();
             if(study==null || !study.Studied) return;
             var emitter=__instance.GetComponent<ElementEmitter>();

@@ -226,7 +226,12 @@ namespace OxygenOptional {
                     localViews.Add(nav.Active,view=new MenuFolds());
                 foreach(var g in nav.Groups) order.Add(g.Name);
                 items=OptionLayout.DisplayRows(nav.Active.Items);
-                listTitle.text=MenuText.T(nav.Active.Name+ItemCount(items));
+                if(nav.Active.Name=="畜牧") {
+                    var animals=new HashSet<string>();
+                    foreach(int i in items) animals.Add(Option.All[i].GroupId);
+                    listTitle.text=MenuText.T(nav.Active.Name)+"　"+animals.Count+
+                        (MenuText.English?" groups ·":" 组 ·")+ItemCount(items);
+                } else listTitle.text=MenuText.T(nav.Active.Name+ItemCount(items));
             }
             int gap=order.Count>11?4:7;
             int h=Math.Min(48,(556+gap)/order.Count-gap);

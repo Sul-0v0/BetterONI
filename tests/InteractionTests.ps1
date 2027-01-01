@@ -25,6 +25,8 @@ namespace OxygenOptional {
             Settings draft;
             int index,remembered;
             int[] rememberedChildren;
+            int[] chanceWeights;
+            static class Entry { internal static bool Available(Option item) { return true; } }
             Option o;
             bool inactive,Editing,refilter;
             Option invalidInput;
@@ -33,7 +35,8 @@ namespace OxygenOptional {
                 internal static void PlayToggle(bool on) { sounds++; }
             }
             void Commit() { Editing=false; Set(o.Example,false); }
-            void Refresh(bool reset,bool sliding) {}
+            int refreshCount;
+            void Refresh(bool reset,bool sliding=false) { refreshCount++; }
             void Info() {}
             // MENU HANDLERS
             // ROW HANDLERS
@@ -55,6 +58,19 @@ namespace OxygenOptional {
                 Set(o.Example,false);
                 Check(small.hintUpdates==1 && large.hintUpdates==1 && water.hintUpdates==1 &&
                     soil.hintUpdates==1 && press.hintUpdates==0,"wire rating refreshes both transformer hints");
+                o=Option.ByKey("RanchBirth_Hatch_HatchHardEgg");
+                index=Array.IndexOf(Option.All,o);
+                var self=new TestRow {o=o.BirthGroup[0],draft=draft};
+                var sage=new TestRow {o=o.BirthGroup[2],draft=draft};
+                rows=new[]{this,null,self,sage,water};
+                Set(1000,true);
+                Set(355,true);
+                Check(self.Value+Value+sage.Value==1000 && Value==355 && sage.Value>0 &&
+                    self.refreshCount==2 && sage.refreshCount==2 && water.hintUpdates==1,
+                    "all visible chances follow a drag through 100%");
+                RestoreStock();
+                Check(self.Value==self.o.Stock && Value==o.Stock && sage.Value==sage.o.Stock,
+                    "clicking the stock label resets this species only");
             }
             void CheckFilters(Option option,bool adjusted,bool pending) {
                 filter=0; Check(!Filtering && !Reviewing && Included(option) && ChangedInView(option)==adjusted,"all "+option.Key);
@@ -85,7 +101,8 @@ namespace OxygenOptional {
                 Check(hunger.Stock==0 && hunger.Example==1 && draft.GetOrStock(hunger)==0,
                     "critter notification removal is opt-in");
                 // Include default-on switches and dormant presets in the same filter checks.
-                foreach(string key in new[]{"CopyFacade","DragKeepVisible","CritterHunger","ParticleInjury","DragEdgeRange","RailDirection"}) {
+                foreach(string key in new[]{"CopyFacade","DragKeepVisible","CritterHunger","ParticleInjury","DragEdgeRange","RailDirection","RailCargoVisibility",
+                    "WallHidesUtilities","PlateHidesUtilities","GlassHidesUtilities","DigBothLayers"}) {
                     var setting=Option.ByKey(key);
                     CheckFilters(setting,false,false);
                     draft.Set(setting,setting.Example);
@@ -175,10 +192,11 @@ namespace OxygenOptional {
                     refilter=false;
                     invalidInput=o;
                     Toggle();
-                    Check(!refilter && invalidInput==null && Included(o),"new edit enters pending "+o.Key);
+                    Check(refilter==(o.BirthGroup!=null) && invalidInput==null && Included(o),"new edit enters pending "+o.Key);
                     Check(draft.Same(saved),"recheck "+o.Key);
                     CheckFilters(o,true,true);
-                    Check(PendingCount()==1,"one visible edit "+o.Key);
+                    int edited=o.BirthGroup==null?1:Array.FindAll(o.BirthGroup,p=>draft.Changed(p)).Length;
+                    Check(PendingCount()==edited,"pending includes automatically adjusted siblings "+o.Key);
                     refilter=false;
                     RestoreStock();
                     Check(refilter && !Included(o) && PendingCount()==0,"leave pending when matching save "+o.Key);
@@ -201,10 +219,14 @@ namespace OxygenOptional {
                 for(index=0;index<Option.All.Length;index++) {
                     o=Option.All[index];
                     if(o.IsQuality || o.Parent!=null) continue;
+                    if(o.BirthGroup!=null && o.BirthGroup[0]!=o) {
+                        CheckFilters(o,false,true);
+                        continue;
+                    }
                     CheckFilters(o,true,false);
                     refilter=false;
                     RestoreStock();
-                    Check(!refilter && Included(o),"unsaved return to stock stays visible "+o.Key);
+                    Check(refilter==(o.BirthGroup!=null) && Included(o),"unsaved return to stock stays visible "+o.Key);
                     CheckFilters(o,false,true);
                 }
                 Check(PendingCount()==rows,"all saved overrides now pending removal");
@@ -454,6 +476,7 @@ namespace OxygenOptional {
             } else {
                 expected.Set("ItemWeights",1);
                 expected.Set("LiquidAppearance",1);
+                foreach(var key in new[]{"WallHidesUtilities","PlateHidesUtilities","GlassHidesUtilities"})expected.Set(key,1);
                 expected.LiquidStyles["CrudeOil"]=1;
                 expected.LiquidStyles["MoltenNiobium"]=1;
             }
@@ -462,6 +485,7 @@ namespace OxygenOptional {
                 session.Draft.Cooling=160;
                 session.Draft.Set("ParticleInjury",1);
                 session.Draft.Set("LiquidAppearance",1);
+                foreach(var key in new[]{"WallHidesUtilities","PlateHidesUtilities","GlassHidesUtilities"})session.Draft.Set(key,1);
                 session.Draft.LiquidStyles["MoltenNiobium"]=1;
                 session.Reset(quality,category);
                 Check(session.Dirty && !session.NeedsRestartPrompt && session.Draft.Same(expected),
@@ -693,7 +717,7 @@ if ($window.Contains('还原 · ') -or !$window.Contains('MenuGlyphs.Icon(stock.
     !$window.Contains('ShowRestore(enabled);')) {
     throw 'Modified rows should show a restore arrow on the original value'
 }
-$start = $window.IndexOf('int Value { get { return owner.draft.GetOrStock(o);')
+$start = $window.IndexOf('int Value { get { return o.BirthTag==null?')
 $click = $window.IndexOf('void RestoreStock()', $start)
 $handlers = $window.Substring($start,$window.IndexOf('void ChooseGas()', $start)-$start) +
     $window.Substring($click,$window.IndexOf('internal void Commit()', $click)-$click)
@@ -717,7 +741,7 @@ try {
     $source = Join-Path $run 'Checks.cs'
     $dll = Join-Path $run 'InteractionTests.dll'
     [IO.File]::WriteAllText($source, $checks)
-    & $compiler /nologo /noconfig /nostdlib /target:library /define:LIQUID_LAB /langversion:5 /codepage:65001 /utf8output /optimize+ @refs "/out:$dll" "$root\src\Settings.cs" "$root\src\OptionsSession.cs" "$root\src\MenuFolds.cs" $source
+    & $compiler /nologo /noconfig /nostdlib /target:library /define:LIQUID_LAB /langversion:5 /codepage:65001 /utf8output /optimize+ @refs "/out:$dll" "$root\src\Settings.cs" "$root\src\RanchCatalog.cs" "$root\src\OptionsSession.cs" "$root\src\MenuFolds.cs" $source
     if ($LASTEXITCODE) { throw 'Interaction test compilation failed' }
     [void]$context.LoadFromAssemblyPath("$managed\Newtonsoft.Json.dll")
     $stream = [IO.File]::OpenRead($dll)

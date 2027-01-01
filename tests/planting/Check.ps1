@@ -13,7 +13,7 @@ if(!$Cecil){throw 'Supply the path to Mono.Cecil.dll using -Cecil.'}
 $mod=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path -LiteralPath $DLL).Path)
 try{
     $asm=$mod.MainModule
-    $names='NaturalSeeds','NaturalSeedConfig','FallingSandOrders','NeuralVacillator','NeuralDialog'
+    $names='NaturalSeeds','NaturalSeedConfig','HexalentPlan','FallingSandOrders','NeuralVacillator','NeuralDialog'
     foreach($name in $names){
         $type=$asm.GetType("OxygenOptional.$name")
         if(!$type){throw "Missing $name"}

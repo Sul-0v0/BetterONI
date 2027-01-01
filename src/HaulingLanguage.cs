@@ -8,10 +8,13 @@ namespace OxygenOptional {
         const string Key="STRINGS.BUILDINGS.PREFABS.HAULINGPOINT.";
         const string Description="Relocate selected items here, then deconstruct to drop them on the ground.";
         const string Effect="A temporary designation to bring items to a specific place.";
+        // The native buttons fit six Chinese characters plus the colon and two-character state.
+        internal const string DropLabel="满载自动移除：";
+        internal const string SpillLabel="移除时释放：";
 
         // The source verbs say what a click will do, so "Enable" means currently OFF.
         internal static Dictionary<string,string> Actions(bool zh) {
-            string drop=zh?"满载自动移除：":"Auto-Drop: ",spill=zh?"移除时释放气液：":"Auto-Spill: ";
+            string drop=zh?DropLabel:"Auto-Drop: ",spill=zh?SpillLabel:"Auto-Spill: ";
             return new Dictionary<string,string> {
                 {"Enable Auto-Drop",drop+ModLanguage.State(zh,false)},
                 {"Disable Auto-Drop",drop+ModLanguage.State(zh,true)},

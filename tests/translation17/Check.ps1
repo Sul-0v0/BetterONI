@@ -2,7 +2,8 @@
 param(
     [string]$Game='E:\Steam\steamapps\common\OxygenNotIncluded',
     [string]$Assembly="$PSScriptRoot\..\..\package\OxygenOptional\OxygenOptional.dll",
-    [string]$MoveThisHere
+    [string]$MoveThisHere,
+    [string]$NoManualDelivery
 )
 $ErrorActionPreference='Stop'
 $managed=Join-Path $Game 'OxygenNotIncluded_Data\Managed'
@@ -56,10 +57,11 @@ foreach($zh in $true,$false) {
         if($before.operand -cmatch '^(Enable|Disable) Auto-(Drop|Spill)$'){
             $count++
             $on=$Matches[1] -ceq 'Disable'
-            $prefix=if(!$zh){"Auto-$($Matches[2]): "}elseif($Matches[2] -eq 'Drop'){'满载自动移除：'}else{'移除时释放气液：'}
+            $prefix=if(!$zh){"Auto-$($Matches[2]): "}elseif($Matches[2] -eq 'Drop'){'满载自动移除：'}else{'移除时释放：'}
             $state=if($on){if($zh){'开启'}else{'On'}}else{if($zh){'关闭'}else{'Off'}}
             $color=if($on){'#96D4B8'}else{'#FF9087'}
             if($after.operand -cne "$prefix<color=$color>$state</color>"){throw "Incorrect current state $($after.operand)"}
+            if($zh -and ($after.operand -replace '<[^>]+>','').Length -gt 9){throw "Hauling Point button too long: $($after.operand)"}
         }
     }
     if($count -ne 4){throw 'Could not locate all four original toggles'}
@@ -69,6 +71,11 @@ foreach($zh in $true,$false) {
 
 foreach($row in @(
     @('MoveThisHere','Move This Here','小纸箱'),
+    @('Sanchozz.ONIMods.NoManualDelivery','No Manual Delivery','禁止手动搬运'),
+    @('Sanchozz.ONIMods.NoManualDelivery','Other translation','Other translation'),
+    @('Aze.SuppressNotifications','Suppress Notifications','隐藏提示'),
+    @('Aze.SuppressNotifications','Other translation','Other translation'),
+    @('Other','Suppress Notifications','Suppress Notifications'),
     @('MoveThisHere','Other translation','Other translation'),
     @('MoveThisHere','Move This Here (!)','Move This Here (!)'),
     @('Other','Move This Here','Move This Here'),
@@ -115,6 +122,53 @@ $field.Invoke($null,@($peerType,'NAME','Stock text','修正'))
 if($peerName.GetValue($null).text -cne '修正' -or [Strings]::Get($key).String -cne '修正' -or
     $peerName.GetValue($null).key.String -cne $key){throw 'Peer localization field and registry differ'}
 'PASS keyed peer text and PLib registry stay in sync, existing translations win'
+
+$manualTip=$type.GetMethod('ManualTip',$flags)
+$stock='允许复制人手动管理这些存储材料'
+foreach($tail in '',("`n"+'★ 优先由<style="KKeyword">自动清扫器</style>处理。'),"`n• 已有翻译"){
+    $text=$stock+$tail
+    $store=$manualTip.Invoke($null,@('Automatable_Store',$text))
+    $take=$manualTip.Invoke($null,@('Automatable_Pikup',$text))
+    if($store -cne ('允许复制人将物品存入此建筑，不影响取走。'+$tail) -or
+       $take -cne ('允许复制人从此建筑取走物品，不影响存入。'+$tail)){throw 'Manual operation direction or smart mode changed'}
+    if($manualTip.Invoke($null,@('Other',$text)) -cne $text -or
+       $manualTip.Invoke($null,@('Automatable_Store',('已有翻译'+$tail))) -cne ('已有翻译'+$tail)){throw 'Overwrote another tooltip'}
+}
+'PASS manual storage and pickup are distinct with or without smart mode, preserving rich text and other translations'
+
+if($NoManualDelivery){
+    $asm=[Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $NoManualDelivery).Path)
+    $root=$asm.GetType('NoManualDelivery.STRINGS',$true)
+    [LocString]::CreateLocStringKeys($root,'NoManualDelivery.')
+    $options=$root.GetNestedType('OPTIONS')
+    $type.GetMethod('ManualText',$flags).Invoke($null,(,$root))
+    $hint=$root.GetField('AUTOMATABLE_TOOLTIP').GetValue($null).text
+    if($hint -cnotlike '*{SOLIDTRANSFERARM}*超时*复制人*'){throw "Unexpected smart mode hint $hint"}
+    # Model the peer's copy between loading the .po and generating PLib keys.
+    $storeDefault=$options.GetNestedType('CHORESDEFAULT').GetField('NAME').GetValue($null)
+    $pickup=$options.GetNestedType('ITEMSDEFAULT').GetField('NAME')
+    $key=$pickup.GetValue($null).key.String
+    $pickup.SetValue($null,[LocString]::new($storeDefault.text,$key))
+    $defaults=$type.GetMethod('ManualDefaults',$flags)
+    [Strings]::Add($key,'已有翻译')
+    $defaults.Invoke($null,(,$root))
+    if([Strings]::Get($key).String -cne '已有翻译' -or $pickup.GetValue($null).text -cne $storeDefault.text){throw 'Replaced an existing pickup translation'}
+    [Strings]::Add($key,'')
+    $defaults.Invoke($null,(,$root))
+    [LocString]::CreateLocStringKeys($options,'STRINGS.NOMANUALDELIVERY.')
+    $prefix='STRINGS.NOMANUALDELIVERY.OPTIONS.'
+    foreach($child in $options.GetNestedTypes()){
+        foreach($f in $child.GetFields()){
+            if($f.FieldType -ne [LocString]){continue}
+            $value=$f.GetValue($null)
+            if($value.text -cnotmatch '[一-龥]' -or [Strings]::Get($prefix+$child.Name+'.'+$f.Name).String -cne $value.text){throw "Untranslated option $($child.Name).$($f.Name)"}
+        }
+    }
+    if([Strings]::Get($prefix+'CHORESDEFAULT.NAME').String -cnotlike '*存入*' -or
+       [Strings]::Get($prefix+'ITEMSDEFAULT.NAME').String -cnotlike '*取走*' -or
+       [Strings]::Get($prefix+'LABEL.NAME').String -cnotlike '*{ALLOWMANUALBUTTON}*{SOLIDTRANSFERARM}*存入*取走*'){throw 'Ambiguous smart mode options'}
+    'PASS No Manual Delivery side panel, options, keywords, separate defaults and foreign pickup translation'
+}
 
 $native=$mod.GetType('OxygenOptional.ChineseText',$true)
 $tokens=$native.GetMethod('SameTokens',$flags)

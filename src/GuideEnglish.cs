@@ -3,6 +3,8 @@ using System.Collections.Generic;
 namespace OxygenOptional {
     internal static class GuideEnglish {
         internal static void Fill(Dictionary<string,string> d) {
+            d["无墙"]="No wall";
+            d["点击上方墙板名称试切换。示例不会修改设置。"]="Click each wall type to preview it without changing your settings.";
             d["液体外观"]="Liquid Appearance";
             d["拖动滑块比较历史实机截图，实际效果以游戏画面为准。"]="Drag to compare in-game captures from two versions. Your game may look different.";
             d["U58 外观"]="U58 appearance";
@@ -58,7 +60,7 @@ namespace OxygenOptional {
             d["收藏常用建筑"]="Favorite buildings";
             d["选外观，点「设为默认」"]="Set a default style";
             d["选材后点「设为默认建材」"]="Pick a default material";
-            d["选中砖块，点左上角「收藏」"]="Favorite the Tile";
+            d["选中砖块，点左下角「收藏」"]="Favorite the Tile at bottom left";
             d["再造干板墙时沿用外观"]="Reuse it for new Drywall";
             d["再造梯子时沿用建材"]="Reuse it for new Ladders";
             d["每页 5 个，最多 2 页"]="5 per page, 2 pages max";
@@ -80,7 +82,7 @@ namespace OxygenOptional {
             d["重启后 · 挖掘"]="Dig after restart";
             d["重启后 · 拆除"]="Deconstruct after restart";
             d["在氧气概览勾选「高压气体」即可显示。"]="Enable High Pressure in the Oxygen Overlay.";
-            d["淡红虚线圈出每格超过 4 千克的气体"]="Pink dashes outline gas above 4 kg per tile";
+            d["绿色虚线圈出每格超过 4 千克的气体"]="Green dashes outline gas above 4 kg per tile";
             d["气体流动时，虚线跟着高压区域移动。"]="The outline moves with the high-pressure gas.";
             d["氢气  6 千克/格"]="Hydrogen   6 kg/tile";
             d["氧气  4 千克/格"]="Oxygen   4 kg/tile";
@@ -129,7 +131,7 @@ namespace OxygenOptional {
             d["输入玻璃砖"]="Type bolizhuan";
             d["找到窗户砖"]="Find Window Tile";
             d["批量隐藏图标"]="Hide Icons in Bulk";
-            d["需同时开启「批量操作工具」和「隐藏图标」模组。"]="Enable both Bulk Settings Change and Hide Icons.";
+            d["需同时开启「批量操作工具」和「隐藏提示」模组。"]="Enable both Bulk Settings Change and Suppress Notifications.";
             d["批量操作工具"]="Bulk action tool";
             d["选择「隐藏图标」并框选建筑"]="Select Hide Icons and drag over buildings";
             d["一次隐藏多座建筑的图标"]="Hide the icons on several buildings at once";
@@ -232,15 +234,18 @@ namespace OxygenOptional {
             d["点「恢复默认」可改回模组设置中的用量。已放置的蓝图不变。"]="Reset restores the mass in mod settings. Existing plans keep their original mass.";
             d["填入空格，形成可挖掘的实心地形"]="Fill an empty cell with solid terrain";
             d["金色为待建，白色为可放置的预览，红色表示无法放置。"]="Gold marks a plan, white a valid placement and red a blocked placement.";
-            d["原版阈值"]="Original";
+            d["调高示例"]="Higher setting (example)";
             d["当前设置"]="Current setting";
-            d["辐射接触反应"]="Radiation Reaction";
-            d["按普通难度演示。实际阈值受难度倍率影响，反应仍遵循游戏原有计时。"]="This example uses normal difficulty. Difficulty scales the threshold. The original reaction timer still applies.";
-            d["拖动吸收速率，对比原版和当前设置。"]="Drag the slider to compare your setting with the default.";
-            d["只调整不适动作的触发阈值，辐射剂量与辐射病照常计算。"]="Only the reaction changes. Radiation dose and sickness still work as usual.";
+            d["幼苗 · 成株 · 密植"]="Seedling · Mature plant · Dense planting";
+            d["示例已开启「恢复旺盛作物原色」。"]="Restore Exuberant Crop Colors is enabled in this preview.";
+            d["示例已开启「恢复旺盛作物原色」。按当前设置，果实仍会染色。"]="Restore Exuberant Crop Colors is enabled in this preview. Your current setting keeps the tint.";
+            d["辐射不适动画"]="Radiation Flinch";
+            d["拖动滑条只改变预览。这里按普通难度演示，实际触发仍受难度和冷却时间影响。"]="The slider only changes this preview on normal difficulty. In-game reactions depend on difficulty and cooldown.";
+            d["调高数值，复制人就不会频繁停下、抬手躲避辐射。"]="Raise the threshold so Duplicants stop to flinch less often.";
+            d["吸收的辐射剂量和患辐射病的风险不变。"]="Radiation dose and the risk of radiation sickness stay the same.";
             d["模拟吸收速率"]="Simulated absorption";
-            d["达到触发阈值"]="Threshold reached";
-            d["未达到阈值"]="Below threshold";
+            d["触发不适动画"]="Flinches";
+            d["不触发动画"]="No flinch";
             d[" 拉德/周期"]=" rads/cycle";
             d["显示与文字"]="Text and Details";
             d["合并卡片保留件数，按实际重量合计。单件重量不同时会标明「单重不一」。"]="Merged cards keep the item count and add actual weights. They flag items with different unit weights.";
@@ -249,9 +254,9 @@ namespace OxygenOptional {
             d["英文游戏只校正英文拼写，保留原有语言。"]="English corrections keep all text in English.";
             d["按钮显示当前状态。点击下方示例切换，不影响游戏中的小纸箱。"]="Click either example to change its state here. Hauling Points in your game stay unchanged.";
             d["满载自动移除："]="Auto-Drop: ";
-            d["移除时释放气液："]="Auto-Spill: ";
+            d["移除时释放："]="Auto-Spill: ";
             d["开启后，装满时自动移除小纸箱。"]="When full, remove the Hauling Point.";
-            d["关闭时保留瓶装，开启后直接释放。"]="Off keeps bottles intact. On releases their contents.";
+            d["移除时释放瓶内气液，关闭则保留瓶装。"]="On removal, release the contents or keep them bottled if off.";
             d["按件物品显示重量"]="Show Mass per Item";
             d["开启"]="On";
             d["点击图片或按 Esc 返回"]="Click the picture or press Esc to go back";

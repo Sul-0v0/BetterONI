@@ -33,40 +33,61 @@ namespace OxygenOptional {
             Caption(root,"点「恢复默认」可改回模组设置中的用量。已放置的蓝图不变。",18,443,618,29,15,Controls.Label);
         }
 
+        void ExuberantExample(Settings draft) {
+            int effect=draft.GetOrStock(Option.ByKey("ExuberantEffect"));
+            string note=draft.Get("ExuberantNaturalColor")==1?
+                "示例已开启「恢复旺盛作物原色」。":
+                "示例已开启「恢复旺盛作物原色」。按当前设置，果实仍会染色。";
+            var root=Dialog("旺盛变异特效",435,note);
+            Caption(root,MenuText.ExuberantName(effect),18,55,220,42,19,Controls.Title,true);
+            Caption(root,"幼苗 · 成株 · 密植",244,55,392,42,16,Controls.Light,false,TextAlignmentOptions.Right);
+            Photo(root,"Bloom"+effect,18,103,618,258);
+        }
+
         // The threshold comes from the committed field in this window's draft.
         // The slider below only simulates a dose rate at normal difficulty.
         void RadiationExample(Settings draft) {
             var o=Option.ByKey("RadiationThreshold");
-            int[] thresholds={o.Stock,draft.GetOrStock(o)};
-            var titles=new[]{"原版阈值","当前设置"};
-            var root=Dialog("辐射接触反应",407,"按普通难度演示。实际阈值受难度倍率影响，反应仍遵循游戏原有计时。");
-            QualityIcons.Tile(root,"Radiation",18,68,55);
-            Caption(root,"拖动吸收速率，对比原版和当前设置。",89,62,533,32,17,Controls.Title,true);
-            Caption(root,"只调整不适动作的触发阈值，辐射剂量与辐射病照常计算。",89,95,533,30,15,Controls.Light);
-            Controls.Box(root,"Rate",18,139,618,77,Controls.Inset);
-            Caption(root,"模拟吸收速率",31,147,210,27,15,Controls.Light);
-            var value=Caption(root,"",271,147,348,27,17,Controls.Title,true,TextAlignmentOptions.Right);
-            Image fill;
-            var slider=Controls.Track(root,24,174,604,out fill);
-            fill.color=Controls.Adjusted;
-            var status=new TMP_Text[thresholds.Length];
-            for(int i=0;i<thresholds.Length;i++) {
-                int y=226+56*i;
-                Controls.Box(root,"Threshold",18,y,618,49,i==1?Controls.Selected:Controls.Card);
-                Caption(root,titles[i],33,y,157,49,16,Controls.Title,i==1);
-                Caption(root,Rads(thresholds[i]),194,y,207,49,17,Controls.Label,true,Center);
-                status[i]=Caption(root,"",408,y,211,49,16,Controls.Light,true,TextAlignmentOptions.Right);
+            int current=draft.GetOrStock(o);
+            bool example=current==o.Stock;
+            int[] thresholds={o.Stock,example?o.Example:current};
+            var titles=new[]{"原版",example?"调高示例":"当前设置"};
+            var root=Dialog("辐射不适动画",572,"拖动滑条只改变预览。这里按普通难度演示，实际触发仍受难度和冷却时间影响。");
+            Caption(root,"调高数值，复制人就不会频繁停下、抬手躲避辐射。",18,58,618,32,18,Controls.Title,true,Center);
+            Caption(root,"吸收的辐射剂量和患辐射病的风险不变。",18,91,618,26,15,Controls.Light,false,Center);
+            var status=new TMP_Text[2];
+            var exposure=new TMP_Text[2];
+            var photos=new RawImage[2];
+            var poses=new Texture[2];
+            for(int i=0;i<2;i++) {
+                int x=18+i*315;
+                Controls.Box(root,"Threshold",x,130,303,292,Controls.Card);
+                Caption(root,MenuText.T(titles[i])+" · "+Rads(thresholds[i]),x+6,130,291,39,16,Controls.Title,true,Center);
+                photos[i]=Photo(root,i==0?"RadFlinch":"RadNormal",x,169,303,213).GetComponentInChildren<RawImage>(true);
+                if(photos[i]!=null)poses[i]=photos[i].texture;
+                Controls.Box(root,"Exposure",x+73,355,224,24,new Color(.05f,.06f,.10f,.86f));
+                exposure[i]=Caption(root,"",x+75,355,220,24,15,new Color(1f,.56f,.47f),true,Center);
+                status[i]=Caption(root,"",x,382,303,40,17,Controls.Light,true,Center);
             }
+            Controls.Box(root,"Rate",18,433,618,67,Controls.Inset);
+            Caption(root,"模拟吸收速率",31,436,270,27,15,Controls.Light);
+            var value=Caption(root,"",309,436,310,27,17,Controls.Title,true,TextAlignmentOptions.Right);
+            Image fill;
+            var slider=Controls.Track(root,24,463,604,out fill);
+            fill.color=Controls.Adjusted;
             System.Action<float> refresh=delegate(float fraction) {
                 int rate=Mathf.RoundToInt(fraction*o.Max);
                 value.text=Rads(rate);
                 for(int i=0;i<thresholds.Length;i++) {
                     bool reached=rate>=thresholds[i];
-                    status[i].text=MenuText.T(reached?"达到触发阈值":"未达到阈值");
+                    exposure[i].text=(MenuText.English?"Exposure  ":"当前辐射  ")+Rads(rate);
+                    if(photos[i]!=null)photos[i].texture=poses[reached?0:1];
+                    status[i].text=MenuText.T(reached?"触发不适动画":"不触发动画");
                     status[i].color=reached?Controls.Tip:Controls.Success;
                 }
             };
-            slider.SetValueWithoutNotify((float)thresholds[1]/o.Max);
+            // Start between the two thresholds so the first view shows the difference.
+            slider.SetValueWithoutNotify((float)Mathf.Clamp(140,thresholds[0],thresholds[1]-1)/o.Max);
             slider.onValueChanged.AddListener(delegate(float fraction){refresh(fraction);});
             refresh(slider.value);
         }
@@ -87,10 +108,10 @@ namespace OxygenOptional {
                 y=201;
             } else {
                 Caption(root,"按钮显示当前状态。点击下方示例切换，不影响游戏中的小纸箱。",18,166,618,31,15,Controls.Light);
-                BoxSwitch(root,18,"满载自动移除：",true);
-                BoxSwitch(root,333,"移除时释放气液：",false);
+                BoxSwitch(root,18,HaulingLanguage.DropLabel,true);
+                BoxSwitch(root,333,HaulingLanguage.SpillLabel,false);
                 Caption(root,"开启后，装满时自动移除小纸箱。",18,258,303,31,15,Controls.Light,false,Center);
-                Caption(root,"关闭时保留瓶装，开启后直接释放。",333,258,303,31,15,Controls.Light,false,Center);
+                Caption(root,"移除时释放瓶内气液，关闭则保留瓶装。",333,258,303,31,15,Controls.Light,false,Center);
                 y=299;
             }
             Caption(root,"按件物品显示重量",18,y+4,618,32,16,Controls.Title,true);

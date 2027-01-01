@@ -44,6 +44,7 @@
 !/assets/Terrain/*.png
 !/assets/Terrain/Bake.cjs
 !/assets/Terrain/Paths.js
+!/assets/Exuberant/
 !/package/
 /package/*
 !/package/OxygenOptional/
@@ -69,9 +70,14 @@
 !/tests/performance/*.ps1
 !/tests/terrain17/
 !/tests/terrainArt/
+!/tests/exuberant/
 !/tests/radiation17/
 !/tests/translation17/
 !/tests/menu17/
+!/tests/optin/
+!/tests/dig-both/
+/tests/dig-both/*
+!/tests/dig-both/Check.ps1
 !/tests/language/
 !/work/
 /work/*

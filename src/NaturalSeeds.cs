@@ -36,6 +36,7 @@ namespace OxygenOptional {
         public override void DoPostConfigurePreview(BuildingDef def,GameObject go){SeedIcon(go);}
         public override void DoPostConfigureUnderConstruction(GameObject go){
             SeedIcon(go);
+            if(!NaturalSeeds.Enabled) RetiredBlueprint.Attach(go);
             var order=go.GetComponent<Constructable>();
             order.isDiggingRequired=false;
             // Workable.GetPercentComplete divides by workTime, even for a
@@ -115,11 +116,12 @@ namespace OxygenOptional {
         static readonly System.Action<object> plantDelivered=Finish;
         static HarmonyMethod Hook(string name){return new HarmonyMethod(typeof(NaturalSeeds),name);}
         internal static void Install(Harmony h,bool enabled) {
+            if(!enabled) { Registered=true; return; }
             var material=new HarmonyMethod(typeof(NaturalSeeds),"SiteMaterial"){priority=Priority.Last};
             h.Patch(AccessTools.DeclaredMethod(typeof(Constructable),"OnSpawn"),prefix:Hook("PrepareOrder"),
-                transpiler:enabled?material:null,postfix:enabled?Hook("SiteTitle"):null);
+                transpiler:material,postfix:Hook("SiteTitle"));
             Registered=true;
-            if(!enabled || incompatibleSite) return;
+            if(incompatibleSite) return;
             h.Patch(AccessTools.DeclaredMethod(typeof(BuildingDef),"Instantiate"),transpiler:material);
             if(incompatibleSite) return;
             var method=AccessTools.DeclaredMethod(typeof(Constructable),"UnmarkArea",Type.EmptyTypes);
